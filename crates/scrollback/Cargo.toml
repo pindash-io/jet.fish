@@ -1,0 +1,20 @@
+[package]
+name = "jetfish_scrollback"
+description = "Disk-backed overflow scrollback."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+memmap2.workspace = true
+jetfish_protocol.workspace = true
+libc.workspace = true
+snafu.workspace = true
+
+# `rustix::mm` (madvise) is only used by the Linux/BSD free_pages backends.
+[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))'.dependencies]
+rustix = { workspace = true, features = ["mm"] }
+
+[lints]
+workspace = true
