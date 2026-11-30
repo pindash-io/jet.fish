@@ -27,9 +27,8 @@ pub trait Rendering {
         viewport_bottom: f32,
     ) -> Result<GlyphBatch>;
 
-    /// Set the active text selection ([`CellPoint`]s) so the layout can
-    /// break multi-cell ligatures at the selection edges. `rectangle` marks an
-    /// Alt+drag column-wise selection. Either endpoint `None` clears it.
+    /// Set the selection so the layout breaks ligatures at its edges;
+    /// `rectangle` is an Alt+drag block. `None` clears either endpoint.
     fn set_selection(
         &mut self,
         _anchor: Option<CellPoint>,
@@ -38,9 +37,8 @@ pub trait Rendering {
     ) {
     }
 
-    /// Set the hyperlink to underline while the Option key is held (the hover
-    /// reveal). `uri=None` clears it. Returns true when the hovered link
-    /// changed (the caller should queue a redraw).
+    /// Underline `uri` while the Option key is held; `None` clears it. True
+    /// when the hovered link changed (queue a redraw).
     fn set_hover_link(
         &mut self,
         _uri: Option<&str>,

@@ -1,11 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `jetfish_engine` — the rendering contract between the screens and the
-//! window: the [`TextEngine`] trait (five facets), the shared glyph/image
-//! types, the [`ScreenBackend`] factory, and the shared [`tuning`].
-//!
-//! A leaf crate: depends only on `jetfish_text` and `jetfish_protocol`.
+//! The rendering contract between the screens and the window: the
+//! [`TextEngine`] trait and its facets, the shared glyph and image types, the
+//! [`ScreenBackend`] factory, and [`tuning`]. A leaf crate.
 
 #![warn(missing_debug_implementations)]
 #![deny(missing_docs)]
@@ -23,7 +21,8 @@ pub mod tuning;
 pub use backend::{Engine, ScreenBackend, SpawnConfig};
 pub use cursor::invert_cursor_cell;
 pub use engine::{
-    CellPoint, Geometry, Input, KeyEvent, Lifecycle, Primitive, PrimitiveKind,
-    Rendering, Selection, TextEngine,
+    CellPoint, Geometry, GlyphKind, GlyphPrimitive, ImagePrimitive, Input,
+    KeyEvent, Lifecycle, PathPrimitive, PathShape, Primitive, Rendering,
+    Selection, TextEngine,
 };
 pub use image::ImageQuad;

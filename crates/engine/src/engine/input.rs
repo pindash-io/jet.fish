@@ -47,9 +47,8 @@ pub trait Input {
     /// Report a focus change.
     fn report_focus(&mut self, _focused: bool) {}
 
-    /// Set whether this surface's cursor renders active (solid + blinking);
-    /// the window layer folds OS-window + split-pane focus into it. Distinct
-    /// from `report_focus` (visual-only, never emits DEC 1004).
+    /// Set whether this surface's cursor renders active. Distinct from
+    /// [`Self::report_focus`], which never emits DEC 1004.
     fn set_activated(&mut self, _activated: bool) {}
 
     /// Show the cursor; resets the blink timer.

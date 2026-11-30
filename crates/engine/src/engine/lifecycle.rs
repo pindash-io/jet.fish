@@ -97,9 +97,8 @@ pub trait Lifecycle {
         None
     }
 
-    /// The reported working directory (OSC 7), resolved from its `file://`
-    /// URI to a filesystem path. Not existence-validated — the spawn layer
-    /// falls back to `$HOME` when it no longer names a live directory.
+    /// The reported working directory (OSC 7), resolved from its `file://` URI.
+    /// Not validated: the spawn layer falls back to `$HOME` if it is gone.
     fn cwd(&self) -> Option<std::path::PathBuf> {
         None
     }

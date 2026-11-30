@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Public rendering API: `TextEngine` trait + `Primitive`/`PrimitiveKind`.
+//! Public rendering API: the `TextEngine` trait + the GPU primitives.
 
 mod geometry;
 mod input;
@@ -16,7 +16,10 @@ pub use rendering::{GlyphBatch, Rendering};
 pub use selection::{CellPoint, Selection};
 
 /// Re-exported so the GPU pipeline keeps one import.
-pub use jetfish_text::{Primitive, PrimitiveKind};
+pub use jetfish_text::{
+    GlyphKind, GlyphPrimitive, ImagePrimitive, PathPrimitive, PathShape,
+    Primitive,
+};
 
 /// The engine: a marker over the five facets (Rendering, Input, Geometry,
 /// Lifecycle, Selection).

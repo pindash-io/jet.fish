@@ -3,7 +3,7 @@
 
 //! Cursor rendering helpers.
 
-use crate::engine::{Primitive, PrimitiveKind};
+use crate::engine::Primitive;
 
 /// Invert the text glyphs in the cursor cell; solid rects and color/bitmap
 /// glyphs (emoji) are skipped.
@@ -21,20 +21,18 @@ pub fn invert_cursor_cell(
     let cells = (block_w / cell_w.max(1.0)).round().max(1.0) as isize;
     let (row, col) = (row as isize, col as isize);
     for g in glyphs {
-        if g.kind != PrimitiveKind::Mask {
+        let Some(g) = g.glyph_mut().filter(|g| g.is_outline()) else {
             continue;
-        }
-        // Row is the glyph's vertical center, not its ink top: box-drawing
-        // glyphs overhang the row top, so an ink-top floor would invert the
-        // row below the cursor.
+        };
+        // The glyph's vertical center, not its ink top: box-drawing glyphs
+        // overhang the row top.
         let gr = ((g.pos.y + g.size.y * 0.5) / cell_h).floor() as isize;
-        // The PEN (`pos.x - bearing_x`), not the ink origin: a right-column
-        // braille dot has a large left bearing whose ink origin
-        // `round`-spills into the next cell.
+        // The pen (`pos.x - bearing_x`), not the ink origin: a braille dot's
+        // bearing would round into the next cell.
         let gc = ((g.pos.x - g.bearing_x) / cell_w).round() as isize;
         if gr == row && gc >= col && gc < col + cells {
-            g.color = text_color;
-            g.bg_color = behind_color;
+            g.color = vtty::rgba_to_u32(text_color);
+            g.bg_color = vtty::rgba_to_u32(behind_color);
             // The glyph keeps its natural position; re-centering shifted
             // normal glyphs by their bearing asymmetry.
         }

@@ -1,6 +1,6 @@
 [package]
 name = "jetfish_engine"
-description = "The TextEngine rendering contract between screens and the window."
+description = "Rendering contract: the TextEngine trait, glyph and image types, the backend."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
