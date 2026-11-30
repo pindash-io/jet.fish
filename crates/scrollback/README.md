@@ -2,12 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-Disk-backed scrollback archive: an append-only mmap'd log. [`ScrollbackLog`](https://docs.rs/jetfish_scrollback/latest/jetfish_scrollback/mmap/struct.ScrollbackLog.html)
-stores `(seq, content)` lines; head retention advances the offset for every
-line but stores only the `seq < limit` head.
-
-A small in-memory offset index, rebuilt by one scan on open, turns range
-and single fetches into binary searches.
+Disk-backed scrollback: an append-only mmap'd log of `(seq, content)`.
 
 <!-- cargo-rdme end -->
 
