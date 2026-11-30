@@ -48,7 +48,7 @@ impl Drop for ChildGuard {
 }
 
 /// Spawn the child over a PTY, or `None` when the os has no pseudo-terminal
-/// (sandboxed ci/agents return ENXIO from `openpt`): the test skips instead
+/// (sandboxed CI/agents return ENXIO from `openpt`): the test skips instead
 /// of failing.
 fn spawn_child(cmd: std::process::Command) -> Option<ChildGuard> {
     let config = jetfish_runtime::pty::PtyConfig {
@@ -266,7 +266,7 @@ fn foreground_job_receives_sigwinch() {
 
 #[test]
 fn fish_foreground_job_receives_sigwinch() {
-    // The user's $shell is fish. Verify fish also runs a foreground job
+    // The user's `$SHELL` is fish. Verify fish also runs a foreground job
     // (nvim) in its own process group and delivers master-side SIGWINCH to it.
     let child_cmd = "bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
     let mut cmd = std::process::Command::new("/opt/homebrew/bin/fish");

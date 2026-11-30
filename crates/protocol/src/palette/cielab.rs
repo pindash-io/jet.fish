@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! cielab with a D65 reference white.
+//! CIELAB with a D65 reference white.
 
 use color::{
     Chromaticity, ColorSpace, ColorSpaceLayout, OpaqueColor, Srgb, XyzD65,
@@ -9,22 +9,22 @@ use color::{
 
 use vtty::{rgba_to_u32, u32_to_array};
 
-/// cie D65 white point (standard 2° observer).
+/// CIE D65 white point (standard 2° observer).
 const XN: f32 = 0.95047;
 const ZN: f32 = 1.08883;
 
-/// `(6/29)³`: the cielab linear/knee threshold.
+/// `(6/29)³`: the CIELAB linear/knee threshold.
 const DELTA3: f32 = 216.0 / 24389.0;
 const DELTA: f32 = 6.0 / 29.0;
 
-/// cielab (L\*a\*b\*) color space.
+/// CIELAB (L\*a\*b\*) color space.
 #[derive(Clone, Copy, Debug)]
 pub struct Cielab;
 
 impl ColorSpace for Cielab {
     const LAYOUT: ColorSpaceLayout = ColorSpaceLayout::Rectangular;
 
-    /// cielab is referenced against D65, like sRGB: explicit rather than the
+    /// CIELAB is referenced against D65, like sRGB: explicit rather than the
     /// trait default, so `_absolute` conversions stay consistent.
     const WHITE_POINT: Chromaticity = Chromaticity::D65;
 
@@ -56,14 +56,14 @@ impl ColorSpace for Cielab {
     }
 }
 
-/// sRGB `0xRRGGBB` → cielab D65 `[L, a, b]`.
+/// sRGB `0xRRGGBB` → CIELAB D65 `[L, a, b]`.
 #[inline]
 pub(crate) fn rgb_to_lab(rgb: u32) -> [f32; 3] {
     let [r, g, b] = u32_to_array(rgb);
     OpaqueColor::<Srgb>::from_rgb8(r, g, b).convert::<Cielab>().components
 }
 
-/// cielab D65 `[L, a, b]` → sRGB `0xRRGGBBAA`.
+/// CIELAB D65 `[L, a, b]` → sRGB `0xRRGGBBAA`.
 #[inline]
 pub(crate) fn lab_to_rgb(lab: [f32; 3]) -> u32 {
     let [r, g, b] =
@@ -71,7 +71,7 @@ pub(crate) fn lab_to_rgb(lab: [f32; 3]) -> u32 {
     rgba_to_u32([r, g, b, 1.0])
 }
 
-/// Linear interpolation in cielab D65.
+/// Linear interpolation in CIELAB D65.
 #[inline]
 pub(crate) fn lerp_lab(t: f32, a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     OpaqueColor::<Cielab>::new(a)
@@ -86,7 +86,7 @@ fn lab_f(t: f32) -> f32 {
     if t > DELTA3 { t.cbrt() } else { t / (3.0 * DELTA * DELTA) + 4.0 / 29.0 }
 }
 
-/// Inverse cielab companding.
+/// Inverse CIELAB companding.
 #[inline]
 const fn lab_f_inv(t: f32) -> f32 {
     if t > DELTA { t * t * t } else { 3.0 * DELTA * DELTA * (t - 4.0 / 29.0) }

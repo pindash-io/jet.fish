@@ -44,16 +44,16 @@ pub fn px_to_cells_round(px: Vec2, cell: Vec2) -> UVec2 {
     (px / cell.max(Vec2::splat(1.0))).round().max(Vec2::ZERO).as_uvec2()
 }
 
-/// The disposition of a vertical cursor motion (lf or ri), DEC STD 070: `Grow`
+/// The disposition of a vertical cursor motion (LF or RI), DEC STD 070: `Grow`
 /// is line-feed-only, where the main screen accumulates scrollback.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum VerticalMotion {
-    /// Grow scrollback (main screen, full-viewport region; lf only).
+    /// Grow scrollback (main screen, full-viewport region; LF only).
     Grow,
-    /// Scroll the region (up for lf, down for ri); the cursor stays at the
+    /// Scroll the region (up for LF, down for RI); the cursor stays at the
     /// region boundary.
     Scroll,
-    /// Move the cursor one row (down for lf, up for ri), clamping at the
+    /// Move the cursor one row (down for LF, up for RI), clamping at the
     /// region boundary.
     Move,
     /// Nothing: the cursor sits at the boundary but outside the DECSLRM
@@ -148,7 +148,7 @@ pub const fn outside_margins(col0: usize, margin: Margins) -> bool {
     col0 < margin.x || col0 > margin.y
 }
 
-/// Whether lf/ri may proceed given the DECSLRM margins: with DECLRMM off a stale
+/// Whether LF/RI may proceed given the DECSLRM margins: with DECLRMM off a stale
 /// `margin` must not gate the motion, so `margin_active` is required.
 #[inline]
 pub const fn inside_margins(
@@ -159,7 +159,7 @@ pub const fn inside_margins(
     !margin_active || !outside_margins(col0, margin)
 }
 
-/// Line-feed (lf / IND / vt / ff) disposition: `at_bottom` is the caller's
+/// Line-feed (LF / IND / VT / FF) disposition: `at_bottom` is the caller's
 /// region-bottom test, `inside` is [`inside_margins`], `grow` is main-screen.
 #[inline]
 pub const fn line_feed(
@@ -180,7 +180,7 @@ pub const fn line_feed(
 }
 
 /// Reverse-index disposition. `at_top` is the caller's "cursor at the region
-/// top" test; ri never grows scrollback.
+/// top" test; RI never grows scrollback.
 #[inline]
 pub const fn reverse_index(at_top: bool, inside: bool) -> VerticalMotion {
     match (at_top, inside) {

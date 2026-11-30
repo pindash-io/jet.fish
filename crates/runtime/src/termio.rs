@@ -116,7 +116,7 @@ fn drain_master(
                 }
                 return PostAction::Continue;
             }
-            // Linux reports the slave-close hangup as eio, not EOF(0).
+            // Linux reports the slave-close hangup as EIO, not EOF(0).
             Err(Errno::IO) => return mark_exit(id, exited, wake, "EIO"),
             Err(e) => {
                 log!("pty.err", "eng={id:?} read err={e:?}");

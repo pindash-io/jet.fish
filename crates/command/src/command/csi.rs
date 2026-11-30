@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! CSI (`esc [`) DECODER: shared, screen-agnostic.
+//! CSI (`ESC [`) DECODER: shared, screen-agnostic.
 
 use glam::USizeVec2;
 use smallvec::SmallVec;
@@ -30,7 +30,7 @@ pub struct CsiCtx {
     pub decom: bool,
 }
 
-/// A raw CSI dispatch (`esc [ …`).
+/// A raw CSI dispatch (`ESC [ …`).
 #[derive(Debug)]
 pub struct Csi<'a> {
     /// The CSI parameter values.
@@ -46,7 +46,7 @@ pub struct Csi<'a> {
 }
 
 impl Csi<'_> {
-    /// Build a CSI sequence: `esc [ prefix params suffix final`.
+    /// Build a CSI sequence: `ESC [ prefix params suffix final`.
     pub(super) fn build(
         prefix: Option<&[u8]>,
         params: &[i32],
@@ -106,7 +106,7 @@ impl EncodeSeq for Csi<'_> {
 }
 
 impl Csi<'_> {
-    /// Decode a CSI (`esc [`) sequence into a [`Command`], or `None` for
+    /// Decode a CSI (`ESC [`) sequence into a [`Command`], or `None` for
     /// unhandled/ignored sequences.
     #[must_use]
     pub fn parse(
@@ -206,7 +206,7 @@ impl Csi<'_> {
             (b'q', Some(b'>')) => Query::Version.into(),
             (b'q', Some(b' ')) => Command::CursorShape(p0),
             (b'q', Some(b'"')) => Command::Decsca(p0 as u8), // DECSCA
-            // SCP: set character path (ecma-48 bidi): `CSI Ps;Ps sp k`.
+            // SCP: set character path (ECMA-48 bidi): `CSI Ps;Ps sp k`.
             (b'k', Some(b' ')) => {
                 let path = p0;
                 let update = p(1, 0);

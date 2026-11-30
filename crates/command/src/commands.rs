@@ -276,7 +276,7 @@ impl Commands {
     }
 }
 
-/// `Commands` as a [`Perform`] sink: decodes CSI / esc / OSC into the buffer
+/// `Commands` as a [`Perform`] sink: decodes CSI / ESC / OSC into the buffer
 /// (using its `CsiCtx` / `Osc52`), dropping text and DCS passthrough.
 impl Perform for Commands {
     fn csi_dispatch(

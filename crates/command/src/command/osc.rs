@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! OSC (`esc ]`) DECODER.
+//! OSC (`ESC ]`) DECODER.
 
 use compact_str::CompactString;
 use smallvec::SmallVec;
@@ -50,7 +50,7 @@ impl Osc52 {
     }
 }
 
-/// A raw OSC dispatch (`esc ] …`).
+/// A raw OSC dispatch (`ESC ] …`).
 #[derive(Debug)]
 pub struct Osc<'a> {
     /// The `;`-split OSC parameters.
@@ -90,7 +90,7 @@ impl DecodeSeq for Osc<'_> {
 }
 
 impl Osc<'_> {
-    /// Decode an OSC (`esc ]`) sequence into a [`Command`], or `None` for
+    /// Decode an OSC (`ESC ]`) sequence into a [`Command`], or `None` for
     /// unhandled sequences. `osc52` gates the clipboard read/write.
     #[must_use]
     pub fn parse(params: &[&[u8]], osc52: Osc52) -> Option<Command> {

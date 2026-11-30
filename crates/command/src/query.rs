@@ -14,8 +14,8 @@ use jetfish_protocol::{Defaults, Grid, Palette, Style};
 
 use crate::command::{DefaultColor, Query};
 
-/// The terminal name reported in the xtgettcap `tn` capability and the
-/// xtversion reply.
+/// The terminal name reported in the XTGETTCAP `tn` capability and the
+/// XTVERSION reply.
 pub const TERMINAL_NAME: &str = "jetfish";
 
 /// The version reported in the xtversion reply.
@@ -299,7 +299,7 @@ pub fn decrcra_reply_for(
     decrcra_reply(id, checksum)
 }
 
-/// Format an xtgettcap reply for a queried capability (shared terminfo table;
+/// Format an XTGETTCAP reply for a queried capability (shared terminfo table;
 /// multi-cap `Tc;RGB;setrgbf;setrgbb` supported).
 #[must_use]
 #[inline]

@@ -38,7 +38,7 @@ pub enum Cadence {
     /// Interactive input (key echo/repeat, prompt, paste): repaint on the
     /// next frame (~16ms).
     Interactive,
-    /// Continuous bulk output (`cat`/`SCP`): coalesce to ~150ms.
+    /// Continuous bulk output (`cat`/`scp`): coalesce to ~150ms.
     Streaming,
 }
 

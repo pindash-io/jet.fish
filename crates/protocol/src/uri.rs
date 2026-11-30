@@ -43,7 +43,7 @@ pub fn percent_decode(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The filesystem path of an OSC 7 `file://host/PATH` payload (drops the
+/// The filesystem path of an OSC 7 `file://host/path` payload (drops the
 /// scheme/hostname and percent-decodes; `None` for a non-`file` scheme).
 #[must_use]
 pub fn cwd_path(payload: &str) -> Option<std::path::PathBuf> {

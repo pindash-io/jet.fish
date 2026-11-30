@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! The terminal color system: the dynamic [`Palette`], base16/xterm tables,
-//! color256 cielab generation, the shared [`Theme`], and SGR resolution.
+//! color256 CIELAB generation, the shared [`Theme`], and SGR resolution.
 //! References: <https://gist.github.com/jake-stewart/0a8ea46159a7da2c808e5be2177e1783>
 
 #![expect(

@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The `Perform` → [`Apply`] dispatch shims. CSI/esc/OSC are screen-agnostic;
+//! The `Perform` → [`Apply`] dispatch shims. CSI/ESC/OSC are screen-agnostic;
 //! print and DCS stay screen-specific.
 
 use jetfish_protocol::CursorPos;
@@ -20,7 +20,7 @@ pub trait Handler<S: Apply + ?Sized> {
     /// A C0 control byte.
     fn execute(&mut self, _s: &mut S, _b: u8) {}
 
-    /// A CSI sequence (`esc [ … final`).
+    /// A CSI sequence (`ESC [ … final`).
     fn csi(
         &mut self,
         _s: &mut S,
@@ -31,10 +31,10 @@ pub trait Handler<S: Apply + ?Sized> {
     ) {
     }
 
-    /// An esc sequence (`esc … final`).
+    /// An ESC sequence (`ESC … final`).
     fn esc(&mut self, _s: &mut S, _ints: &[u8], _byte: u8) {}
 
-    /// A DCS sequence began (`esc P …`).
+    /// A DCS sequence began (`ESC P …`).
     fn dcs_hook(
         &mut self,
         _s: &mut S,
@@ -50,11 +50,11 @@ pub trait Handler<S: Apply + ?Sized> {
     /// A DCS sequence ended (`st`).
     fn dcs_unhook(&mut self, _s: &mut S) {}
 
-    /// An OSC sequence ended (`esc ] … BEL`/`st`).
+    /// An OSC sequence ended (`ESC ] … BEL`/`st`).
     fn osc(&mut self, _s: &mut S, _params: &[&[u8]], _bell: bool) {}
 }
 
-/// CSI (`esc [`): flush buffered text, decode, apply.
+/// CSI (`ESC [`): flush buffered text, decode, apply.
 #[derive(Debug)]
 pub struct CsiHandler;
 
@@ -72,7 +72,7 @@ impl<S: Apply + ?Sized> Handler<S> for CsiHandler {
     }
 }
 
-/// esc (`esc x`): decode, apply.
+/// ESC (`ESC x`): decode, apply.
 #[derive(Debug)]
 pub struct EscHandler;
 
@@ -84,7 +84,7 @@ impl<S: Apply + ?Sized> Handler<S> for EscHandler {
     }
 }
 
-/// OSC (`esc ]`): flush buffered text, decode, apply.
+/// OSC (`ESC ]`): flush buffered text, decode, apply.
 #[derive(Debug)]
 pub struct OscHandler;
 
@@ -95,7 +95,7 @@ impl<S: Apply + ?Sized> Handler<S> for OscHandler {
     }
 }
 
-/// Decode + apply an OSC (`esc ]`) command with the given clipboard policy.
+/// Decode + apply an OSC (`ESC ]`) command with the given clipboard policy.
 #[inline]
 pub fn dispatch_osc<S: Apply + ?Sized>(
     s: &mut S,
@@ -108,7 +108,7 @@ pub fn dispatch_osc<S: Apply + ?Sized>(
     s.apply(cmd);
 }
 
-/// Decode + apply an esc (`esc x`) command.
+/// Decode + apply an ESC (`ESC x`) command.
 #[inline]
 pub fn dispatch_esc<S: Apply + ?Sized>(s: &mut S, ints: &[u8], byte: u8) {
     let Some(cmd) = Esc::parse(ints, byte) else {
@@ -213,7 +213,7 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
     s.apply(cmd);
 }
 
-/// Whether a DCS/APC hook is a DECRQSS (`DCS $ q`) / xtgettcap (`DCS + q`)
+/// Whether a DCS/APC hook is a DECRQSS (`DCS $ q`) / XTGETTCAP (`DCS + q`)
 /// query, returning `Some(hex)` for the `+ q` (hex-payload) form.
 #[must_use]
 #[inline]
@@ -222,7 +222,7 @@ pub fn dcs_query_kind(ints: &[u8], final_byte: u8) -> Option<bool> {
         .then(|| ints.contains(&b'+'))
 }
 
-/// Decode a buffered DECRQSS / xtgettcap payload and apply the query.
+/// Decode a buffered DECRQSS / XTGETTCAP payload and apply the query.
 #[inline]
 pub fn apply_dcs_query<S: Apply + ?Sized>(
     s: &mut S,

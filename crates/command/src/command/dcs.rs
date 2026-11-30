@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DCS (`esc P`) codec: the raw dispatch shape plus encode/decode.
+//! DCS (`ESC P`) codec: the raw dispatch shape plus encode/decode.
 
 use smallvec::SmallVec;
 
@@ -22,7 +22,7 @@ pub struct Dcs {
     pub ints: Vec<u8>,
     /// The final byte (`q`, `s`, …).
     pub final_byte: u8,
-    /// The buffered payload bytes (before `esc \`).
+    /// The buffered payload bytes (before `ESC \`).
     pub payload: Vec<u8>,
 }
 

@@ -3,7 +3,7 @@
 
 //! Small runtime helpers (paste encoding, engine ids).
 
-/// Build the PTY paste bytes: bracketed wraps in `esc[200~…201~`, unbracketed
+/// Build the PTY paste bytes: bracketed wraps in `ESC[200~…201~`, unbracketed
 /// maps `\n` to `\r`, and unsafe control bytes become spaces.
 #[must_use]
 pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {

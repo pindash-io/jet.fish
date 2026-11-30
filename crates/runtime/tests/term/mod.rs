@@ -5,7 +5,7 @@ use crate::utils::paste_bytes;
 
 #[test]
 fn bracketed_paste_wraps_multiline_text() {
-    // The core fix: multi-line pastes stay inside the esc[200~…201~ frame
+    // The core fix: multi-line pastes stay inside the ESC[200~…201~ frame
     // so the child (pi/nvim) keeps them in the input buffer.
     assert_eq!(
         paste_bytes("line1\nline2", true),

@@ -52,7 +52,7 @@ pub fn open_pty() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok((master, slave))
 }
 
-/// Cooked (canonical) defaults, like `stty sane`. `istrip` stays off: it
+/// Cooked (canonical) defaults, like `stty sane`. `ISTRIP` stays off: it
 /// clears bit 7, corrupting UTF-8.
 fn apply_sane_termios(t: &mut Termios) {
     t.input_modes
@@ -135,7 +135,7 @@ pub fn spawn(
         cmd.env(key, value);
     }
     // SAFETY: `pre_exec` runs in the forked child; `setsid` and the ioctl are
-    // async-signal-safe, and the master is `cloexec`.
+    // async-signal-safe, and the master is `CLOEXEC`.
     unsafe {
         cmd.pre_exec(move || {
             let _ = setsid();
@@ -188,7 +188,7 @@ fn resolve_working_directory(cwd: Option<&Path>) -> Option<PathBuf> {
         .filter(|d| d.is_dir())
 }
 
-/// The shell to run: `$shell`, else `/bin/sh`.
+/// The shell to run: `$SHELL`, else `/bin/sh`.
 fn shell_path() -> PathBuf {
     std::env::var_os("SHELL")
         .filter(|s| !s.is_empty())
@@ -196,7 +196,7 @@ fn shell_path() -> PathBuf {
         .into()
 }
 
-/// The locale override that forces a UTF-8 encoding when no `LC_*`/`lang` var
+/// The locale override that forces a UTF-8 encoding when no `LC_*`/`LANG` var
 /// picks one; `None` keeps the inherited environment.
 fn utf8_locale_env(
     lc_all: Option<String>,

@@ -116,7 +116,7 @@ pub enum Command {
     /// CBT: cursor backward to the previous tab stop.
     BackwardTab(usize),
 
-    /// DECALN (`esc # 8`): screen alignment test (fill with 'E').
+    /// DECALN (`ESC # 8`): screen alignment test (fill with 'E').
     AlignmentTest,
 
     /// ECH (`CSI Ps X`): erase `n` chars at the cursor.
@@ -199,12 +199,12 @@ pub enum Command {
         value: SgrFlags,
     },
 
-    /// DECSC (`esc 7`): save the cursor.
+    /// DECSC (`ESC 7`): save the cursor.
     SaveCursor,
     /// `CSI s` (0 params): ambiguous: sco save-cursor (scosc) when DECLRMM
     /// (`?69`) is off, DECSLRM with default (full-width) margins when on.
     AnsiSaveCursor,
-    /// DECRC (`esc 8`): restore the cursor.
+    /// DECRC (`ESC 8`): restore the cursor.
     RestoreCursor,
     /// xtpushcolors (`CSI #P`): push the current SGR colors on a stack.
     PushColors,
@@ -212,21 +212,21 @@ pub enum Command {
     PopColors,
     /// xtpreportcolors (`CSI #R`): report the color-stack depth.
     ReportColors,
-    /// DECKPAM / DECPNM (`esc =` / `esc >`): application keypad mode.
+    /// DECKPAM / DECPNM (`ESC =` / `ESC >`): application keypad mode.
     SetKeypad(bool),
     /// SCP (`CSI Ps sp k`): set character path (0 default, 1 ltr, 2 rtl).
     /// The update-mode param is accepted and discarded; rendering is ltr-only.
     Scp(u8),
 
-    /// Charset designation (`esc ( 0`). `g` is the g-set index (0..=3).
+    /// Charset designation (`ESC ( 0`). `g` is the g-set index (0..=3).
     CharsetDesignate {
         /// The g-set to designate (0..=3).
         g: usize,
         /// The charset to assign.
         charset: Charset,
     },
-    /// gl locking shift (ecma-35 LS0/LS1/LS2/LS3): si (0), so (1), `esc n`
-    /// (2), `esc o` (3): which g-set the gl (0x21..=0x7E) bytes invoke.
+    /// gl locking shift (ECMA-35 LS0/LS1/LS2/LS3): si (0), so (1), `ESC n`
+    /// (2), `ESC o` (3): which g-set the gl (0x21..=0x7E) bytes invoke.
     LockingShift(u8),
 
     /// RIS: full reset, content cleared.
@@ -294,11 +294,11 @@ pub enum Move {
     NextLine(usize),
     /// CPL (`CSI Ps F`): previous line (column 0, n lines up).
     PrevLine(usize),
-    /// NEL (`esc E`): carriage return + line feed (scrolls at the bottom).
+    /// NEL (`ESC E`): carriage return + line feed (scrolls at the bottom).
     NewLine,
-    /// IND (`esc D`): index: move down, keep column.
+    /// IND (`ESC D`): index: move down, keep column.
     Index,
-    /// ri (`esc M`): reverse index: move up, keep column.
+    /// ri (`ESC M`): reverse index: move up, keep column.
     ReverseIndex,
 }
 
@@ -320,9 +320,9 @@ pub enum Query {
     },
     /// DECRQSS (`DCS $ q <setting> st`): report a setting.
     Setting(Vec<u8>),
-    /// xtgettcap (`DCS + q <hex cap> st`): report a terminfo capability.
+    /// XTGETTCAP (`DCS + q <hex cap> st`): report a terminfo capability.
     Termcap(Vec<u8>),
-    /// xtversion (`CSI > q`): report the version.
+    /// XTVERSION (`CSI > q`): report the version.
     Version,
     /// Kitty keyboard (`CSI ? u`): report the active flags.
     KittyKeyboard,

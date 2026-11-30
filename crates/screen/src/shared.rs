@@ -123,7 +123,7 @@ impl<T> core::ops::DerefMut for ScreenShared<T> {
 pub struct ImageState {
     /// Buffer for a `DCS q` / `APC _G` image payload: `(final_byte, bytes)`.
     pub image_buf: Option<(u8, Vec<u8>)>,
-    /// Buffer for a DCS query (`DCS $ q` DECRQSS / `DCS + q` xtgettcap):
+    /// Buffer for a DCS query (`DCS $ q` DECRQSS / `DCS + q` XTGETTCAP):
     /// `(hex_encoded, payload)`. Buffered on hook, decoded on unhook.
     pub dcs_query: Option<(bool, Vec<u8>)>,
     /// The registered image parsers (kitty + Sixel built-ins, plus custom).
@@ -142,7 +142,7 @@ impl Default for ImageState {
 
 impl ImageState {
     /// Begin a DCS/APC payload: a query (`DCS $ q` DECRQSS / `DCS + q`
-    /// xtgettcap) or an image (`DCS q` / `APC _G`).
+    /// XTGETTCAP) or an image (`DCS q` / `APC _G`).
     pub fn begin(&mut self, ints: &[u8], final_byte: u8) {
         if let Some(hex) = dcs_query_kind(ints, final_byte) {
             self.dcs_query = Some((hex, Vec::new()));

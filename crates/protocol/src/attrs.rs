@@ -11,7 +11,7 @@ use vtty::{SgrFlags, UnderlineStyle};
 use crate::deccara::apply_rect_flags;
 
 /// The stored render-style bits: every [`SgrFlags`] bit except the
-/// parse-only `BLINK_RAPID` (SGR 6) and `reset` mark.
+/// parse-only `BLINK_RAPID` (SGR 6) and `RESET` mark.
 const STYLE_MASK: u64 = (SgrFlags::all().bits()
     & !(SgrFlags::BLINK_RAPID.bits() | SgrFlags::RESET.bits()))
     as u64;

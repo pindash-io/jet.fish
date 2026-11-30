@@ -21,7 +21,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 }
 
 // The walkers take per-char widths so both width sources (whole-text and
-// split-dsa) share one implementation.
+// split-DSA) share one implementation.
 
 /// Display cell width of a char (wide/CJK = 2, else 1), 0 for control chars.
 /// Delegates to [`crate::width::cell_width`].

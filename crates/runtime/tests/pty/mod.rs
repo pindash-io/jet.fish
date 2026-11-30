@@ -3,11 +3,11 @@
 
 use super::*;
 
-/// The cooked-output newline contract: `opost | onlcr` maps the shell's bare
+/// The cooked-output newline contract: `OPOST | ONLCR` maps the shell's bare
 /// `\n` to `\r\n` (column 0); raw-mode TUIs clear onlcr themselves.
 #[test]
 fn sane_termios_enables_cooked_output() {
-    // Skip (not fail) when the OS has no PTY: sandboxed ci/agents
+    // Skip (not fail) when the OS has no PTY: sandboxed CI/agents
     // without /dev/ptmx return ENXIO from `openpt`.
     let Ok(master) = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY) else {
         eprintln!("no pseudo-terminal available; skipping");

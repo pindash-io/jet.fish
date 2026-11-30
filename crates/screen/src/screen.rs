@@ -459,7 +459,7 @@ impl<S: State, T> Screen<S, T> {
         vtty::Reply::decrqss(valid, &value)
     }
 
-    /// Build the xtgettcap reply for a termcap query.
+    /// Build the XTGETTCAP reply for a termcap query.
     #[must_use]
     pub fn termcap_reply(&self, cap: &[u8]) -> CompactString {
         termcap_reply(cap, self.shared.grid.x, self.shared.grid.y)
@@ -478,7 +478,7 @@ impl<S: State, T> Screen<S, T> {
         self.push_reply(reply.as_bytes());
     }
 
-    /// Emit an xtgettcap reply through the reply transport.
+    /// Emit an XTGETTCAP reply through the reply transport.
     pub fn reply_termcap(&mut self, cap: &[u8]) {
         let reply = self.termcap_reply(cap);
         self.push_reply(reply.as_bytes());

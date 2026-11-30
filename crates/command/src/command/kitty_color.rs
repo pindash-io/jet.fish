@@ -261,7 +261,7 @@ pub(crate) fn resolve(
     Some(rgb)
 }
 
-/// Format an OSC 21 reply (`esc]21;Pk=value;…esc\\`) for the resolved fields.
+/// Format an OSC 21 reply (`ESC]21;Pk=value;…ESC\\`) for the resolved fields.
 /// A dynamic/unset color is the empty `Pk=`; an unknown key is
 /// `unknown=<base64>`.
 pub(crate) fn reply(entries: &[ReplyEntry]) -> Option<CompactString> {

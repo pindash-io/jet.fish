@@ -32,7 +32,7 @@ pub fn parse_osc99(params: &[&[u8]]) -> Option<Notification> {
 }
 
 /// Parse an OSC 777 (urxvt `notify`) payload
-/// (`esc ] 777 ; notify ; title ; body st`).
+/// (`ESC ] 777 ; notify ; title ; body st`).
 #[must_use]
 pub fn parse_osc777(params: &[&[u8]]) -> Option<Notification> {
     if params.get(1).copied() != Some(b"notify") {

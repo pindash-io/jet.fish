@@ -22,16 +22,16 @@ use super::{
 };
 
 /// The encoded byte buffer: inline [`SmallVec`] for the common short
-/// CSI/esc sequences; long OSC/DCS payloads spill to the heap.
+/// CSI/ESC sequences; long OSC/DCS payloads spill to the heap.
 pub type Encoded = SmallVec<u8, 8>;
 
 /// Encode a command into its canonical escape-sequence bytes.
 pub trait EncodeSeq {
-    /// The CSI/esc/OSC sequence (including the `esc` introducer).
+    /// The CSI/ESC/OSC sequence (including the `ESC` introducer).
     fn encode(self) -> Encoded;
 }
 
-/// Decode a raw CSI/esc/OSC dispatch into a semantic [`Command`].
+/// Decode a raw CSI/ESC/OSC dispatch into a semantic [`Command`].
 pub trait DecodeSeq {
     /// `None` when the sequence is unhandled/ignored.
     fn decode(self) -> Option<Command>;
