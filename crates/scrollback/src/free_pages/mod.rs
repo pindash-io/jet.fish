@@ -5,13 +5,9 @@
 
 use memmap2::MmapMut;
 
-/// Advisory-free the resident pages of `[0, offset)`. The file is the backing
-/// store, so a later fetch re-faults from disk.
-///
-/// Darwin has the same call, but its `MADV_DONTNEED` is advisory: it marks the
-/// range for reclaim instead of dropping it, and the flush of a dirty file
-/// mapping happens on the calling thread. The page daemon gets the same result
-/// for a file-backed mapping without paying that on the trim path.
+/// Advise the resident pages of `[0, offset)` away; the file re-faults them.
+/// Darwin's call only marks the range and flushes on the calling thread, so the
+/// trim path skips it there.
 pub(super) fn free_pages(map: &MmapMut, offset: usize) {
     cfg_select! {
         any(

@@ -1,15 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Append-only mmap'd scrollback archive: a 64-byte header, then
-//! `[seq][len][content]` records. A small offset index, rebuilt by one scan,
-//! makes a fetch a binary search.
+//! The log format: a 64-byte header, then `[seq][len][content]` records, with
+//! an offset index that makes a fetch a binary search.
 
 use std::path::Path;
 
-use jetfish_protocol::{Error, Result};
 use memmap2::MmapMut;
 use snafu::ResultExt;
+
+use jetfish_protocol::{Error, Result};
 
 const MAGIC: &[u8; 8] = b"JET00001";
 const HDR: usize = 64;
@@ -19,6 +19,10 @@ const PREFIX: usize = 12;
 const COUNT_OFFSET: usize = 16;
 
 /// An append-only, mmap-backed scrollback log.
+#[allow(
+    missing_debug_implementations,
+    reason = "holds the open mapping; a summary would not help a caller"
+)]
 pub struct ScrollbackLog {
     file: std::fs::File,
     map: MmapMut,
@@ -70,8 +74,7 @@ impl ScrollbackLog {
     pub fn open_unique() -> Result<Self> {
         use std::sync::atomic::{AtomicU64, Ordering};
         static DB_SEQ: AtomicU64 = AtomicU64::new(0);
-        // SAFETY: `getuid` just reads the process's real uid.
-        let uid = unsafe { libc::getuid() };
+        let uid = rustix::process::getuid();
         let dir = std::env::temp_dir().join(format!("jetfish-{uid}"));
         std::fs::create_dir_all(&dir)
             .whatever_context::<_, Error>("create scrollback dir")?;
@@ -262,9 +265,8 @@ impl ScrollbackLog {
         Ok(())
     }
 
-    /// Stream-append lines: `for_each_line` calls `emit` once per line (no
-    /// embedded newline) and the `seq < limit` head is written. Returns the
-    /// records appended.
+    /// Append the `seq < limit` head of `for_each_line`'s records; returns how
+    /// many were written.
     pub fn append_lines_stream(
         &mut self,
         db_line_count: &mut i64,

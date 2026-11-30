@@ -1,9 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `madvise` backends: Linux's `MADV_DONTNEED` and the BSDs'
-//! `POSIX_MADV_DONTNEED` both discard the pages, so a later fetch re-faults from
-//! the file. `MADV_FREE` would zero-fill and lose the data.
+//! The `madvise` advice per target: `DONTNEED`, never `FREE` (which would
+//! zero-fill and lose the file's data).
 
 use memmap2::MmapMut;
 use rustix::mm::{Advice, madvise};

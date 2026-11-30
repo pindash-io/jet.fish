@@ -7,9 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-memmap2.workspace = true
 jetfish_protocol.workspace = true
-libc.workspace = true
+
+rustix = { workspace = true, features = ["process"] }
+memmap2.workspace = true
 snafu.workspace = true
 
 # `rustix::mm` (madvise) is only used by the Linux/BSD free_pages backends.

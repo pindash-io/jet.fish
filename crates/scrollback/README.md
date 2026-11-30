@@ -15,8 +15,8 @@ and single fetches into binary searches.
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([license-apache](../../LICENSE-APACHE) or
+- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or
   <https://www.apache.org/licenses/license-2.0>)
-- MIT license ([license-mit](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
