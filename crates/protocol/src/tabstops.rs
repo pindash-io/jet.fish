@@ -5,15 +5,14 @@
 
 use smallvec::SmallVec;
 
-/// A sorted set of 0-based horizontal tab-stop columns. Backed by an inline
-/// [`SmallVec`].
-#[derive(Debug, Clone, Default)]
+/// A sorted set of 0-based horizontal tab-stop columns.
+#[derive(Debug, Clone)]
 pub struct TabStops(SmallVec<usize, 8>);
 
 impl TabStops {
     /// Power-on default: every 8 columns, first at 8 (never 0).
     #[must_use]
-    pub fn default(cols: usize) -> Self {
+    pub fn new(cols: usize) -> Self {
         Self((8..cols).step_by(8).collect())
     }
 

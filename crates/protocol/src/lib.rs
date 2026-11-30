@@ -122,8 +122,7 @@ pub use uri::{cwd_path, percent_decode};
 mod hash;
 pub use hash::{FixedState, HashMap, HashSet, new_hasher};
 
-/// The protocol primitives every screen touches, for `use
-/// jetfish_protocol::prelude::*;`. Types only; free functions stay explicit.
+/// The protocol primitives.
 pub mod prelude {
     pub use crate::{
         Activity, Attrs, CursorPos, EmojiTrace, Grid, Margins, Palette,
