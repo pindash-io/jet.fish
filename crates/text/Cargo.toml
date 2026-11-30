@@ -1,0 +1,30 @@
+[package]
+name = "jetfish_text"
+description = "Font discovery, text layout, glyph rasterization, and the glyph atlas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+
+vtty_width.workspace = true
+
+glam.workspace = true
+glifo.workspace = true
+parley.workspace = true
+skrifa.workspace = true
+vello_cpu.workspace = true
+
+bytemuck.workspace = true
+fastrace.workspace = true
+png.workspace = true
+# 1.x — the vendored glifo's `GlyphCacheKey` still uses `SmallVec<[T; N]>`.
+smallvec = "1"
+rayon.workspace = true
+snafu.workspace = true
+
+[lints]
+workspace = true

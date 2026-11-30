@@ -1,0 +1,263 @@
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+use glam::I16Vec2;
+
+use super::super::fill::{FillScale, GlyphFill, Rect};
+use super::super::geom::GlyphGeom;
+use super::super::kind::{is_enclosed_alphanumeric, is_nerd_icon};
+use super::*;
+
+const CELL_W: f32 = 17.0;
+const CELL_H: f32 = 34.0;
+
+/// Uniform scale for a color/bitmap glyph: [`GlyphFit::Contain`] with the
+/// emoji inset.
+fn emoji_scale(cells: u8, cell: Vec2, slot: U16Vec2) -> f32 {
+    GlyphFit::contain(crate::config::EMOJI_CELL_INSET).scale(cells, cell, slot)
+}
+
+#[test]
+fn nerd_icon_pua_only_excludes_graphics() {
+    // Nerd Font icons are private-use: BMP, plane 15, plane 16.
+    assert!(is_nerd_icon('\u{F418}')); // git branch
+    assert!(is_nerd_icon('\u{E718}')); // nodejs
+    assert!(is_nerd_icon('\u{F1E17}')); // rust (supplementary PUA)
+    assert!(is_nerd_icon('\u{10FFFD}')); // plane 16 PUA
+    // Graphics elements overhang by design and must stay natural.
+    assert!(!is_nerd_icon('\u{E0B0}')); // powerline separator
+    assert!(!is_nerd_icon('\u{E0D7}')); // powerline range end
+    assert!(!is_nerd_icon('\u{2500}')); // box drawing
+    assert!(!is_nerd_icon('\u{2588}')); // block element
+    // Ordinary text is never an icon.
+    assert!(!is_nerd_icon('a'));
+    assert!(!is_nerd_icon('\u{1F980}')); // 🦀 emoji (color glyph)
+}
+
+#[test]
+fn enclosed_alphanumeric_scale_down_boundary() {
+    // Only the Enclosed Alphanumerics block is scaled down to fit.
+    assert!(is_enclosed_alphanumeric('\u{2460}')); // ①
+    assert!(is_enclosed_alphanumeric('\u{2469}')); // ⑩
+    assert!(is_enclosed_alphanumeric('\u{24FF}')); // ⓿
+    assert!(!is_enclosed_alphanumeric('\u{245F}')); // before the block
+    assert!(!is_enclosed_alphanumeric('\u{2500}')); // ─ box drawing
+    assert!(!is_enclosed_alphanumeric('a'));
+    assert!(!is_enclosed_alphanumeric('\u{3251}')); // ㉑ (Circled Numbers)
+}
+
+/// The solid rects of a fill glyph (panics on shade/non-fill).
+fn rects(c: char) -> &'static [Rect] {
+    match GlyphFill::new(c) {
+        GlyphFill::Rects(rects) => rects,
+        _ => panic!("{c:?} must be a solid fill"),
+    }
+}
+
+#[test]
+fn fill_glyph_classification_and_rects() {
+    // Solid fills, shade dots, and non-fill glyphs.
+    assert!(matches!(GlyphFill::new('\u{2588}'), GlyphFill::Rects(_))); // █ full block
+    assert!(matches!(GlyphFill::new('\u{258C}'), GlyphFill::Rects(_))); // ▌ left half
+    assert!(matches!(GlyphFill::new('\u{2591}'), GlyphFill::Shade)); // ░ shade dots
+    assert!(matches!(GlyphFill::new('\u{2592}'), GlyphFill::Shade)); // ▒
+    assert!(matches!(GlyphFill::new('\u{2593}'), GlyphFill::Shade)); // ▓
+    assert!(matches!(GlyphFill::new('\u{2500}'), GlyphFill::None)); // ─ box drawing
+    assert!(matches!(GlyphFill::new('a'), GlyphFill::None));
+    // The Geometric Shapes keep their own margins/aspect (not tiling).
+    assert!(matches!(GlyphFill::new('\u{25A0}'), GlyphFill::None)); // ■ black square
+    assert!(matches!(GlyphFill::new('\u{25A4}'), GlyphFill::None)); // ▤
+    assert!(matches!(GlyphFill::new('\u{25A5}'), GlyphFill::None)); // ▥
+    assert!(matches!(GlyphFill::new('\u{25A6}'), GlyphFill::None)); // ▦
+    assert!(matches!(GlyphFill::new('\u{25AC}'), GlyphFill::None)); // ▬ rectangle
+    assert!(matches!(GlyphFill::new('\u{25AE}'), GlyphFill::None)); // ▮ vertical rect
+    assert!(matches!(GlyphFill::new('\u{25A1}'), GlyphFill::None)); // □ hollow square
+
+    // Full fills: the whole cell.
+    assert_eq!(rects('\u{2588}'), &[(0.0, 0.0, 1.0, 1.0)]);
+    // Half fills.
+    assert_eq!(rects('\u{258C}'), &[(0.0, 0.0, 0.5, 1.0)]);
+}
+
+#[test]
+fn classify_maps_the_class_to_a_mode() {
+    let e = GlyphFit::contain(crate::config::EMOJI_CELL_INSET);
+    // Emoji: contain + center/center.
+    let m = GlyphMode::new(GlyphKind::Emoji, 1);
+    assert_eq!(m.fit, e);
+    assert_eq!(m.h, HAlign::Center { cells: 1, snap: false });
+    assert_eq!(m.v, VAlign::Center);
+    // Fill glyph: fill + block/block.
+    let m = GlyphMode::new(GlyphKind::Fill, 1);
+    assert_eq!(m.fit, GlyphFit::Fill);
+    assert_eq!(m.h, HAlign::Block);
+    assert_eq!(m.v, VAlign::Block);
+    // Icon: scale-down + center/center.
+    let m = GlyphMode::new(GlyphKind::Icon, 1);
+    assert_eq!(m.fit, GlyphFit::ScaleDown);
+    assert_eq!(m.h, HAlign::Center { cells: 1, snap: false });
+    assert_eq!(m.v, VAlign::Center);
+    // Powerline separator: uniform-height + bearing/center (no skew).
+    let m = GlyphMode::new(GlyphKind::Powerline, 1);
+    assert_eq!(m.fit, GlyphFit::UniformHeight);
+    assert_eq!(m.h, HAlign::Bearing);
+    assert_eq!(m.v, VAlign::Center);
+    // Combining mark: natural + centered/mark.
+    let m = GlyphMode::new(GlyphKind::Mark, 0);
+    assert_eq!(m.fit, GlyphFit::None);
+    assert_eq!(m.h, HAlign::Center { cells: 1, snap: true });
+    assert_eq!(m.v, VAlign::Mark);
+    // Natural narrow glyph: natural + bearing/baseline.
+    let m = GlyphMode::new(GlyphKind::Text, 1);
+    assert_eq!(m.fit, GlyphFit::None);
+    assert_eq!(m.h, HAlign::Bearing);
+    assert_eq!(m.v, VAlign::Baseline);
+    // Natural wide glyph: natural + centered-2/baseline.
+    let m = GlyphMode::new(GlyphKind::Wide, 2);
+    assert_eq!(m.h, HAlign::Center { cells: 2, snap: false });
+    assert_eq!(m.v, VAlign::Baseline);
+}
+
+#[test]
+fn glyph_fit_scale_down_caps_at_one() {
+    // `scale-down` = contain capped at 1.0: a narrow icon never upscales,
+    // an over-wide one shrinks to the cell width.
+    let s = GlyphFit::ScaleDown.scale(
+        1,
+        Vec2::new(CELL_W, CELL_H),
+        U16Vec2::new(10, 10),
+    );
+    assert_eq!(s, 1.0, "a narrow icon must not upscale");
+    let s = GlyphFit::ScaleDown.scale(
+        1,
+        Vec2::new(CELL_W, CELL_H),
+        U16Vec2::new(34, 34),
+    );
+    assert!((s - CELL_W / 34.0).abs() < 1e-6, "got {s}");
+}
+
+#[test]
+fn glyph_fit_contain_applies_the_inset() {
+    // `contain` shrinks the width fit by the per-side inset so the ink
+    // stays off the cell edges (the emoji pad).
+    let s = GlyphFit::contain(0.95).scale(
+        1,
+        Vec2::new(CELL_W, CELL_H),
+        U16Vec2::new(32, 32),
+    );
+    assert!((s - CELL_W * 0.95 / 32.0).abs() < 1e-6, "got {s}");
+}
+
+/// A [`GlyphGeom`] with the cell box defaults (used by the origin tests).
+fn geom(
+    pos: Vec2,
+    bearing: I16Vec2,
+    scale: f32,
+    slot: U16Vec2,
+    fill: Option<FillScale>,
+    last_base_top: f32,
+) -> GlyphGeom {
+    GlyphGeom {
+        pos,
+        baseline: 0.0,
+        bearing,
+        scale,
+        slot,
+        cell: Vec2::new(CELL_W, CELL_H),
+        fill,
+        last_base_top,
+    }
+}
+
+#[test]
+fn glyph_origin_centers_and_bears() {
+    // Center in a 1-cell span: the scaled ink gets equal side gaps.
+    let x =
+        geom(Vec2::ZERO, I16Vec2::ZERO, 1.0, U16Vec2::new(10, 10), None, 0.0)
+            .origin(HAlign::Center { cells: 1, snap: false }, VAlign::Baseline)
+            .x;
+    assert!((x - (CELL_W - 10.0) / 2.0).abs() < 1e-6, "got {x}");
+    // Bearing: the natural left bearing.
+    let x = geom(
+        Vec2::ZERO,
+        I16Vec2::new(3, 0),
+        1.0,
+        U16Vec2::new(10, 10),
+        None,
+        0.0,
+    )
+    .origin(HAlign::Bearing, VAlign::Baseline)
+    .x;
+    assert_eq!(x, 3.0);
+}
+
+#[test]
+fn glyph_origin_mark_lifts_above_only() {
+    // An above mark (bearing_y < 0) is lifted so its ink bottom sits at
+    // the base's top; a below mark stays at its natural bottom.
+    let above = geom(
+        Vec2::new(0.0, 12.0),
+        I16Vec2::new(0, -8),
+        1.0,
+        U16Vec2::new(10, 10),
+        None,
+        4.0,
+    )
+    .origin(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .y;
+    // mark_top = 12 - 8 = 4, mark_bottom = 14, lift = 14 - 4 = 10,
+    // y = 4 - 10 = -6 -> round(-6) -> max(0) = 0.
+    assert_eq!(above, 0.0);
+    let below = geom(
+        Vec2::new(0.0, 12.0),
+        I16Vec2::new(0, 2),
+        1.0,
+        U16Vec2::new(10, 10),
+        None,
+        4.0,
+    )
+    .origin(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .y;
+    // mark_top = 12 + 2 = 14, round(14) = 14.
+    assert_eq!(below, 14.0);
+}
+
+#[test]
+fn emoji_scale_square_one_cell_fits_width() {
+    // A square 1-cell emoji (32×32) in a 17×34 cell: the width fit wins,
+    // so it lands at 0.95× one cell wide.
+    let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(32, 32));
+    let w = CELL_W * crate::config::EMOJI_CELL_INSET;
+    assert!((s - w / 32.0).abs() < 1e-6, "got {s}");
+    assert!((32.0 * s - w).abs() < 1e-4);
+    assert!(32.0 * s <= CELL_H);
+}
+
+#[test]
+fn emoji_scale_wide_two_cell_fits_both_axes() {
+    // A wide 2-cell flag (40×24) in a 34×34 box: the width fit must win
+    // (0.95×34/40), never the old height-fit (34/24) that would overflow.
+    let s = emoji_scale(2, Vec2::new(CELL_W, CELL_H), U16Vec2::new(40, 24));
+    let w = 2.0 * CELL_W * crate::config::EMOJI_CELL_INSET;
+    assert!((s - w / 40.0).abs() < 1e-6, "got {s}");
+    assert!(40.0 * s <= w + 1e-4);
+    assert!(24.0 * s <= CELL_H + 1e-4);
+}
+
+#[test]
+fn emoji_scale_tall_one_cell_fits_height() {
+    // A tall 1-cell glyph (16×40) in a 17×34 cell: the height fit wins
+    // (34/40 = 0.85), never the old width-fit (17/16 = 1.06) that would
+    // overflow the height.
+    let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(16, 40));
+    assert!((s - CELL_H / 40.0).abs() < 1e-6, "got {s}");
+    assert!(16.0 * s <= CELL_W + 1e-4);
+    assert!(40.0 * s <= CELL_H + 1e-4);
+}
+
+#[test]
+fn emoji_scale_never_upscales_zero_slot() {
+    // Degenerate slots must not divide by zero / produce NaN.
+    let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::ZERO);
+    assert!(s.is_finite() && s >= 0.0);
+}
