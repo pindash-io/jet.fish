@@ -1,11 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A ZWJ family against the same emoji written separately.
-//!
-//! Both render two 2-cell units, so the ink looks identical; what differs is
-//! the cell accounting, which is what cursor, selection, and deletion walk. The
-//! ZWJ form is one unit, the separate form two.
+//! A ZWJ family against the same emoji written separately: identical ink,
+//! different cell accounting (one unit against two).
 //!
 //! Run: `cargo run -p jetfish_text --example family_render`
 

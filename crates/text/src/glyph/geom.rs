@@ -1,12 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Per-glyph geometry: the origin formula's inputs.
+//! Per-glyph geometry.
 
 use glam::{I16Vec2, U16Vec2, Vec2};
 
 use super::fill::FillScale;
-use super::fit::{HAlign, VAlign};
+use super::fit::{GlyphMode, HAlign, VAlign};
 
 /// The per-glyph geometry the origin formula reads.
 #[derive(Clone, Copy)]
@@ -25,7 +25,13 @@ impl GlyphGeom {
     /// The scaled ink's origin (top-left) in the line's local space.
     #[must_use]
     #[inline]
-    pub(crate) const fn origin(self, h: HAlign, v: VAlign) -> Vec2 {
+    pub(crate) const fn origin(self, mode: GlyphMode) -> Vec2 {
+        self.place(mode.h, mode.v)
+    }
+
+    /// The origin for one axis rule each: horizontal, then vertical. The
+    /// tests drive the axes apart, the mode picks both.
+    pub(crate) const fn place(self, h: HAlign, v: VAlign) -> Vec2 {
         let Self {
             pos,
             baseline,
@@ -62,10 +68,9 @@ impl GlyphGeom {
                 None => pos.y - baseline,
             },
             VAlign::Mark => {
-                // Anchor the mark's ink naturally and snap the thin stroke to the
-                // pixel grid. An above mark (bearing.y < 0) is lifted so its ink
-                // bottom sits at the base's ink top, and an overlay mark (U+0334..
-                // U+0338) centers over the base.
+                // Snap the thin stroke to the pixel grid. An above mark is
+                // lifted to the base's ink top; an overlay mark (U+0334..=U+0338)
+                // centers over it.
                 let mark_top = pos.y + bearing.y as f32;
                 let is_overlay = slot.y as f32 * scale > cell.y * 0.4;
                 if bearing.y < 0 && !is_overlay {

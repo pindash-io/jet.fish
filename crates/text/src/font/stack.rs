@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The terminal font stack: the families the mono font and the shaping
-//! fallback resolve to, per platform.
+//! The terminal font stack.
 
 use parley::FontFamilyName;
 use parley::fontique::GenericFamily;
@@ -30,9 +29,8 @@ pub(super) const LEGACY_MONO_FACES: &[&str] = cfg_select! {
 };
 
 impl FontManager {
-    /// The families the terminal's *mono* font is chosen from: the configured
-    /// primary, the legacy mono faces, then generic monospace. Distinct from
-    /// [`Self::font_families`], which is the shaping fallback stack.
+    /// The families the mono font is chosen from: the primary, the legacy
+    /// mono faces, then generic monospace. Not [`Self::font_families`].
     pub(super) fn mono_families(
         primary: Option<&str>,
     ) -> impl Iterator<Item = FontFamilyName<'_>> {
@@ -45,9 +43,8 @@ impl FontManager {
             )))
     }
 
-    /// The standard terminal font stack: primary mono, then emoji, symbol
-    /// (macOS only), generic mono and math. `font.text_emoji_outline` moves
-    /// the emoji family last so text-default emoji resolve to the mono outline.
+    /// The terminal font stack: primary mono, emoji, symbol (macOS only),
+    /// generic mono, math. `text_emoji_outline` puts the emoji family last.
     #[must_use]
     pub fn font_families(font: &Font) -> Vec<FontFamilyName<'_>> {
         let mut families = Vec::new();

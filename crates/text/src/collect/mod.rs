@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Parley layout to positioned glyph runs.
+//! Layout to glyph runs.
 
 mod brush;
 mod builder;

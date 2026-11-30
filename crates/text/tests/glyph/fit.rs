@@ -80,6 +80,60 @@ fn fill_glyph_classification_and_rects() {
 }
 
 #[test]
+fn block_element_rects_cover_the_full_range() {
+    const E: f32 = 0.125;
+    const H: f32 = 0.5;
+    // The canonical cell-fraction decomposition of every block element
+    // (U+2580..U+259F in order); the shades keep their glyph, not rects.
+    const RECTS: [&[Rect]; 32] = [
+        &[(0.0, 0.0, 1.0, H)],                 // ▀
+        &[(0.0, 1.0 - E, 1.0, E)],             // ▁
+        &[(0.0, 1.0 - 2.0 * E, 1.0, 2.0 * E)], // ▂
+        &[(0.0, 1.0 - 3.0 * E, 1.0, 3.0 * E)], // ▃
+        &[(0.0, H, 1.0, H)],                   // ▄
+        &[(0.0, 1.0 - 5.0 * E, 1.0, 5.0 * E)], // ▅
+        &[(0.0, 1.0 - 6.0 * E, 1.0, 6.0 * E)], // ▆
+        &[(0.0, 1.0 - 7.0 * E, 1.0, 7.0 * E)], // ▇
+        &[(0.0, 0.0, 1.0, 1.0)],               // █
+        &[(0.0, 0.0, 1.0 - E, 1.0)],           // ▉
+        &[(0.0, 0.0, 1.0 - 2.0 * E, 1.0)],     // ▊
+        &[(0.0, 0.0, 1.0 - 3.0 * E, 1.0)],     // ▋
+        &[(0.0, 0.0, H, 1.0)],                 // ▌
+        &[(0.0, 0.0, 3.0 * E, 1.0)],           // ▍
+        &[(0.0, 0.0, 2.0 * E, 1.0)],           // ▎
+        &[(0.0, 0.0, E, 1.0)],                 // ▏
+        &[(H, 0.0, H, 1.0)],                   // ▐
+        &[],                                   // ░ shade
+        &[],                                   // ▒ shade
+        &[],                                   // ▓ shade
+        &[(0.0, 0.0, 1.0, E)],                 // ▔
+        &[(1.0 - E, 0.0, E, 1.0)],             // ▕
+        &[(0.0, H, H, H)],                     // ▖
+        &[(H, H, H, H)],                       // ▗
+        &[(0.0, 0.0, H, H)],                   // ▘
+        &[(0.0, 0.0, H, 1.0), (H, H, H, H)],   // ▙
+        &[(0.0, 0.0, H, H), (H, H, H, H)],     // ▚
+        &[(0.0, 0.0, 1.0, H), (0.0, H, H, H)], // ▛
+        &[(0.0, 0.0, 1.0, H), (H, H, H, H)],   // ▜
+        &[(H, 0.0, H, H)],                     // ▝
+        &[(H, 0.0, H, H), (0.0, H, H, H)],     // ▞
+        &[(H, 0.0, H, 1.0), (0.0, H, H, H)],   // ▟
+    ];
+
+    for (i, expected) in RECTS.iter().enumerate() {
+        let c = char::from_u32(0x2580 + i as u32).expect("valid codepoint");
+        if matches!(c, '\u{2591}' | '\u{2592}' | '\u{2593}') {
+            assert!(matches!(GlyphFill::new(c), GlyphFill::Shade), "{c:?}");
+        } else {
+            assert_eq!(rects(c), *expected, "{c:?}");
+        }
+    }
+    // Outside the block: no fill.
+    assert!(matches!(GlyphFill::new('\u{257F}'), GlyphFill::None));
+    assert!(matches!(GlyphFill::new('\u{25A0}'), GlyphFill::None));
+}
+
+#[test]
 fn classify_maps_the_class_to_a_mode() {
     let e = GlyphFit::contain(crate::config::EMOJI_CELL_INSET);
     // Emoji: contain + center/center.
@@ -174,7 +228,7 @@ fn glyph_origin_centers_and_bears() {
     // Center in a 1-cell span: the scaled ink gets equal side gaps.
     let x =
         geom(Vec2::ZERO, I16Vec2::ZERO, 1.0, U16Vec2::new(10, 10), None, 0.0)
-            .origin(HAlign::Center { cells: 1, snap: false }, VAlign::Baseline)
+            .place(HAlign::Center { cells: 1, snap: false }, VAlign::Baseline)
             .x;
     assert!((x - (CELL_W - 10.0) / 2.0).abs() < 1e-6, "got {x}");
     // Bearing: the natural left bearing.
@@ -186,7 +240,7 @@ fn glyph_origin_centers_and_bears() {
         None,
         0.0,
     )
-    .origin(HAlign::Bearing, VAlign::Baseline)
+    .place(HAlign::Bearing, VAlign::Baseline)
     .x;
     assert_eq!(x, 3.0);
 }
@@ -203,7 +257,7 @@ fn glyph_origin_mark_lifts_above_only() {
         None,
         4.0,
     )
-    .origin(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .place(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
     .y;
     // mark_top = 12 - 8 = 4, mark_bottom = 14, lift = 14 - 4 = 10,
     // y = 4 - 10 = -6 -> round(-6) -> max(0) = 0.
@@ -216,7 +270,7 @@ fn glyph_origin_mark_lifts_above_only() {
         None,
         4.0,
     )
-    .origin(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .place(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
     .y;
     // mark_top = 12 + 2 = 14, round(14) = 14.
     assert_eq!(below, 14.0);
@@ -246,9 +300,8 @@ fn emoji_scale_wide_two_cell_fits_both_axes() {
 
 #[test]
 fn emoji_scale_tall_one_cell_fits_height() {
-    // A tall 1-cell glyph (16×40) in a 17×34 cell: the height fit wins
-    // (34/40 = 0.85), never the old width-fit (17/16 = 1.06) that would
-    // overflow the height.
+    // A 16×40 glyph in a 17×34 cell: the height fit wins, and a width fit
+    // would overflow.
     let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(16, 40));
     assert!((s - CELL_H / 40.0).abs() < 1e-6, "got {s}");
     assert!(16.0 * s <= CELL_W + 1e-4);

@@ -1,12 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Powerline separators (U+E0B0…) against the font's line box.
-//!
-//! A separator is drawn for the font's un-rounded line height, so its ink is
-//! slightly taller than the rounded cell and it is scaled down to fit. These
-//! numbers are the input to that decision: `ascent`/`descent` at each size and
-//! the glyph's ink bounds.
+//! Powerline separators (U+E0B0..) against the font's line box: drawn for the
+//! un-rounded height, so the ink is taller than the cell and is scaled.
 //!
 //! Run: `cargo run -p jetfish_text --example separator`
 

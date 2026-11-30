@@ -1,12 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Nerd Font private-use icons measured in the cell.
-//!
-//! A 1-cell icon is scaled down to fit (its ink is wider than the cell), while
-//! box drawing and Powerline separators keep their natural ink on purpose. The
-//! line mixes an icon, a Powerline-adjacent glyph, and a colon so the three
-//! fitting rules sit next to each other.
+//! Nerd Font private-use icons in the cell: a 1-cell icon scales down to fit,
+//! while box drawing and powerline separators keep their natural ink.
 //!
 //! Run: `cargo run -p jetfish_text --example icon`
 

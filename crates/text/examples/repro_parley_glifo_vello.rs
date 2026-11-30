@@ -1,13 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A ligature rasterized with only parley, glifo, and `vello_cpu`.
-//!
-//! No jetfish layer: the point is to isolate an atlas or rasterization bug from
-//! the screen. Writes `/tmp/repro_*.png` and prints ASCII rows of the atlas.
+//! A ligature rasterized with parley, glifo, and `vello_cpu` alone, to isolate
+//! an atlas bug from the screen. Writes `/tmp/repro_*.png`.
 //!
 //! Run: `cargo run -p jetfish_text --example repro_parley_glifo_vello -- 14 2`
-//! (font size in points, then scale).
 #![allow(clippy::cast_possible_truncation, reason = "diagnostic")]
 
 use parley::layout::PositionedLayoutItem;

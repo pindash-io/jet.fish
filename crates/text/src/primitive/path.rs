@@ -1,15 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The shape primitive: everything the path pipeline draws.
+//! The shape quad.
 
 use glam::Vec2;
 
-/// Which shape the path shader evaluates from the quad.
-///
-/// `u32`, the vertex field's type: the primitive then has no padding, and the
-/// discriminants are the shader's `kind`, which the path pipeline numbers from
-/// zero.
+/// Which shape the path shader evaluates. `u32` like the vertex field, and
+/// the discriminants are the shader's `kind`.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathShape {

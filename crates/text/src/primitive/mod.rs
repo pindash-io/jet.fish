@@ -1,13 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! GPU-ready draw primitives: the contract between the layout layer and the
-//! GPU pipelines. Lives here so rendering never depends on the window layer.
-//!
-//! Three primitives, one per pipeline: [`GlyphPrimitive`] samples the glyph
-//! atlas, [`ImagePrimitive`] samples the image texture, and
-//! [`PathPrimitive`] is pure shape math. [`Primitive`] keeps them in one
-//! list so z-order (the page order) survives to the GPU.
+//! Draw primitives.
+
+use glam::Vec2;
 
 mod glyph;
 mod image;
@@ -16,8 +12,6 @@ mod path;
 pub use glyph::{GlyphKind, GlyphPrimitive};
 pub use image::ImagePrimitive;
 pub use path::{PathPrimitive, PathShape};
-
-use glam::Vec2;
 
 /// One draw primitive, discriminated by the pipeline that draws it.
 #[derive(Clone, Copy, PartialEq, Debug)]

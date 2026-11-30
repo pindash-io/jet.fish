@@ -1,12 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Does a weight request reach the Bold face?
-//!
-//! `FontWeight::new(700)` must resolve the family's Bold subfamily, not a
-//! synthesized embolden: the terminal draws bold text from the atlas, so a
-//! request that silently stays Regular would be invisible until someone
-//! compares the two.
+//! Whether a `FontWeight::new(700)` request reaches the family's Bold face
+//! rather than a synthesized embolden.
 //!
 //! Run: `cargo run -p jetfish_text --example bold`
 

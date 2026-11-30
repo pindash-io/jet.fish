@@ -1,16 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Fill shapes: block-element rects and shade dots.
+//! Fill shapes.
 
 use glam::Vec2;
 use vello_cpu::peniko::FontData;
 
 use crate::font::FontManager;
 
-/// A cell-fraction rectangle `(x, y, w, h)` (0..1): the pure-math
-/// DECOMPOSITION of a fill glyph. A tuple so the `(fx, fy, fw, fh)`
-/// destructuring names the width/height; a `Vec4`'s `z`/`w` would not.
+/// A fill glyph's cell-fraction rectangle `(x, y, w, h)`, each 0..1.
 pub(crate) type Rect = (f32, f32, f32, f32);
 
 /// A glyph's fill shape: solid rects, a shade dot pattern, or none.
@@ -127,7 +125,7 @@ pub(crate) struct FillScale {
     pub(crate) top: f32,
 }
 
-/// Resolve `GlyphFit::Fill` for a shade block: `None` when the glyph has no
+/// Resolve the fill's scale for a shade block: `None` when the glyph has no
 /// outline (a colour/bitmap glyph).
 #[must_use]
 pub(crate) fn fill_scale(
@@ -138,8 +136,6 @@ pub(crate) fn fill_scale(
 ) -> Option<FillScale> {
     FontManager::glyph_ink_bounds(font_data, font_size, glyph_id).map(
         |(x0, _, _, y1)| {
-            // The shade glyph renders at its natural size; only the sub-pixel
-            // ink offset matters for cell alignment.
             let offset = Vec2::new(x0 - x0.floor(), -y1 - (-y1).floor());
             // The ink's top offset from the cell top: a bottom quadrant's
             // `y_max` is below the ascent, so its ink sits in the bottom half.

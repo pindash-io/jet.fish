@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The layout half: walk parley's runs, probe the atlas per glyph, and emit
-//! `Primitive` quads, enqueueing whatever the atlas is missing.
+//! Layout to quads.
 
 use std::sync::Mutex;
 
@@ -22,7 +21,7 @@ use crate::collect::{
 };
 use crate::font::FontManager;
 use crate::glyph::fill::{GlyphFill, Rect, fill_scale};
-use crate::glyph::fit::{GlyphFit, GlyphMode};
+use crate::glyph::fit::GlyphMode;
 use crate::glyph::geom::GlyphGeom;
 use crate::{GlyphPrimitive, Primitive};
 
@@ -54,9 +53,8 @@ pub fn rasterize_and_build_gpu_glyphs(
     Ok((out, had_missing))
 }
 
-/// Append the glyphs of `layout` into `out` (reused across the per-line loop;
-/// the caller's final page sort covers the ordering). Returns whether any run
-/// missed the atlas (enqueued for rasterization).
+/// Append `layout`'s glyphs to `out`, which the caller reuses per line. The
+/// return is whether a run missed the atlas and was enqueued.
 #[fastrace::trace]
 pub fn rasterize_and_build_gpu_glyphs_into(
     out: &mut Vec<Primitive>,
@@ -91,9 +89,8 @@ pub fn rasterize_and_build_gpu_glyphs_into(
     )
 }
 
-/// Build the cached glyphs of the collected runs into `out`. Runs that miss
-/// (or, on a `maintain_cache` pass, every run) are returned for the raster
-/// queue.
+/// Collect the runs' glyphs into `out`; the ones to rasterize are returned
+/// (every run on a `maintain_cache` pass).
 pub fn build_runs_into(
     out: &mut Vec<Primitive>,
     res: &Mutex<Resources>,
@@ -137,10 +134,9 @@ pub fn build_runs_into(
                         );
                     }
                     if missed {
-                        // A run missing any glyph is enqueued whole and its
+                        // A run missing any glyph is enqueued whole, its
                         // partial glyphs dropped: drawing the partial leaves
-                        // gaps until the next pass moves the whole run to
-                        // fresh slots.
+                        // gaps until the run moves to fresh slots.
                         enqueue.push(info.clone());
                     } else {
                         out.extend(run_glyphs);
@@ -158,8 +154,7 @@ pub fn build_runs_into(
         }
     };
 
-    // Hand the enqueued runs to the main-thread rasterizer (after releasing
-    // the atlas lock). The bool reports whether anything was enqueued.
+    // Enqueue after releasing the atlas lock: the drain takes it.
     let had_missing = !enqueue.is_empty();
     Raster::shared().enqueue(enqueue)?;
     Ok(had_missing)
@@ -228,31 +223,23 @@ fn build_atlas_glyph(
     }
     let cell = Vec2::new(cell.x, cell.y.ceil());
     let mode = GlyphMode::new(g.kind, g.cells);
-    let fill = if mode.fit == GlyphFit::Fill {
+    let fill = mode.fill(|| {
         fill_scale(
             info.font_data.as_ref(),
             info.font_size,
             g.id,
             info.block_ascent,
         )
-    } else {
-        None
-    };
-    let scale = if mode.fit == GlyphFit::UniformHeight {
-        let ink_h = FontManager::glyph_ink_bounds(
-            info.font_data.as_ref(),
-            info.font_size,
-            g.id,
-        )
-        .map_or(slot.height as f32, |(_, y0, _, y1)| y1 - y0);
-        cell.y / ink_h.max(1.0)
-    } else {
-        mode.fit.scale(
-            mode.h.span(),
-            cell,
-            U16Vec2::new(slot.width, slot.height),
-        )
-    };
+    });
+    let scale =
+        mode.scale(cell, U16Vec2::new(slot.width, slot.height), || {
+            FontManager::glyph_ink_bounds(
+                info.font_data.as_ref(),
+                info.font_size,
+                g.id,
+            )
+            .map_or(slot.height as f32, |(_, y0, _, y1)| y1 - y0)
+        });
     let origin = GlyphGeom {
         pos: g.pos,
         baseline: info.baseline,
@@ -263,7 +250,7 @@ fn build_atlas_glyph(
         fill,
         last_base_top: *last_base_top,
     }
-    .origin(mode.h, mode.v);
+    .origin(mode);
 
     if g.cells > 0 {
         *last_base_top = origin.y;
@@ -290,8 +277,6 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
         return Ok(());
     }
 
-    // Use the shared context (loaded + registered once) instead of a
-    // throwaway one that re-scans system fonts.
     let mut font_context = FontManager::shared().context();
 
     let layout_cx = Raster::shared().layout_context();

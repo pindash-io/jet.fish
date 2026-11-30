@@ -1,11 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Crop the rasterized accent from the atlas to a PNG.
-//!
-//! A lone combining mark and `❤` + accent rasterize into the same slot when
-//! the mark attaches, and into two slots when it does not. The crops make the
-//! difference visible: `/tmp/accent_lone.png` and `/tmp/accent_heart.png`.
+//! Crop the rasterized accent from the atlas to a PNG: an attached mark
+//! shares its base's slot, an unattached one gets its own.
 //!
 //! Run: `cargo run -p jetfish_text --example accent_png`
 

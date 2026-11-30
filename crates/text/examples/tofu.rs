@@ -1,11 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Which font each run resolves to, and what the terminal does with it.
-//!
-//! Shapes the argument (default `➜`) through the real stack, reports the face
-//! parley picked for each run, then the GPU primitives. A tofu glyph is a run
-//! whose face has no cmap entry, which shows up as the `.notdef` box.
+//! Which face each run resolves to, and the quads it produces: a run whose
+//! face has no cmap entry for the char is the `.notdef` box.
 //!
 //! Run: `cargo run -p jetfish_text --example tofu -- '➜'`
 

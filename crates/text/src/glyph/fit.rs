@@ -1,10 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Fit/alignment math: the CSS `object-fit` + `object-position` analogue.
+//! Fit and placement.
 
 use glam::{U16Vec2, Vec2};
 
+use super::fill::FillScale;
 use super::kind::GlyphKind;
 
 /// How a glyph's ink fits its cell box: the CSS `object-fit` analogue.
@@ -16,9 +17,8 @@ pub(crate) enum GlyphFit {
     ScaleDown,
     /// `fill`: natural size plus a sub-pixel offset (the shade blocks).
     Fill,
-    /// Uniform scale to the cell height (powerline separators: their ink
-    /// is drawn for the un-rounded natural line height, taller than the
-    /// rounded cell; uniform so the aspect is preserved, no skew).
+    /// Uniform scale to the cell height, aspect preserved (powerline
+    /// separators: their ink is drawn for the un-rounded line height).
     UniformHeight,
     /// Natural ink (outline text, powerline, box-drawing, marks).
     None,
@@ -30,10 +30,8 @@ impl GlyphFit {
         Self::Contain { inset }
     }
 
-    /// The uniform scale: one aspect-preserving factor that fits the glyph
-    /// inside its `cells × cell` box (the min of the width and height fits).
-    /// `Fill`/`None` return 1.0 (`Fill` applies the [`fill_scale`] offset
-    /// instead).
+    /// The aspect-preserving factor that fits the glyph in its `cells × cell`
+    /// box; `Fill` and `None` are 1.0 (`Fill` offsets instead).
     #[must_use]
     #[inline]
     pub(crate) const fn scale(
@@ -101,8 +99,8 @@ pub(crate) struct GlyphMode {
 }
 
 impl GlyphMode {
-    /// The mode for a glyph kind: one enum match: the fit and the
-    /// alignment are never independent.
+    /// The mode for a glyph kind: the fit and the placement are never
+    /// independent, so the three axes are decided here and nowhere else.
     #[must_use]
     pub(crate) const fn new(kind: GlyphKind, cells: u8) -> Self {
         match kind {
@@ -144,6 +142,32 @@ impl GlyphMode {
                 h: HAlign::Bearing,
                 v: VAlign::Baseline,
             },
+        }
+    }
+}
+
+impl GlyphMode {
+    /// The fill's scale for the rect-drawn kinds.
+    pub(crate) fn fill(
+        self,
+        query: impl FnOnce() -> Option<FillScale>,
+    ) -> Option<FillScale> {
+        match self.fit {
+            GlyphFit::Fill => query(),
+            _ => None,
+        }
+    }
+
+    /// The ink scale, with the powerline fit's ink height from the callback.
+    pub(crate) fn scale(
+        self,
+        cell: Vec2,
+        slot: U16Vec2,
+        ink_height: impl FnOnce() -> f32,
+    ) -> f32 {
+        match self.fit {
+            GlyphFit::UniformHeight => cell.y / ink_height().max(1.0),
+            fit => fit.scale(self.h.span(), cell, slot),
         }
     }
 }

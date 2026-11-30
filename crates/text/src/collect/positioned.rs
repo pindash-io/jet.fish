@@ -1,9 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! One glyph's placement, and the iterator that positions a run's glyphs.
+//! Positioned glyphs and their iterator.
 
-use std::iter::{Copied, Peekable, Skip, Take};
+use std::iter::{Copied, Peekable, Skip, Take, Zip};
 use std::slice::Iter;
 use std::str::Chars;
 use std::vec::IntoIter;
@@ -14,9 +14,9 @@ use parley::Glyph;
 use crate::glyph::fill::GlyphFill;
 use crate::glyph::kind::GlyphKind;
 
-type PositiveWidths = Peekable<IntoIter<usize>>;
-type MaskWidths<'a> = Peekable<Copied<Iter<'a, usize>>>;
-type RunChars<'a> = Peekable<Take<Skip<Chars<'a>>>>;
+/// `(cell_width, char)` per mask glyph, consumed in lock-step.
+type MaskPairs<'a> =
+    Peekable<Zip<Copied<Iter<'a, usize>>, Take<Skip<Chars<'a>>>>>;
 
 /// A positioned glyph: id, snapped origin, cell width, rendering kind, and
 /// the fill codepoint (non-zero only for a fill glyph).
@@ -37,9 +37,8 @@ pub struct PositionedGlyph {
 pub(super) struct RunCursor<'a> {
     x: f32,
     positive_len: usize,
-    positive: PositiveWidths,
-    mask_widths: MaskWidths<'a>,
-    run_chars: RunChars<'a>,
+    positive: Peekable<IntoIter<usize>>,
+    mask: MaskPairs<'a>,
 }
 
 impl<'a> RunCursor<'a> {
@@ -53,8 +52,7 @@ impl<'a> RunCursor<'a> {
             x,
             positive_len: positive.len(),
             positive: positive.into_iter().peekable(),
-            mask_widths: mask_widths.iter().copied().peekable(),
-            run_chars: run_chars.peekable(),
+            mask: mask_widths.iter().copied().zip(run_chars).peekable(),
         }
     }
 
@@ -66,20 +64,16 @@ impl<'a> RunCursor<'a> {
         self.positive.next();
     }
 
-    fn mask_width(&mut self) -> Option<usize> {
-        self.mask_widths.peek().copied()
+    /// The next mask `(cell_width, char)`; both `None` past the run end.
+    fn mask(&mut self) -> (Option<usize>, Option<char>) {
+        match self.mask.peek() {
+            Some(&(w, c)) => (Some(w), Some(c)),
+            None => (None, None),
+        }
     }
 
-    fn advance_mask_width(&mut self) {
-        self.mask_widths.next();
-    }
-
-    fn mask_char(&mut self) -> Option<char> {
-        self.run_chars.peek().copied()
-    }
-
-    fn advance_mask_char(&mut self) {
-        self.run_chars.next();
+    fn advance_mask(&mut self) {
+        self.mask.next();
     }
 
     fn snap(
@@ -97,9 +91,8 @@ impl<'a> RunCursor<'a> {
     }
 }
 
-/// The lazy iterator over a run's positioned glyphs, driven by the per-glyph
-/// cursor. Mirrors parley's `Glyphs`: the `next()` state machine advances the
-/// width/char cursors in lock-step.
+/// A run's positioned glyphs, driven by its cursor in lock-step with the
+/// width and char iterators. Mirrors parley's `Glyphs`.
 pub(super) struct PositionedGlyphs<'a, I: Iterator<Item = Glyph>> {
     pub(super) glyphs: I,
     pub(super) cursor: RunCursor<'a>,
@@ -138,20 +131,17 @@ impl<I: Iterator<Item = Glyph>> Iterator for PositionedGlyphs<'_, I> {
             // A combining mark's advance is ~0, so a glyph far below a cell is a
             // 0-cell mark attaching to the previous base, never a spacing glyph. A
             // full-cell advance whose char is width 0 in the model is 0-cell too.
-            let w = self.cursor.mask_width();
-            self.cursor.advance_mask_width();
-            let c = self.cursor.mask_char();
+            let (w, c) = self.cursor.mask();
+            self.cursor.advance_mask();
             let cells =
                 mask_cells(w, g.advance, grid_advance, self.cjk_cell_w);
-            // The fill-glyph codepoint (0 unless this is a fill glyph) so the
-            // renderer can draw the solid rects as whole-pixel fills.
+            // The fill codepoint, for the renderer's whole-pixel rects.
             let block_char = if cells == 1 {
                 c.filter(|&c| GlyphFill::new(c).is_some())
                     .map_or(0, |c| c as u32)
             } else {
                 0
             };
-            self.cursor.advance_mask_char();
             (cells, block_char, GlyphKind::new(cells, block_char, c))
         };
         // A zero-cell glyph (combining mark) anchors at its base's cell start;
@@ -168,10 +158,8 @@ impl<I: Iterator<Item = Glyph>> Iterator for PositionedGlyphs<'_, I> {
     }
 }
 
-/// A mask glyph's cell count from the width model. The write-time width is
-/// the truth: an attached mark is 0 cells, a lone mark 1, a glyph 1 or 2. The
-/// font's zero advance must not demote a lone mark to 0 cells (the next glyph
-/// would overlap it).
+/// A mask glyph's cell count. The write-time width is the truth (a mark 0,
+/// a lone mark 1, a glyph 1 or 2), never the font's advance.
 const fn mask_cells(
     w: Option<usize>,
     raw_advance: f32,

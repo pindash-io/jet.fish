@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Per-run metadata: the facts the atlas probe and the quad build share.
+//! Per-run metadata.
 
 use std::sync::Arc;
 
@@ -66,6 +66,7 @@ impl GlyphRunInfo {
     }
 
     /// The run's positioned glyphs (id, snapped origin, cell width).
+    #[must_use]
     pub fn glyphs(&self) -> &[PositionedGlyph] {
         &self.glyphs
     }

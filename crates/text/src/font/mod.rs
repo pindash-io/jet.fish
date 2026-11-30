@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Font discovery, loading, and rasterization metrics.
+//! Font discovery and metrics.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -42,9 +42,8 @@ impl FontManager {
         static MANAGER: OnceLock<FontManager> = OnceLock::new();
         MANAGER.get_or_init(|| Self {
             context: {
-                // `system_fonts` is already the default; `shared` is what the
-                // per-surface clones need. `Collection::new` installs the
-                // platform source itself, so there is no explicit load here.
+                // `Collection::new` installs the platform source; loading it
+                // again here would reload every system font.
                 let mut context = FontContext {
                     collection: Collection::new(CollectionOptions {
                         shared: true,
@@ -69,9 +68,7 @@ impl FontManager {
     }
 
     /// The font that renders the terminal: the first family in
-    /// [`Self::font_families`] that has a font covering space, chosen by
-    /// fontique's own query (so unicode-range filtering applies), with its
-    /// blob loaded.
+    /// [`Self::font_families`] covering U+0020, with its blob loaded.
     #[must_use]
     pub fn mono_font(primary: Option<&str>) -> Option<QueryFont> {
         let families: Vec<FontFamilyName<'_>> =
@@ -141,8 +138,8 @@ impl FontManager {
             .map_or(font_size * FALLBACK_BLOCK_ASCENT_EM, |b| b.y_max)
     }
 
-    /// The whole-pixel cell size for the config's font section: loads the mono
-    /// font, measures it, and keeps only the size the grid needs.
+    /// The whole-pixel cell size for `font`: the mono font's block metrics,
+    /// ceiled.
     pub fn cell_size(font: &Font) -> Result<UVec2> {
         let font_data = Self::mono_font(font.family.as_deref())
             .whatever_context::<_, Error>("no monospace font found")?;
@@ -244,6 +241,7 @@ impl FontManager {
     }
 
     /// [`Self::natural_line_height`] on the resolved mono font, else 1.2 em.
+    #[must_use]
     pub fn measure_natural_line_height(
         primary: Option<&str>,
         font_size: f32,

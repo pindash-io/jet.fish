@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The drain: it rasterizes queued runs into the shared atlas and reports the
-//! pages that changed. One coordinator calls it, so the atlas LRU stays serial.
+//! The atlas drain.
 
 use vello_cpu::{Glyph, RenderContext, RenderMode, Resources};
 
@@ -54,11 +53,9 @@ fn rasterize_batch(
         // OptimizeSpeed (u8) matches the reference renderer's bold glyphs.
         res.prepare_glyph_cache(RenderMode::OptimizeSpeed);
     }
-    // LRU: `maintain` reclaims glyphs not probed in `max_entry_age` generations
-    // (~68 s); probes refresh the serial, so live glyphs never evict. It also
-    // drops the image registry's `Arc<Pixmap>` clones, so `prepare_glyph_cache`
-    // can `Arc::get_mut` a page: skip a drain and the clones leak, then replay
-    // panics.
+    // LRU: `maintain` reclaims glyphs no probe refreshed. It also drops the
+    // image registry's `Arc<Pixmap>` clones so `prepare_glyph_cache` can
+    // `Arc::get_mut` a page: skip a drain and the replay panics.
     {
         let _span = fastrace::local::LocalSpan::enter_with_local_parent(
             "maintain_glyph_cache",
@@ -68,9 +65,8 @@ fn rasterize_batch(
     collect_dirty_pages(res, queued).unwrap_or_default()
 }
 
-/// Fill the shared `RenderContext`'s measurement scene with the queued runs.
-/// The scene is reset after each drain so outlines don't accumulate: the
-/// atlas replays into its own render context.
+/// Fill the shared `RenderContext`'s measurement scene with the queued runs,
+/// then reset it: outlines must not accumulate, the atlas replays its own.
 fn fill_glyphs(
     ctx: &mut RenderContext,
     res: &mut Resources,

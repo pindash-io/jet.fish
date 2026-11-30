@@ -3,10 +3,6 @@
 
 //! Which face in the terminal stack resolves a char, and whether it covers it.
 //!
-//! The stack falls through primary mono, the emoji family, the symbol family
-//! (macOS only), generic mono, and math. A run whose face has no cmap entry for
-//! the char renders as tofu, so the two facts are reported together.
-//!
 //! Run: `cargo run -p jetfish_text --example glyph_fallback -- 𝔹`
 
 mod common;

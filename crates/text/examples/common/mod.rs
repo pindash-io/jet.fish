@@ -74,13 +74,8 @@ pub(crate) fn layout(text: &str, line: &Line) -> parley::Layout<ColorBrush> {
     layout
 }
 
-/// Shape `text`, rasterize it into the shared atlas, and return its GPU
-/// primitives.
-///
-/// The first pass enqueues whatever the atlas is missing and the drain
-/// rasterizes it; the second pass reads the slots back. That round trip is
-/// what the terminal does per frame, and it is why a diagnostic can print
-/// atlas coordinates at all.
+/// Shape `text`, rasterize it into the shared atlas, and return its primitives:
+/// one pass enqueues the misses and drains them, the second reads the slots.
 pub(crate) fn render(text: &str, line: &Line) -> Vec<Primitive> {
     let layout = layout(text, line);
     let res = Raster::shared().resources();

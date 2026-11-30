@@ -4,17 +4,12 @@
 //! Text to GPU glyphs: parley layout collection, `vello_cpu` rasterization,
 //! and the shared glyph atlas.
 //!
-//! Every module is private; the crate exposes one flat surface, so a consumer
-//! never names a module path.
+//! Some key types are:
 //!
-//! - `collect`: parley lines to positioned glyph runs.
-//! - `config`: the atlas size and the emoji cell inset.
-//! - `font`: `FontManager`, the process-wide parley `FontContext`, and the
-//!   terminal font stack.
-//! - `glyph`: the glyph-fit math and the atlas cache keys.
-//! - `line_text`: char boundaries, line ranges, and the span remap.
-//! - `primitive`: the three GPU primitives (glyph, image, path shape).
-//! - `raster`: the shared `Raster` state, the drain, and the quad build.
+//! - [`FontManager`] is the process-wide parley font database and the metrics.
+//! - [`Raster`] is the glyph atlas and the drain that fills it.
+//! - [`collect_glyph_runs`] turns a parley line into glyph runs.
+//! - [`Primitive`] is what a laid-out line becomes: glyph, image, or shape.
 
 #![warn(missing_debug_implementations)]
 #![expect(

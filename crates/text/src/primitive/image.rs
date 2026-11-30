@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The image primitive: a quad into the dedicated image texture.
+//! The image quad.
 
 use glam::{U16Vec2, Vec2};
 

@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The process-wide raster state: one `Raster`, and the scratch
-//! `RenderContext` that rasterizes into the shared atlas.
+//! Shared raster state.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -78,10 +77,8 @@ impl Raster {
         Ok(!self.pending.lock()?.is_empty())
     }
 
-    /// Drain pending runs; true when anything was rasterized.
-    ///
-    /// One coordinator (the main thread) drains, so the atlas LRU stays
-    /// serial monotonic across surfaces.
+    /// Drain pending runs; true when anything was rasterized. One
+    /// coordinator drains, keeping the atlas LRU serial across surfaces.
     pub fn drain(&self) -> Result<bool> {
         super::queue::drain()
     }

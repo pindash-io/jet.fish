@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The per-line builder: it walks parley's lines and emits the runs the atlas
-//! probe and the quad build consume.
+//! The per-line run builder.
 
 use glam::Vec2;
 use parley::{GlyphRun, Layout, Line, PositionedLayoutItem};
@@ -17,9 +16,7 @@ use super::ColorBrush;
 use super::positioned::{PositionedGlyph, PositionedGlyphs, RunCursor};
 use super::runs::GlyphRunInfo;
 
-/// One glyph run's grid placement and font kind, from the pre-pass. Kept as
-/// one vector because the three facts always travel together (indexed by run
-/// position).
+/// One run's grid placement and font kind, indexed by run position.
 struct RunGrid {
     start_x: f32,
     /// Start cell of the run (the pre-pass's grid position in whole cells).
@@ -31,9 +28,8 @@ struct RunGrid {
 }
 
 impl RunGrid {
-    /// The pre-pass over a line's runs: each run's start x (grid-accumulated
-    /// pixels), start cell, and color/bitmap/size-bits kind. The whole-line
-    /// width model owns every run's advance, never the font advance.
+    /// The pre-pass over a line's runs: start x, start cell, and kind. A
+    /// run's advance comes from the whole-line width model, not the font.
     fn grids(
         line: &Line<'_, ColorBrush>,
         widths: &[usize],
@@ -123,10 +119,9 @@ impl<'a> GlyphRunBuilder<'a> {
             prev = Some(c);
         }
         let grids = RunGrid::grids(&line, &widths, cjk_cell_w);
-        // The line's common baseline (parley aligns every run on it),
-        // snapped once so all runs share one whole-pixel baseline: a
-        // per-run fractional baseline wobbles ±1px on resize and splits a
-        // line's ASCII vs fallback glyphs onto different rows.
+        // The line's common baseline, snapped once: a per-run fractional
+        // baseline wobbles ±1px on resize and splits ASCII from fallback
+        // glyphs onto different rows.
         let line_baseline = glyph_runs(line)
             .map(|gr| gr.baseline())
             .fold(0.0_f32, f32::max)
@@ -154,8 +149,6 @@ impl<'a> GlyphRunBuilder<'a> {
     ) -> Result<GlyphRunInfo> {
         let run = glyph_run.run();
         let font = run.font();
-        // Glyphs render at their natural size (never scaled); only
-        // the cell position advances by the grid width.
         let font_size = run.font_size();
         let g = &self.grids[self.run_idx];
         let (is_color, is_bitmap, size_bits) =

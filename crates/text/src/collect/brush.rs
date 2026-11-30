@@ -1,13 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The parley brush: a packed sRGB color.
+//! The parley brush.
 
-/// A packed sRGB color brush (`0xRRGGBBAA`, straight alpha).
-///
-/// The packed form is the screen's native color, so a span carries the value
-/// it was given instead of expanding it to four floats and back: 4 bytes in
-/// the layout instead of 16, and no premultiply question.
+/// A packed sRGB color brush (`0xRRGGBBAA`, straight alpha): the screen's
+/// native form, so a span carries the value it was given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColorBrush(u32);
 
