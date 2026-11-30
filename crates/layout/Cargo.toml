@@ -1,0 +1,25 @@
+[package]
+name = "jetfish_layout"
+description = "Line and page layout caches shared by the renderers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+jetfish_globals.workspace = true
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_text.workspace = true
+
+vtty.workspace = true
+vtty_width.workspace = true
+
+glam.workspace = true
+fastrace.workspace = true
+indexmap.workspace = true
+parley.workspace = true
+rayon.workspace = true
+
+[lints]
+workspace = true
