@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Generic terminal engine shell: `Term` holds the PTY, parser, and input
-//! path. Screen-specific render state lives in the `E` extension slot.
+//! The engine shell: a PTY, a parser, and the screen's extension slot.
 
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::atomic::AtomicBool;
@@ -36,10 +35,10 @@ impl TermExt for () {}
 pub enum Cadence {
     /// No pending layout.
     Idle,
-    /// Interactive input (key echo/repeat, prompt, paste) — repaint on the
+    /// Interactive input (key echo/repeat, prompt, paste): repaint on the
     /// next frame (~16ms).
     Interactive,
-    /// Continuous bulk output (`cat`/`scp`) — coalesce to ~150ms.
+    /// Continuous bulk output (`cat`/`SCP`): coalesce to ~150ms.
     Streaming,
 }
 
@@ -50,20 +49,23 @@ impl Cadence {
     }
 }
 
-/// A terminal engine: one PTY + parser + input path, plus the screen-specific
-/// `E` extension.
+/// A terminal engine: one PTY, parser, and input path, plus the screen's `E`.
+#[allow(
+    missing_debug_implementations,
+    reason = "holds the screen state, which is not Debug"
+)]
 pub struct Term<SCREEN: TermInput, E: TermExt = ()> {
     /// Unique engine id (for log correlation across surfaces/windows).
     pub id: u64,
     /// The screen this engine drives (`Screen<CellState, CellExtend>`).
     pub state: SCREEN,
-    /// The VT parser (SIMD fast paths).
+    /// The vt parser (simd fast paths).
     pub parser: Parser,
     /// Decoded PTY output channel (termio → engine).
     pub pty_rx: Receiver<Vec<u8>>,
     /// The PTY master fd.
     pub pty: OwnedFd,
-    /// PTY child pid — SIGHUP'd on drop; kept (not waited) so the kill can't
+    /// PTY child pid: SIGHUP'd on drop; kept (not waited) so the kill can't
     /// block the render loop.
     pub child: u32,
     /// The layout debounce: idle / interactive / streaming.
@@ -131,16 +133,15 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
 
     /// Write the encoded key bytes to the PTY (with the `pty.in` log line).
     pub fn write_key(&self, key: &Key, mods: Modifiers, b: &[u8]) {
-        // No dedup: legitimate repeats (`gg`, `dd`, `yy` in vim) arrive under
-        // 5ms apart and must not be swallowed; winit's `is_synthetic` handles
-        // platform duplication.
+        // No dedup: vim's `gg` repeats arrive under 5 ms apart and must not be
+        // swallowed; winit's `is_synthetic` covers platform duplication.
         jetfish_log::log!(
             "pty.in",
             "eng={} key={:?} mods={:?} bytes: {}",
             self.id,
             key,
             mods,
-            jetfish_log::log::escape_bytes(b)
+            jetfish_log::escape_bytes(b)
         );
         self.write_pty(b);
     }
@@ -169,7 +170,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         self.state.cell_px().as_vec2()
     }
 
-    /// The exact window size for the current grid, rounded to the NEAREST
+    /// The exact window size for the current grid, rounded to the nearest
     /// pixel (not ceil) so the grid fills the viewport edge-to-edge.
     #[must_use]
     pub fn preferred_size(&self) -> UVec2 {
@@ -214,9 +215,8 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         self.state.keyboard_flags() & KittyFlags::REPORT_ALL_KEYS.bits() != 0
     }
 
-    /// Encode a mouse report (SGR/X10) using the active tracking modes and the
-    /// whole-pixel cell size. `x`/`y` are 0-based cell coordinates; DEC 1016
-    /// converts them to pixels.
+    /// Encode a mouse report (SGR/X10) from 0-based cell coordinates for the
+    /// active modes; DEC 1016 converts them to the whole-pixel size.
     #[must_use]
     pub fn encode_input_mouse(
         &self,
@@ -242,7 +242,7 @@ impl<SCREEN: TermInput, E: TermExt> Drop for Term<SCREEN, E> {
     }
 }
 
-/// HUP the shell's process groups and reap it (SIGHUP is catchable, so loop
+/// hup the shell's process groups and reap it (SIGHUP is catchable, so loop
 /// up to ~100ms).
 fn terminate_shell(pty: &OwnedFd, child: u32) {
     use rustix::process::{Pid, Signal, WaitOptions};
@@ -288,15 +288,14 @@ fn terminate_shell(pty: &OwnedFd, child: u32) {
     }
 }
 
-/// The PTY slave's foreground process group via TIOCGPGRP, or `0` on failure.
-/// Reads the raw value (rustix's `tcgetpgrp` is UB when the pgrp is 0);
-/// `_IOR('t', 119)` is the same on Linux and BSD/macOS, so no cfg is needed.
+/// The PTY slave's foreground process group via tiocgpgrp, `0` on failure.
+/// rustix's `tcgetpgrp` is ub when the pgrp is 0, hence the raw call.
 fn foreground_pgrp(fd: &OwnedFd) -> i32 {
     use rustix::fd::AsFd;
     use rustix::ioctl::{Getter, ioctl, opcode};
 
     const TIOCGPGRP: rustix::ioctl::Opcode = opcode::read::<i32>(b't', 119);
-    // SAFETY: `fd` is a valid open PTY master; TIOCGPGRP writes an `i32` that
+    // SAFETY: `fd` is a valid open PTY master; tiocgpgrp writes an `i32` that
     // the getter owns.
     let getter = unsafe { Getter::<TIOCGPGRP, i32>::new() };
     unsafe { ioctl(fd.as_fd(), getter) }.unwrap_or_default()

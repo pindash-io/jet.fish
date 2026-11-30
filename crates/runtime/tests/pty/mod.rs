@@ -3,11 +3,11 @@
 
 use super::*;
 
-/// The cooked-output newline contract: `OPOST | ONLCR` maps the shell's bare
-/// `\n` to `\r\n` (column 0); raw-mode TUIs clear ONLCR themselves.
+/// The cooked-output newline contract: `opost | onlcr` maps the shell's bare
+/// `\n` to `\r\n` (column 0); raw-mode TUIs clear onlcr themselves.
 #[test]
 fn sane_termios_enables_cooked_output() {
-    // Skip (not fail) when the OS has no PTY — sandboxed CI/agents
+    // Skip (not fail) when the OS has no PTY: sandboxed ci/agents
     // without /dev/ptmx return ENXIO from `openpt`.
     let Ok(master) = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY) else {
         eprintln!("no pseudo-terminal available; skipping");
@@ -90,7 +90,7 @@ fn drain_master(mut master: std::fs::File) -> Vec<u8> {
 }
 
 /// Spawn `/bin/sh -c pwd` in `cwd` and return its output (`None` when no PTY
-/// is available — `-c` avoids interactive shells' blocking terminfo queries).
+/// is available: `-c` avoids interactive shells' blocking terminfo queries).
 fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c").arg("pwd");
@@ -106,7 +106,7 @@ fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     };
     let (master, child) = spawn(&config, cmd).ok()?;
     let bytes = drain_master(std::fs::File::from(master));
-    // Reap the shell — `drain_master` returned at its EOF (the shell exited),
+    // Reap the shell: `drain_master` returned at its EOF (the shell exited),
     // so this only needs one non-blocking wait to collect the zombie.
     if let Some(pid) = rustix::process::Pid::from_raw(child as i32) {
         let _ = rustix::process::waitpid(
@@ -117,7 +117,7 @@ fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// `resolve_working_directory` unit tests — no PTY needed, so the fallback
+/// `resolve_working_directory` unit tests: no PTY needed, so the fallback
 /// stays covered when the E2E spawn tests skip in a PTY-less sandbox.
 #[test]
 fn resolve_working_directory_keeps_a_live_directory() {

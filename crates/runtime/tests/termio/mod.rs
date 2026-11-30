@@ -126,7 +126,7 @@ fn multiple_windows_write_and_read_independently() {
 /// the termio reader: the drain yields after [`DRAIN_CHUNK_BUDGET`] chunks.
 #[test]
 fn busy_window_does_not_block_other_windows_reads() {
-    // A: `yes` streams forever (never hits EAGAIN).
+    // A: `yes` streams forever (never hits eagain).
     let mut a = std::process::Command::new("/bin/sh");
     a.arg("-c").arg("yes");
     let config = PtyConfig {

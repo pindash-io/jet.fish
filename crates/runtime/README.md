@@ -2,8 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-`jetfish_runtime` — the terminal runtime: the generic `Term` shell,
-PTY/input encoding, and the backend registry.
+Terminal runtime: engine shell, PTY reader thread, input encoding.
 
 <!-- cargo-rdme end -->
 
@@ -12,7 +11,7 @@ PTY/input encoding, and the backend registry.
 Licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or
-  <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+  <https://www.apache.org/licenses/license-2.0>)
+- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.

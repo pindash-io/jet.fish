@@ -1,6 +1,6 @@
 [package]
 name = "jetfish_runtime"
-description = "Terminal runtime: the generic Term shell, PTY, input encoding, and the backend registry."
+description = "Terminal runtime: engine shell, PTY reader thread, input encoding."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,13 +21,7 @@ snafu.workspace = true
 calloop.workspace = true
 libc.workspace = true
 rustix = { workspace = true, features = [
-    "termios",
-    "process",
-    "pty",
-    "fs",
-    "stdio",
-    "event",
-    "pipe",
+    "termios", "process", "pty", "fs", "stdio", "event", "pipe",
 ] }
 
 [lints]

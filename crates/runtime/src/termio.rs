@@ -1,9 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Calloop-based PTY reader thread: one loop watches every master fd and
-//! forwards reads to each engine's channel; registrations cross threads via a
-//! `Channel`.
+//! The calloop reader thread that watches every PTY master.
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,10 +14,10 @@ use calloop::{EventLoop, Interest, Mode, PostAction};
 use rustix::io::{Errno, fcntl_dupfd_cloexec, read};
 use snafu::ResultExt as _;
 
-use jetfish_log::log;
+use jetfish_log::{escape_bytes, log};
 use jetfish_protocol::{Result, WakeSlot};
 
-/// A registration request sent from the main thread to the IO thread.
+/// A registration request sent from the main thread to the io thread.
 struct Register {
     fd: OwnedFd,
     tx: mpsc::Sender<Vec<u8>>,
@@ -29,7 +27,7 @@ struct Register {
     id: Option<u64>,
 }
 
-/// Sender into the shared IO thread (created lazily on first registration).
+/// Sender into the shared io thread (created lazily on first registration).
 static SENDER: OnceLock<Sender<Register>> = OnceLock::new();
 
 /// Read chunk size: captures a full kernel buffer in one `read`.
@@ -51,16 +49,15 @@ fn sender() -> Sender<Register> {
                 })
             {
                 log!("termio", "failed to spawn termio thread: {e}");
-                // The failed spawn dropped `rx`, so `tx` is disconnected: a
-                // later `send` fails and `register` reports it instead of
-                // blocking forever.
+                // The failed spawn dropped `rx`, so a later `send` fails and
+                // `register` reports it instead of blocking forever.
             }
             tx
         })
         .clone()
 }
 
-/// The IO thread's event loop: turns registration requests into `Generic`
+/// The io thread's event loop: turns registration requests into `Generic`
 /// read sources for each PTY master.
 fn run(rx: Channel<Register>) -> calloop::Result<()> {
     let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new()?;
@@ -104,7 +101,7 @@ fn drain_master(
                     log!(
                         "pty.out",
                         "eng={id} {n} bytes: {}",
-                        log::escape_bytes(&buf[..n])
+                        escape_bytes(&buf[..n])
                     );
                 }
                 if tx.send(buf[..n].to_vec()).is_err() {
@@ -119,7 +116,7 @@ fn drain_master(
                 }
                 return PostAction::Continue;
             }
-            // Linux reports the slave-close hangup as EIO, not EOF(0).
+            // Linux reports the slave-close hangup as eio, not EOF(0).
             Err(Errno::IO) => return mark_exit(id, exited, wake, "EIO"),
             Err(e) => {
                 log!("pty.err", "eng={id:?} read err={e:?}");

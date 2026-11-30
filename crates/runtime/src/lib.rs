@@ -1,12 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `jetfish_runtime` — the terminal runtime: the generic `Term` shell,
-//! PTY/input encoding, and the backend registry.
-#![expect(
-    missing_debug_implementations,
-    reason = "Terminal state structs are large"
-)]
+//! Terminal runtime: engine shell, PTY reader thread, input encoding.
 
 pub mod pty;
 pub mod term;

@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! PTY + shell spawn over `rustix`, with a `libc` shim for the child's
-//! signal-mask reset in `pre_exec`.
+//! PTY and shell spawn over `rustix`.
 
 use std::io;
 use std::os::fd::OwnedFd;
@@ -37,7 +36,7 @@ pub struct PtyConfig<'a> {
 }
 
 /// Open a PTY pair (master + slave, both `O_NOCTTY`). ENXIO means the OS has
-/// no pseudo-terminal — typically a sandbox without /dev/ptmx.
+/// no pseudo-terminal: typically a sandbox without /dev/ptmx.
 pub fn open_pty() -> io::Result<(OwnedFd, OwnedFd)> {
     let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
     // `posix_openpt` has no `O_CLOEXEC` on macOS; set it via fcntl everywhere.
@@ -53,9 +52,8 @@ pub fn open_pty() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok((master, slave))
 }
 
-/// Sane cooked (canonical) defaults, like `stty sane`. Full-screen apps set
-/// raw mode themselves. `ISTRIP` stays off (clears bit 7, corrupting UTF-8);
-/// `ECHOK` is omitted (macOS default is `ECHOKE`).
+/// Cooked (canonical) defaults, like `stty sane`. `istrip` stays off: it
+/// clears bit 7, corrupting UTF-8.
 fn apply_sane_termios(t: &mut Termios) {
     t.input_modes
         .insert(InputModes::BRKINT | InputModes::ICRNL | InputModes::IXON);
@@ -78,9 +76,8 @@ fn apply_sane_termios(t: &mut Termios) {
     t.special_codes[SpecialCodeIndex::VSUSP] = 0x1a; // Ctrl-Z
 }
 
-/// `IUTF8` (`0x4000`): canonical-mode erase stays UTF-8 aware (a backspace
-/// erases one code point, not one byte). rustix exposes `InputModes::IUTF8` on
-/// Linux/macOS but not FreeBSD (raw bit there); `None` where the bit is absent.
+/// `IUTF8` (`0x4000`): canonical-mode erase stays UTF-8 aware. FreeBSD needs
+/// the raw bit; `None` where the bit is absent.
 const fn utf8_input_bit() -> Option<InputModes> {
     Some(cfg_select! {
         any(target_os = "linux", target_os = "macos") => InputModes::IUTF8,
@@ -121,7 +118,7 @@ pub fn spawn(
         .stderr(Stdio::from(slave_file))
         // Strip an inherited NO_COLOR; the shell re-exports it if intended.
         .env_remove("NO_COLOR")
-        // `TERM` stays the generic `xterm-256color` for the widest shell/TUI
+        // `term` stays the generic `xterm-256color` for the widest shell/TUI
         // compatibility.
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor")
@@ -129,8 +126,7 @@ pub fn spawn(
         .env("TERM_PROGRAM", env!("CARGO_PKG_NAME"))
         .env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
     // Run the child in a UTF-8 locale: `pbcopy` with `LC_CTYPE=C` decodes
-    // UTF-8 as MacRoman (emoji → mojibake). A Finder launch has no `LANG`, so
-    // set `LC_ALL` only when no locale var already picks one.
+    // UTF-8 as MacRoman, so emoji arrive as mojibake.
     if let Some((key, value)) = utf8_locale_env(
         std::env::var("LC_ALL").ok(),
         std::env::var("LC_CTYPE").ok(),
@@ -138,21 +134,19 @@ pub fn spawn(
     ) {
         cmd.env(key, value);
     }
-    // SAFETY: `pre_exec` runs in the forked child before `exec`; `setsid` and
-    // the ioctl are async-signal-safe. The master is `CLOEXEC`, so it isn't
-    // inherited.
+    // SAFETY: `pre_exec` runs in the forked child; `setsid` and the ioctl are
+    // async-signal-safe, and the master is `cloexec`.
     unsafe {
         cmd.pre_exec(move || {
             let _ = setsid();
-            // A blocked SIGWINCH is inherited across fork+exec, leaving nvim's
-            // handler permanently pending (never redraws); start with a clean
-            // mask.
+            // A blocked SIGWINCH survives fork+exec, leaving nvim's handler
+            // pending forever: start with a clean mask.
             let mut empty: libc::sigset_t = std::mem::zeroed();
             libc::sigemptyset(&mut empty);
             libc::sigprocmask(libc::SIG_SETMASK, &empty, std::ptr::null_mut());
             libc::signal(libc::SIGWINCH, libc::SIG_DFL);
-            // Make stdin (the slave) the controlling terminal: without it the
-            // shell's job control (`tcsetpgrp` on fd 0) fails with ENOTTY.
+            // Make stdin (the slave) the controlling terminal, or the shell's
+            // job control fails with enotty.
             //
             // SAFETY: fd 0 is the slave wired to stdin.
             let _ = rustix::process::ioctl_tiocsctty(
@@ -177,7 +171,7 @@ pub fn spawn_shell(config: &PtyConfig<'_>) -> io::Result<(OwnedFd, u32)> {
     let command = match config.command {
         Some([program, args @ ..]) => {
             let mut cmd = Command::new(program.as_str());
-            cmd.args(args.iter().map(|a| a.as_str()));
+            cmd.args(args.iter().map(CompactString::as_str));
             cmd
         }
         _ => Command::new(shell_path()),
@@ -194,7 +188,7 @@ fn resolve_working_directory(cwd: Option<&Path>) -> Option<PathBuf> {
         .filter(|d| d.is_dir())
 }
 
-/// The shell to run: `$SHELL`, else `/bin/sh`.
+/// The shell to run: `$shell`, else `/bin/sh`.
 fn shell_path() -> PathBuf {
     std::env::var_os("SHELL")
         .filter(|s| !s.is_empty())
@@ -202,9 +196,8 @@ fn shell_path() -> PathBuf {
         .into()
 }
 
-/// The locale override to force a UTF-8 char encoding when neither `LC_ALL`,
-/// `LC_CTYPE`, nor `LANG` already picks one. `None` keeps the inherited
-/// environment.
+/// The locale override that forces a UTF-8 encoding when no `LC_*`/`lang` var
+/// picks one; `None` keeps the inherited environment.
 fn utf8_locale_env(
     lc_all: Option<String>,
     lc_ctype: Option<String>,
