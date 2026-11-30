@@ -12,7 +12,9 @@ use vtty::{StyleFlags, UnderlineStyle};
 use jetfish_globals::Phase;
 use jetfish_protocol::resolve_rgba;
 use jetfish_protocol::{Palette, Spans};
-use jetfish_text::{ColorBrush, Primitive, SpanMap};
+use jetfish_text::{ColorBrush, Primitive};
+
+use crate::line_text::SpanMap;
 
 /// The shared per-layout inputs for the cell-background / decoration /
 /// glyph-color passes.

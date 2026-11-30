@@ -7,9 +7,10 @@ use std::sync::Mutex;
 use parley::LayoutContext;
 
 use jetfish_protocol::{Palette, Spans};
+use jetfish_text::{ColorBrush, Raster};
 use jetfish_text::FontManager;
-use jetfish_text::{ColorBrush, Raster, rasterize_and_build_gpu_glyphs};
 
+use crate::rasterize_and_build_gpu_glyphs;
 use super::build_line_layout;
 
 /// Serializes tests that touch the process-wide raster queue + atlas.

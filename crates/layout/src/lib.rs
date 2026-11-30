@@ -23,17 +23,26 @@
 
 mod build;
 mod cells;
+mod collect;
 mod fetch;
 mod geometry;
 mod line;
+mod line_text;
 pub mod pages;
+mod raster;
 
 pub use build::{build_line_layout, build_window_layout, ligature_pair};
 pub use cells::{CellBgQuad, CellView};
+pub use collect::collect_glyph_runs;
 pub use fetch::{fetch_lines_range, line_text_abs};
 pub use geometry::{
     CursorRects, LineRange, cells_for_extent, cursor_cell,
     cursor_pos_in_layout, cursor_shape, resolve_cursor_pos, visible_range_for,
 };
 pub use line::{CellBg, Line};
+pub use line_text::SpanMap;
 pub use pages::{Page, PageList};
+pub use raster::{
+    prewarm_ascii_glyphs, rasterize_and_build_gpu_glyphs,
+    rasterize_and_build_gpu_glyphs_into,
+};

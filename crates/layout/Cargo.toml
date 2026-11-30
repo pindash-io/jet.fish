@@ -15,11 +15,17 @@ jetfish_text.workspace = true
 vtty.workspace = true
 vtty_width.workspace = true
 
-glam.workspace = true
 fastrace.workspace = true
+glam.workspace = true
 indexmap.workspace = true
 parley.workspace = true
 rayon.workspace = true
+skrifa.workspace = true
+vello_cpu.workspace = true
+
+[dev-dependencies]
+bytemuck.workspace = true
+png.workspace = true
 
 [lints]
 workspace = true
