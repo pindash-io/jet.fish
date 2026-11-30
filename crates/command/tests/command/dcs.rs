@@ -7,7 +7,7 @@ use super::*;
 
 #[test]
 fn dcs_codec() {
-    // DECRQSS (`DCS $ q <setting> ST`).
+    // DECRQSS (`DCS $ q <setting> st`).
     let dcs = Dcs::new(SmallVec::new(), 0, vec![b'$'], b'q', b"r".to_vec());
     assert_eq!(dcs.clone().encode().as_ref(), b"\x1bP$qr\x1b\\");
     assert_eq!(
@@ -15,7 +15,7 @@ fn dcs_codec() {
         Some(Command::Query(Query::Setting(b"r".to_vec())))
     );
 
-    // XTGETTCAP (`DCS + q <hex> ST`).
+    // xtgettcap (`DCS + q <hex> st`).
     let dcs =
         Dcs::new(SmallVec::new(), 0, vec![b'+'], b'q', b"524742".to_vec());
     assert_eq!(dcs.clone().encode().as_ref(), b"\x1bP+q524742\x1b\\");

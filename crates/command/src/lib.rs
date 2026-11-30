@@ -1,9 +1,21 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `jetfish_command` — the decoded command model plus the apply contract. The
-//! byte parser decodes into a [`Command`], a screen applies it via
-//! [`Apply::apply`]; the crate owns the parsers, codec, [`Commands`] buffer.
+//! The command model and its apply contract: the byte parser decodes into a
+//! [`Command`], a screen applies it through [`Apply::apply`]. The crate owns
+//! the parsers, the codec and the [`Commands`] buffer.
+//!
+//! Every module is private; the crate exposes one flat surface.
+//!
+//! - The model: [`Command`] with [`Move`], [`Query`], [`OscCommand`],
+//!   [`WindowCommand`], [`ColorCommand`], [`DefaultColor`], plus [`Sgr`],
+//!   [`Hyperlink`], and [`ShellPrompt`].
+//! - Parsing: [`Csi`], [`Dcs`], [`Esc`], [`Osc`], [`KittyColorOp`], and the
+//!   [`Handler`]s they dispatch into.
+//! - Applying: [`Apply`] and the [`Commands`] buffer.
+//! - Codec: [`EncodeSeq`] and [`DecodeSeq`].
+//! - Replies: [`QueryContext`], the report formatters, and
+//!   [`TERMINAL_NAME`]/[`TERMINAL_VERSION`].
 
 #![warn(missing_debug_implementations)]
 #![deny(missing_docs)]
@@ -11,26 +23,25 @@
     clippy::cast_possible_truncation,
     reason = "Terminal cell/pixel math truncates widths and coordinates to fixed-size types where the range is known-safe"
 )]
-#![expect(
-    clippy::allow_attributes_without_reason,
-    reason = "Legacy allow attributes predate the reason convention"
-)]
+mod command;
+mod commands;
+mod notification;
+mod query;
 
-pub mod command;
-pub mod notification;
-pub use command::codec::{DecodeSeq, EncodeSeq};
-pub use command::cwd_path;
 pub use command::{
-    ColorCommand, Command, Csi, CsiCtx, Dcs, DefaultColor, Esc, Hyperlink,
-    Move, Osc, Osc52, OscCommand, Query, Sgr, ShellPrompt, WindowCommand,
+    ColorCommand, Command, Csi, CsiCtx, CsiHandler, Dcs, DecodeSeq,
+    DefaultColor, EncodeSeq, Encoded, Esc, EscHandler, Handler, Hyperlink,
+    KittyColorKey, KittyColorOp, Marker, Move, Osc, Osc52, OscCommand,
+    OscHandler, Query, Sgr, ShellPrompt, WindowCommand, apply_dcs_query,
+    cwd_path, dcs_query_kind, dispatch_csi, dispatch_esc, dispatch_osc,
+    for_each_effect, kitty_color_apply, resolve_color, resolve_spec,
 };
+pub use commands::{Apply, Commands};
 pub use notification::Notification;
 pub use notification::{parse_osc99, parse_osc777};
-
-#[allow(missing_docs)]
-pub mod commands;
-pub use commands::{Apply, Commands};
-
-#[allow(missing_docs)]
-pub mod query;
-pub use query::QueryContext;
+pub use query::{
+    QueryContext, color_scheme_report, color_stack_report, decrcra_reply_for,
+    decrqm_status, decrqss_cursor_style, decrqss_sgr, decrqss_tab_stops,
+    in_band_resize_report, termcap_reply,
+};
+pub use query::{TERMINAL_NAME, TERMINAL_VERSION};

@@ -50,7 +50,7 @@ pub fn resolve_spec(
     }
 }
 
-/// [`resolve_spec`] for the ANSI/256-color arms — these never touch the
+/// [`resolve_spec`] for the ANSI/256-color arms: these never touch the
 /// palette, so the hot color-SGR path skips the `palette_mut()` materialize +
 /// `Arc` clone. Callers route `ColorSpec::Rgb` to the palette themselves.
 #[must_use]

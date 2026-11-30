@@ -18,20 +18,20 @@ use jetfish_protocol::{Defaults, Highlight, Palette};
 /// selection, or an ANSI palette entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KittyColorKey {
-    /// The dynamic/unset color — the empty `Pk=` value (reverse video, a
+    /// The dynamic/unset color: the empty `Pk=` value (reverse video, a
     /// cursor that takes the text color, or an unset ANSI entry).
     None,
-    /// `foreground` — the default foreground text color.
+    /// `foreground`: the default foreground text color.
     Foreground,
-    /// `background` — the default background color.
+    /// `background`: the default background color.
     Background,
-    /// `cursor` — the color of the text cursor.
+    /// `cursor`: the color of the text cursor.
     Cursor,
-    /// `cursor_text` — the color of text under the cursor (not tracked).
+    /// `cursor_text`: the color of text under the cursor (not tracked).
     CursorText,
-    /// `selection_background` — the selection background color.
+    /// `selection_background`: the selection background color.
     SelectionBackground,
-    /// `selection_foreground` — the selection foreground color.
+    /// `selection_foreground`: the selection foreground color.
     SelectionForeground,
     /// A `0..=255` ANSI palette entry.
     Palette(usize),
@@ -58,9 +58,9 @@ impl KittyColorKey {
 /// One `Pk = Pv` pair of an OSC 21 payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KittyColorOp {
-    /// `Pk = ?` — query the current value.
+    /// `Pk = ?`: query the current value.
     Query(KittyColorKey),
-    /// `Pk = <color>` — set the value. `rgb: None` is the empty value: set
+    /// `Pk = <color>`: set the value. `rgb: None` is the empty value: set
     /// the dynamic color ([`KittyColorKey::None`]).
     Set {
         /// The color key.
@@ -68,9 +68,9 @@ pub enum KittyColorOp {
         /// The 0xRRGGBBAA color, or `None` for the dynamic/empty value.
         rgb: Option<u32>,
     },
-    /// `Pk` (no `=`) — reset to the default.
+    /// `Pk` (no `=`): reset to the default.
     Reset(KittyColorKey),
-    /// An unrecognized key — replied as `unknown=<base64>` (kitty).
+    /// An unrecognized key: replied as `unknown=<base64>` (kitty).
     Unknown(String),
 }
 
@@ -154,7 +154,7 @@ fn key_of(bytes: &[u8]) -> Option<KittyColorKey> {
     })
 }
 
-/// Parse a bare `0..=255` ANSI index (all decimal digits, capped at 255).
+/// Parse a bare `0..=255` ANSI index (all DECIMAL digits, capped at 255).
 fn ansi_index(bytes: &[u8]) -> Option<usize> {
     let mut index = 0_usize;
     for &b in bytes {
@@ -168,7 +168,7 @@ fn ansi_index(bytes: &[u8]) -> Option<usize> {
 }
 
 /// Apply the full OSC 21 payload to the shared color state: mutate the
-/// SET/RESET ops, resolve the QUERY ops, and return the reply (if any).
+/// set/reset ops, resolve the query ops, and return the reply (if any).
 #[must_use]
 pub fn apply(
     palette: &mut Palette,
@@ -252,7 +252,7 @@ pub(crate) fn resolve(
             palette.default_bg().unwrap_or(defaults.bg)
         }
         KittyColorKey::Cursor => defaults.cursor,
-        // Not tracked — dynamic (takes the text color).
+        // Not tracked: dynamic (takes the text color).
         KittyColorKey::CursorText => return None,
         KittyColorKey::SelectionBackground => highlight.bg?,
         KittyColorKey::SelectionForeground => highlight.fg?,
@@ -261,7 +261,7 @@ pub(crate) fn resolve(
     Some(rgb)
 }
 
-/// Format an OSC 21 reply (`ESC]21;Pk=value;…ESC\\`) for the resolved fields.
+/// Format an OSC 21 reply (`esc]21;Pk=value;…esc\\`) for the resolved fields.
 /// A dynamic/unset color is the empty `Pk=`; an unknown key is
 /// `unknown=<base64>`.
 pub(crate) fn reply(entries: &[ReplyEntry]) -> Option<CompactString> {
@@ -277,7 +277,7 @@ pub(crate) fn reply(entries: &[ReplyEntry]) -> Option<CompactString> {
     Some(out)
 }
 
-/// Encode the ops back into the `OSC 21 ; Pk = Pv ; … ST` wire bytes.
+/// Encode the ops back into the `OSC 21 ; Pk = Pv ; … st` wire bytes.
 pub(crate) fn encode(ops: &[KittyColorOp]) -> SmallVec<u8, 8> {
     let mut out = SmallVec::with_capacity(16);
     out.extend_from_slice_copy(b"\x1b]21");

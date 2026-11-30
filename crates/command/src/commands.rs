@@ -70,7 +70,7 @@ pub trait Apply {
         self.apply(Command::SetMode { mode, on });
     }
 
-    /// Direct CUP dispatch for the `CSI r ; c H` hot path; `pos` is the
+    /// Direct cup dispatch for the `CSI r ; c H` hot path; `pos` is the
     /// 0-based `(col, row)`, DECOM already applied. The default falls back
     /// to [`Apply::apply`].
     fn move_to(&mut self, pos: CursorPos) {
@@ -82,7 +82,7 @@ pub trait Apply {
     /// sequence.
     fn apply_effect(&mut self, e: SgrEffect) {
         if matches!(e, SgrEffect::Reset) {
-            // Reset discards the current style entirely — skip the
+            // Reset discards the current style entirely: skip the
             // `style()` extract + pack round-trip.
             self.set_style(Style::DEFAULT);
             return;
@@ -123,16 +123,16 @@ pub trait Apply {
     /// Mutable access to the screen's palette for SGR color resolution.
     fn palette_mut(&mut self) -> &mut Palette;
 
-    /// Mutable access to the XTPUSHCOLORS/XTPOPCOLORS color stack.
+    /// Mutable access to the xtpushcolors/xtpopcolors color stack.
     fn color_stack_mut(&mut self) -> &mut Vec<(ColorId, ColorId)>;
 
-    /// XTPUSHCOLORS (`CSI #P`): push the current fg/bg onto the color stack.
+    /// xtpushcolors (`CSI #P`): push the current fg/bg onto the color stack.
     fn push_colors(&mut self) {
         let style = self.style();
         self.color_stack_mut().push((style.fg, style.bg));
     }
 
-    /// XTPOPCOLORS (`CSI #Q`): pop fg/bg off the color stack, if any.
+    /// xtpopcolors (`CSI #Q`): pop fg/bg off the color stack, if any.
     fn pop_colors(&mut self) {
         let Some((fg, bg)) = self.color_stack_mut().pop() else {
             return;
@@ -226,27 +226,27 @@ impl Commands {
         }
     }
 
-    /// CUP / HVP — move the cursor to `row`,`col` (0-based).
+    /// cup / hvp: move the cursor to `row`,`col` (0-based).
     pub fn move_to(&mut self, row: usize, col: usize) -> &mut Self {
         self.push(Command::Move(Move::To(CursorPos::new(col, row))))
     }
 
-    /// ED — erase display (`0` below, `1` above, `2` all, `3` scrollback).
+    /// ED: erase display (`0` below, `1` above, `2` all, `3` scrollback).
     pub fn erase_display(&mut self, mode: u8) -> &mut Self {
         self.push(Command::EraseDisplay(mode))
     }
 
-    /// SU — scroll the region up `n` lines.
+    /// su: scroll the region up `n` lines.
     pub fn scroll_up(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollUp(n))
     }
 
-    /// SD — scroll the region down `n` lines.
+    /// sd: scroll the region down `n` lines.
     pub fn scroll_down(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollDown(n))
     }
 
-    /// DECSTBM — set the scroll region (0-based, inclusive).
+    /// DECSTBM: set the scroll region (0-based, inclusive).
     pub fn set_scroll_region(
         &mut self,
         top: usize,
@@ -255,34 +255,30 @@ impl Commands {
         self.push(Command::SetScrollRegion { top, bottom })
     }
 
-    /// DECSC — save the cursor.
+    /// DECSC: save the cursor.
     pub fn save_cursor(&mut self) -> &mut Self {
         self.push(Command::SaveCursor)
     }
 
-    /// DECRC — restore the cursor.
+    /// DECRC: restore the cursor.
     pub fn restore_cursor(&mut self) -> &mut Self {
         self.push(Command::RestoreCursor)
     }
 
-    /// RIS — full reset.
+    /// RIS: full reset.
     pub fn reset(&mut self) -> &mut Self {
         self.push(Command::Reset)
     }
 
-    /// DECSTR — soft reset.
+    /// DECSTR: soft reset.
     pub fn soft_reset(&mut self) -> &mut Self {
         self.push(Command::SoftReset)
     }
 }
 
-/// `Commands` as a [`Perform`] sink: decodes CSI / ESC / OSC into the buffer
+/// `Commands` as a [`Perform`] sink: decodes CSI / esc / OSC into the buffer
 /// (using its `CsiCtx` / `Osc52`), dropping text and DCS passthrough.
 impl Perform for Commands {
-    fn print(&mut self, _c: char) {}
-    fn print_bytes(&mut self, _s: &[u8]) {}
-    fn execute(&mut self, _byte: u8) {}
-
     fn csi_dispatch(
         &mut self,
         params: &[i32],
@@ -310,18 +306,6 @@ impl Perform for Commands {
         };
         self.queue.push(cmd);
     }
-
-    fn hook(
-        &mut self,
-        _params: &[i32],
-        _intermediates: &[u8],
-        _final_byte: u8,
-    ) {
-    }
-
-    fn put(&mut self, _byte: u8) {}
-
-    fn unhook(&mut self) {}
 }
 
 #[cfg(test)]

@@ -54,7 +54,7 @@ fn fluent_helpers_buffer_and_apply_in_order() {
 }
 
 /// As a `Perform` sink, the parser decodes a byte stream into commands
-/// without a screen; text is dropped and CSI/ESC/OSC are captured.
+/// without a screen; text is dropped and CSI/esc/OSC are captured.
 #[test]
 fn parses_bytes_into_commands_without_a_screen() {
     let mut commands = Commands::new();

@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DCS (`ESC P`) codec — the raw dispatch shape plus encode/decode.
+//! DCS (`esc P`) codec: the raw dispatch shape plus encode/decode.
 
 use smallvec::SmallVec;
 
@@ -22,7 +22,7 @@ pub struct Dcs {
     pub ints: Vec<u8>,
     /// The final byte (`q`, `s`, …).
     pub final_byte: u8,
-    /// The buffered payload bytes (before `ESC \`).
+    /// The buffered payload bytes (before `esc \`).
     pub payload: Vec<u8>,
 }
 
@@ -42,11 +42,11 @@ impl Dcs {
 impl DecodeSeq for Dcs {
     fn decode(self) -> Option<Command> {
         let cmd = match self.final_byte {
-            // DECRQSS (`DCS $ q <setting> ST`).
+            // DECRQSS (`DCS $ q <setting> st`).
             b'q' if self.ints.contains(&b'$') => {
                 Command::Query(Query::Setting(self.payload))
             }
-            // XTGETTCAP (`DCS + q <hex> ST`) — the payload is hex.
+            // xtgettcap (`DCS + q <hex> st`): the payload is hex.
             b'q' if self.ints.contains(&b'+') => Command::Query(
                 Query::Termcap(jetfish_protocol::hex_decode(&self.payload)),
             ),
@@ -62,7 +62,7 @@ impl DecodeSeq for Dcs {
                     on: param == 1,
                 }
             }
-            // Kitty graphics / Sixel — needs the stateful reassembly path,
+            // Kitty graphics / Sixel: needs the stateful reassembly path,
             // not decodable to a single Command here.
             _ => return None,
         };

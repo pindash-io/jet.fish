@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! OSC (`ESC ]`) decoder.
+//! OSC (`esc ]`) DECODER.
 
 use compact_str::CompactString;
 use smallvec::SmallVec;
@@ -50,7 +50,7 @@ impl Osc52 {
     }
 }
 
-/// A raw OSC dispatch (`ESC ] …`).
+/// A raw OSC dispatch (`esc ] …`).
 #[derive(Debug)]
 pub struct Osc<'a> {
     /// The `;`-split OSC parameters.
@@ -60,7 +60,7 @@ pub struct Osc<'a> {
 }
 
 impl<'a> Osc<'a> {
-    /// A raw OSC dispatch with the default clipboard policy — for re-encoding
+    /// A raw OSC dispatch with the default clipboard policy: for re-encoding
     /// and other call sites where the policy is not part of the wire sequence.
     #[must_use]
     pub fn new(params: &'a [&'a [u8]]) -> Self {
@@ -90,7 +90,7 @@ impl DecodeSeq for Osc<'_> {
 }
 
 impl Osc<'_> {
-    /// Decode an OSC (`ESC ]`) sequence into a [`Command`], or `None` for
+    /// Decode an OSC (`esc ]`) sequence into a [`Command`], or `None` for
     /// unhandled sequences. `osc52` gates the clipboard read/write.
     #[must_use]
     pub fn parse(params: &[&[u8]], osc52: Osc52) -> Option<Command> {
@@ -132,7 +132,7 @@ impl Osc<'_> {
             }
             b"8" => parse_hyperlink(params)?.into(),
             b"9" => parse_osc9(params)?.into(),
-            // OSC 21 — Kitty Color Protocol (`key=value` pairs).
+            // OSC 21: Kitty Color Protocol (`key=value` pairs).
             b"21" => OscCommand::KittyColor(super::kitty_color::parse(
                 &params[1..],
             )?)
@@ -155,20 +155,20 @@ impl Osc<'_> {
                 OscCommand::CursorShape((digit - b'0') as i32).into()
             }
             b"52" => parse_osc52(params, osc52)?,
-            // OSC 99 (kitty) — desktop notifications.
+            // OSC 99 (kitty): desktop notifications.
             b"99" => OscCommand::Notification(
                 crate::notification::parse_osc99(params)?,
             )
             .into(),
             b"104" => ColorCommand::ResetPalette(num(1)).into(),
             // OSC 113/114 (mouse fg/bg) and 115/116 (tektronix fg/bg) reset
-            // colors jetfish does not track — ignored.
-            // OSC 133 — shell integration marker.
+            // colors jetfish does not track: ignored.
+            // OSC 133: shell integration marker.
             b"133" => {
                 OscCommand::ShellIntegration(parse_shell_prompt(params)?)
                     .into()
             }
-            // OSC 777 (urxvt `notify`) — desktop notifications.
+            // OSC 777 (urxvt `notify`): desktop notifications.
             b"777" => OscCommand::Notification(
                 crate::notification::parse_osc777(params)?,
             )

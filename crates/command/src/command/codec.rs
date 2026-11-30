@@ -21,17 +21,17 @@ use super::{
     OscCommand, Query, WindowCommand,
 };
 
-/// The encoded byte buffer — inline [`SmallVec`] for the common short
-/// CSI/ESC sequences; long OSC/DCS payloads spill to the heap.
+/// The encoded byte buffer: inline [`SmallVec`] for the common short
+/// CSI/esc sequences; long OSC/DCS payloads spill to the heap.
 pub type Encoded = SmallVec<u8, 8>;
 
 /// Encode a command into its canonical escape-sequence bytes.
 pub trait EncodeSeq {
-    /// The CSI/ESC/OSC sequence (including the `ESC` introducer).
+    /// The CSI/esc/OSC sequence (including the `esc` introducer).
     fn encode(self) -> Encoded;
 }
 
-/// Decode a raw CSI/ESC/OSC dispatch into a semantic [`Command`].
+/// Decode a raw CSI/esc/OSC dispatch into a semantic [`Command`].
 pub trait DecodeSeq {
     /// `None` when the sequence is unhandled/ignored.
     fn decode(self) -> Option<Command>;
@@ -76,7 +76,7 @@ impl EncodeSeq for Command {
             Self::SetMode { mode, on } => encode_mode(mode, on),
             Self::SetModes { modes, on } => {
                 // Rebuild the combined form (CSI ?1006;1000h) so a
-                // multi-parameter mode sequence round-trips as ONE command.
+                // multi-parameter mode sequence round-trips as one command.
                 let mut codes = SmallVec::<i32, 4>::new();
                 let mut private = None;
                 for mode in &modes {
@@ -84,7 +84,7 @@ impl EncodeSeq for Command {
                         continue;
                     };
                     if private.is_some_and(|prev| prev != p) {
-                        // Mixed ANSI/private params — fall back to one
+                        // Mixed ANSI/private params: fall back to one
                         // sequence per mode.
                         return Encoded::from_iter(
                             modes.iter().flat_map(|m| encode_mode(*m, on)),

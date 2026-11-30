@@ -1,20 +1,20 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The ESC charset-designation marker (`( ) * +`).
+//! The esc charset-designation marker (`( ) * +`).
 
-/// The ESC charset-designation marker (ECMA-35 §8.3.8 DESIGNATE): `(` G0, `)` G1, `*` G2, `+` G3.
+/// The esc charset-designation marker (ecma-35 §8.3.8 designate): `(` G0, `)` G1, `*` G2, `+` G3.
 ///
-/// <https://ecma-international.org/wp-content/uploads/ECMA-35_6th_edition_december_1994.pdf>
+/// <https://ecma-international.org/wp-content/uploads/ecma-35_6th_edition_december_1994.pdf>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Marker {
-    /// `(` — designates G0.
+    /// `(`: designates G0.
     LeftParen,
-    /// `)` — designates G1.
+    /// `)`: designates G1.
     RightParen,
-    /// `*` — designates G2.
+    /// `*`: designates G2.
     Star,
-    /// `+` — designates G3.
+    /// `+`: designates G3.
     Plus,
 }
 
@@ -25,7 +25,7 @@ impl Marker {
         if byte < b'(' || byte > b'+' {
             return None;
         }
-        // The markers are 0x28..=0x2B — the low 2 bits are the index.
+        // The markers are 0x28..=0x2B: the low 2 bits are the index.
         Some(Self::from_index((byte & 0b11) as usize))
     }
 
@@ -40,7 +40,7 @@ impl Marker {
         }
     }
 
-    /// The G-set index (0..=3).
+    /// The g-set index (0..=3).
     #[inline]
     pub const fn index(self) -> usize {
         match self {
@@ -51,7 +51,7 @@ impl Marker {
         }
     }
 
-    /// The marker for a G-set index (0..=3).
+    /// The marker for a g-set index (0..=3).
     #[inline]
     pub const fn from_index(index: usize) -> Self {
         match index {

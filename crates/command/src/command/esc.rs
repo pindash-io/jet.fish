@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! ESC (`ESC x`) decoder.
+//! esc (`esc x`) DECODER.
 
 use smallvec::SmallVec;
 
@@ -10,7 +10,7 @@ use vtty::{Charset, Event};
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
 use super::{Command, Marker, Move, Query};
 
-/// A raw ESC dispatch (`ESC x`).
+/// A raw esc dispatch (`esc x`).
 #[derive(Debug)]
 pub struct Esc<'a> {
     /// The intermediate bytes (`(`, `)`, `*`, `+`, `#`).
@@ -37,7 +37,7 @@ impl DecodeSeq for Esc<'_> {
 }
 
 impl Esc<'_> {
-    /// Decode an ESC (`ESC x`) sequence into a [`Command`], or `None` for
+    /// Decode an esc (`esc x`) sequence into a [`Command`], or `None` for
     /// unhandled sequences.
     #[must_use]
     pub fn parse(ints: &[u8], byte: u8) -> Option<Command> {
@@ -47,7 +47,7 @@ impl Esc<'_> {
                 let g = marker.index();
                 return Some(Command::CharsetDesignate { g, charset });
             }
-            // DECALN (`ESC # 8`).
+            // DECALN (`esc # 8`).
             if marker == b'#' && byte == b'8' {
                 return Some(Command::AlignmentTest);
             }
@@ -62,7 +62,7 @@ impl Esc<'_> {
             b'=' => Command::SetKeypad(true),              // DECKPAM
             b'>' => Command::SetKeypad(false),             // DECPNM
             b'c' => Command::Reset,                        // RIS
-            b'Z' => Command::Query(Query::DeviceAttrs(1)), // DECID = DA1
+            b'Z' => Command::Query(Query::DeviceAttrs(1)), // decide = DA1
             b'n' => Command::LockingShift(2),              // LS2
             b'o' => Command::LockingShift(3),              // LS3
             _ => return None,

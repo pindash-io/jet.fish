@@ -14,15 +14,15 @@ use jetfish_protocol::{Defaults, Grid, Palette, Style};
 
 use crate::command::{DefaultColor, Query};
 
-/// The terminal name reported in the XTGETTCAP `TN` capability and the
-/// XTVERSION reply.
+/// The terminal name reported in the xtgettcap `tn` capability and the
+/// xtversion reply.
 pub const TERMINAL_NAME: &str = "jetfish";
 
-/// The version reported in the XTVERSION reply.
+/// The version reported in the xtversion reply.
 pub const TERMINAL_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Screen-specific values a query reply needs, pre-computed by the screen
-/// before calling [`query_reply`].
+/// before calling [`QueryContext::query_reply`].
 #[derive(Debug)]
 pub struct QueryContext {
     /// 1-based `(row, col)` for DSR / extended cursor position.
@@ -109,42 +109,42 @@ impl QueryContext {
 /// Format a cursor-position report (DSR 6, `CSI r;c R`) from 1-based coords.
 #[must_use]
 #[inline]
-pub fn cursor_position_report(row: usize, col: usize) -> CompactString {
+fn cursor_position_report(row: usize, col: usize) -> CompactString {
     format_compact!("\x1b[{row};{col}R")
 }
 
 /// Format an extended cursor-position report (DECXCPR, `CSI ? r;c R`).
 #[must_use]
 #[inline]
-pub fn extended_cursor_position_report(
-    row: usize,
-    col: usize,
-) -> CompactString {
+fn extended_cursor_position_report(row: usize, col: usize) -> CompactString {
     format_compact!("\x1b[?{row};{col}R")
 }
 
-/// Format the modifyOtherKeys report (`CSI ?4;mode m`).
+/// Format the XTQMODKEYS report (`CSI >4;mode m`).
+///
+/// `CSI ? 4 m` (the query) is answered with the `>` lead, as xterm 377+
+/// and vim expect; the `?` lead would be misparsed as input by vim.
 #[must_use]
 #[inline]
-pub fn modify_other_keys_report(mode: u8) -> CompactString {
-    format_compact!("\x1b[?4;{mode}m")
+fn modify_other_keys_report(mode: u8) -> CompactString {
+    format_compact!("\x1b[>4;{mode}m")
 }
 
 /// Format the kitty keyboard flags report (`CSI ?flags u`).
 #[must_use]
 #[inline]
-pub fn kitty_keyboard_report(flags: u8) -> CompactString {
+fn kitty_keyboard_report(flags: u8) -> CompactString {
     format_compact!("\x1b[?{flags}u")
 }
 
-/// Format the XTCOLORMOD color-scheme report (`CSI ?997;scheme n`).
+/// Format the xtcolormod color-scheme report (`CSI ?997;scheme n`).
 #[must_use]
 #[inline]
 pub fn color_scheme_report(scheme: u8) -> CompactString {
     format_compact!("\x1b[?997;{scheme}n")
 }
 
-/// Format the XTREPORTCOLORS reply (`CSI #R`) with the color-stack depth.
+/// Format the xtreportcolors reply (`CSI #R`) with the color-stack depth.
 #[must_use]
 #[inline]
 pub fn color_stack_report(depth: usize) -> CompactString {
@@ -163,9 +163,9 @@ pub const fn decrqm_status(mode: TermFlags, set: bool) -> u8 {
 
 /// DECRQSS `m` reply: the active SGR as a canonical sequence.
 ///
-/// The underline style is emitted FIRST (no `0;` reset prefix) so nvim's
-/// undercurl probe — it sets `4:3`, queries DECRQSS, and prefix-matches the
-/// reply against `4:3m` — succeeds.
+/// The underline style is emitted first (no `0;` reset prefix) so nvim's
+/// undercurl probe: it sets `4:3`, queries DECRQSS, and prefix-matches the
+/// reply against `4:3m`: succeeds.
 #[must_use]
 #[inline]
 pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
@@ -179,7 +179,7 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
         UnderlineStyle::Dashed => reply.push_str("4:5"),
         _ => {}
     }
-    // The remaining flags (UNDERLINE is already covered by the style).
+    // The remaining flags (underline is already covered by the style).
     for (flag, code) in [
         (SgrFlags::BOLD, ";1"),
         (SgrFlags::ITALIC, ";3"),
@@ -250,11 +250,7 @@ pub fn decrqss_tab_stops(stops: impl Iterator<Item = usize>) -> CompactString {
 /// Format a window-size report (`CSI {code};{rows};{cols} t`).
 #[must_use]
 #[inline]
-pub fn window_size_report(
-    code: u8,
-    rows: usize,
-    cols: usize,
-) -> CompactString {
+fn window_size_report(code: u8, rows: usize, cols: usize) -> CompactString {
     format_compact!("\x1b[{code};{rows};{cols}t")
 }
 
@@ -271,10 +267,10 @@ pub fn in_band_resize_report(
     format_compact!("\x1b[48;{rows};{cols};{pixel_h};{pixel_w}t")
 }
 
-/// Format a DECRQCRA checksum report (`DCS {id}!~{checksum} ST`).
+/// Format a DECRQCRA checksum report (`DCS {id}!~{checksum} st`).
 #[must_use]
 #[inline]
-pub fn decrcra_reply(id: i32, checksum: u32) -> CompactString {
+fn decrcra_reply(id: i32, checksum: u32) -> CompactString {
     format_compact!("\x1bP{id}!~{checksum:04X}\x1b\\")
 }
 
@@ -303,7 +299,7 @@ pub fn decrcra_reply_for(
     decrcra_reply(id, checksum)
 }
 
-/// Format an XTGETTCAP reply for a queried capability (shared terminfo table;
+/// Format an xtgettcap reply for a queried capability (shared terminfo table;
 /// multi-cap `Tc;RGB;setrgbf;setrgbb` supported).
 #[must_use]
 #[inline]

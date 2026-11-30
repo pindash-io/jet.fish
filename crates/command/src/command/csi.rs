@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! CSI (`ESC [`) decoder — shared, screen-agnostic.
+//! CSI (`esc [`) DECODER: shared, screen-agnostic.
 
 use glam::USizeVec2;
 use smallvec::SmallVec;
@@ -17,7 +17,7 @@ use super::{Command, Move, Query, Sgr, WindowCommand};
 /// millions of writes.
 const MAX_REPEAT: usize = 10_000;
 
-/// The screen context the CSI decoder needs to normalize coordinates.
+/// The screen context the CSI DECODER needs to normalize coordinates.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CsiCtx {
     /// Grid dimensions (`x` = cols, `y` = rows).
@@ -26,11 +26,11 @@ pub struct CsiCtx {
     pub scroll: USizeVec2,
     /// Left/right margins (`x` = left, `y` = right), origin-mode-relative.
     pub margin: USizeVec2,
-    /// DECOM origin mode — positions are relative to `scroll.x` / `margin.x`.
+    /// DECOM origin mode: positions are relative to `scroll.x` / `margin.x`.
     pub decom: bool,
 }
 
-/// A raw CSI dispatch (`ESC [ …`).
+/// A raw CSI dispatch (`esc [ …`).
 #[derive(Debug)]
 pub struct Csi<'a> {
     /// The CSI parameter values.
@@ -46,7 +46,7 @@ pub struct Csi<'a> {
 }
 
 impl Csi<'_> {
-    /// Build a CSI sequence: `ESC [ prefix params suffix final`.
+    /// Build a CSI sequence: `esc [ prefix params suffix final`.
     pub(super) fn build(
         prefix: Option<&[u8]>,
         params: &[i32],
@@ -106,7 +106,7 @@ impl EncodeSeq for Csi<'_> {
 }
 
 impl Csi<'_> {
-    /// Decode a CSI (`ESC [`) sequence into a [`Command`], or `None` for
+    /// Decode a CSI (`esc [`) sequence into a [`Command`], or `None` for
     /// unhandled/ignored sequences.
     #[must_use]
     pub fn parse(
@@ -118,7 +118,7 @@ impl Csi<'_> {
     ) -> Option<Command> {
         // The private marker (`?`) is always the first intermediate byte when
         // present; a scalar `first()` check is cheaper than `[u8]::contains`
-        // (which dispatches to SIMD memchr even for empty/1-byte slices).
+        // (which dispatches to simd memchr even for empty/1-byte slices).
         let int = ints.first().copied();
         let private = int == Some(b'?');
         let p0 = params.first().copied().unwrap_or(0);
@@ -126,12 +126,14 @@ impl Csi<'_> {
         let n = |i: usize| p(i, 1).max(1) as usize;
         let rows = ctx.size.y.max(1) as i32;
         let cols = ctx.size.x.max(1) as i32;
-        let dollar = ints.contains(&b'$');
+        // `$` marks the DEC rectangle and query forms. Scanned on demand: the
+        // common `CSI 5A`-shaped dispatch never asks.
+        let dollar = || int == Some(b'$') || ints.contains(&b'$');
 
         let cmd = match (final_byte, int) {
             // Cursor position: CSI r ; c H (1-based).
             (b'H' | b'f', _) => {
-                // CUP position: 0-based `(col, row)`.
+                // cup position: 0-based `(col, row)`.
                 let mut pos = CursorPos::new(
                     p(1, 1).max(1) as usize - 1,
                     p(0, 1).max(1) as usize - 1,
@@ -147,7 +149,7 @@ impl Csi<'_> {
             (b'B', _) => Move::Down(n(0)).into(),
             (b'C', _) => Move::Right(n(0)).into(),
             (b'D', _) => Move::Left(n(0)).into(),
-            // CHA / HPA (`CSI Ps G` / `CSI Ps `): the column is relative to
+            // cha / HPA (`CSI Ps G` / `CSI Ps `): the column is relative to
             // the DECSLRM left margin under origin mode and clamps right.
             (b'G' | b'`', _) => {
                 let mut col = p(0, 1).max(1) as usize - 1;
@@ -173,18 +175,23 @@ impl Csi<'_> {
             (b'J', _) => Command::EraseDisplay(p0 as u8),
             (b'K', Some(b'?')) => Command::SelectiveEraseLine(p0 as u8),
             (b'K', _) => Command::EraseLine(p0 as u8),
-            // `CSI > ... m` is kitty keyboard, not SGR — only plain CSI m.
+            // Plain SGR (no intermediate) is the common form: match it before
+            // the two intermediate-carrying variants below.
+            (b'm', None) => {
+                Command::Sgr(Sgr::new(SmallVec::from(params), sep))
+            }
+            // `CSI > ... m` is kitty keyboard, not SGR: only plain CSI m.
             (b'm', Some(b'>')) if p0 == 4 => {
                 // XTerm modifyOtherKeys: `CSI >4;1m` (format 1), `CSI >4;2m`
                 // (format 2), `CSI >4;0m` / `CSI >4m` (off). fish enables it
                 // when kitty keyboard is unavailable.
                 Command::ModifyOtherKeys(p(1, 0) as u8)
             }
-            // `CSI ? 4 m` is the modifyOtherKeys QUERY (xterm), not SGR.
+            // `CSI ? 4 m` is the modifyOtherKeys query (xterm), not SGR.
             (b'm', Some(b'?')) if p0 == 4 => Query::ModifyOtherKeys.into(),
             (b'm', Some(b'>')) => return None,
             (b'm', _) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
-            // DECXCPR (`CSI ?6n`) — extended cursor position with the `?`
+            // DECXCPR (`CSI ?6n`): extended cursor position with the `?`
             // prefix so ultraviolet can disambiguate it from plain CPR.
             (b'n', Some(b'?')) if p0 == 6 => {
                 Query::ExtendedCursorPosition.into()
@@ -199,7 +206,7 @@ impl Csi<'_> {
             (b'q', Some(b'>')) => Query::Version.into(),
             (b'q', Some(b' ')) => Command::CursorShape(p0),
             (b'q', Some(b'"')) => Command::Decsca(p0 as u8), // DECSCA
-            // SCP — set character path (ECMA-48 bidi): `CSI Ps;Ps SP k`.
+            // SCP: set character path (ecma-48 bidi): `CSI Ps;Ps sp k`.
             (b'k', Some(b' ')) => {
                 let path = p0;
                 let update = p(1, 0);
@@ -208,8 +215,8 @@ impl Csi<'_> {
                 }
                 Command::Scp(path as u8)
             }
-            // XTRESTORE (`CSI ? Pm u`) vs kitty keyboard query (`CSI ? u`):
-            // a param that maps to a real DEC mode is XTRESTORE; the
+            // xtrestore (`CSI ? Pm u`) vs kitty keyboard query (`CSI ? u`):
+            // a param that maps to a real DEC mode is xtrestore; the
             // param-less query is the kitty keyboard report.
             (b'u', Some(b'?')) => {
                 if params.iter().copied().any(|c| {
@@ -220,7 +227,7 @@ impl Csi<'_> {
                     Query::KittyKeyboard.into()
                 }
             }
-            // CSI = flags ; mode u — kitty progressive enhancement.
+            // CSI = flags ; mode u: kitty progressive enhancement.
             (b'u', Some(b'=')) => Command::KittyKeyboardSet {
                 flags: p0 as u8,
                 mode: p(1, 1) as u8,
@@ -229,9 +236,9 @@ impl Csi<'_> {
             (b'u', Some(b'<')) => {
                 Command::KittyKeyboardPop(p(0, 1).max(1) as usize)
             }
-            // DECRARA (`CSI Pt;Pl;Pb;Pr;Ps… $ t`) — reverse the bold/
+            // DECRARA (`CSI Pt;Pl;Pb;Pr;Ps… $ t`): reverse the bold/
             // underline/blink/reverse attributes in a rectangle.
-            (b't', _) if dollar => {
+            (b't', _) if dollar() => {
                 let (mask, value) = jetfish_protocol::rect_attr_mask(
                     params.get(4..).unwrap_or(&[]),
                     false,
@@ -246,7 +253,7 @@ impl Csi<'_> {
                     value,
                 }
             }
-            // XTITLEMODES (`CSI > Ps t`): 0 = hex, 1 = UTF-8,
+            // xtitlemodes (`CSI > Ps t`): 0 = hex, 1 = UTF-8,
             // 2 = unconditional UTF-8.
             (b't', Some(b'>')) if matches!(p0, 0..=2) => {
                 Command::SetTitleMode(p0 as u8)
@@ -270,7 +277,7 @@ impl Csi<'_> {
             (b'h' | b'l', _) => {
                 let on = final_byte == b'h';
                 if private && p0 == 1048 {
-                    // DEC 1048 — save/restore cursor as a mode.
+                    // DEC 1048: save/restore cursor as a mode.
                     return Some(if on {
                         Command::SaveCursor
                     } else {
@@ -278,7 +285,7 @@ impl Csi<'_> {
                     });
                 }
                 match params {
-                    // Single mode (`?2026h`) — the common form, no Vec.
+                    // Single mode (`?2026h`): the common form, no Vec.
                     [code] => {
                         let mode = TermFlags::from_mode_code(*code, private);
                         if mode.is_empty() {
@@ -303,9 +310,9 @@ impl Csi<'_> {
                     }
                 }
             }
-            // DECCARA (`CSI Pt;Pl;Pb;Pr;Ps… $ r`) — set the bold/underline/
+            // DECCARA (`CSI Pt;Pl;Pb;Pr;Ps… $ r`): set the bold/underline/
             // blink/reverse attributes in a rectangle.
-            (b'r', _) if dollar => {
+            (b'r', _) if dollar() => {
                 let (mask, value) = jetfish_protocol::rect_attr_mask(
                     params.get(4..).unwrap_or(&[]),
                     true,
@@ -354,9 +361,9 @@ impl Csi<'_> {
             }
             (b'W', _) => Command::TabControl(p0 as u8), // CTC
             (b's', Some(b'?')) => Command::SaveModes(params.to_vec()), // XTSAVE
-            // DECSLRM (`CSI Pl ; Pr s`) vs SCO save cursor (`CSI s`). A
-            // param-less `CSI s` is ambiguous: SCOSC when DECLRMM (`?69`) is
-            // off, DECSLRM (full-width reset) when on — the screens resolve
+            // DECSLRM (`CSI Pl ; Pr s`) vs sco save cursor (`CSI s`). A
+            // param-less `CSI s` is ambiguous: scosc when DECLRMM (`?69`) is
+            // off, DECSLRM (full-width reset) when on: the screens resolve
             // it in `AnsiSaveCursor`.
             (b's', _) => match params {
                 [] => Command::AnsiSaveCursor,
@@ -364,7 +371,7 @@ impl Csi<'_> {
                     left: Some((*pl).max(1) as usize - 1),
                     right: None,
                 },
-                // `CSI ; Pr s` — empty left; `-2` is the empty-semicolon
+                // `CSI ; Pr s`: empty left; `-2` is the empty-semicolon
                 // sentinel.
                 [-2, pr, ..] => Command::SetLeftRightMargins {
                     left: None,
@@ -378,24 +385,24 @@ impl Csi<'_> {
             (b'u', _) => Command::RestoreCursor, // ANSI restore cursor
             (b'p', Some(b'!')) => Command::SoftReset, // DECSTR
             // DECRQM: `CSI ? Ps $ p` (private) / `CSI Ps $ p` (ANSI).
-            (b'p', _) if dollar => Query::Mode { param: p0, private }.into(),
-            // DECCRA (`CSI Pt;Pl;Pb;Pr;Pp $ v`) — copy rectangular area.
-            (b'v', _) if dollar => Command::CopyRect {
+            (b'p', _) if dollar() => Query::Mode { param: p0, private }.into(),
+            // DECCRA (`CSI Pt;Pl;Pb;Pr;Pp $ v`): copy rectangular area.
+            (b'v', _) if dollar() => Command::CopyRect {
                 top: p(0, 1).max(1) as usize,
                 left: p(1, 1).max(1) as usize,
                 bottom: p(2, rows).max(1) as usize,
                 right: p(3, cols).max(1) as usize,
                 page: p(4, 0),
             },
-            // DECFRA (`CSI Pch;Pt;Pl;Pb;Pr $ x`) — fill rectangular area.
-            (b'x', _) if dollar => Command::FillRect {
+            // DECFRA (`CSI Pch;Pt;Pl;Pb;Pr $ x`): fill rectangular area.
+            (b'x', _) if dollar() => Command::FillRect {
                 ch: char::from_u32(p0.max(0) as u32).unwrap_or(' '),
                 top: p(1, 1).max(1) as usize,
                 left: p(2, 1).max(1) as usize,
                 bottom: p(3, rows).max(1) as usize,
                 right: p(4, cols).max(1) as usize,
             },
-            // DECRQCRA (`CSI Pi;Pg;Pt;Pl;Pb;Pr * y`) — checksum a
+            // DECRQCRA (`CSI Pi;Pg;Pt;Pl;Pb;Pr * y`): checksum a
             // rectangular area. The page number (param 1) is dropped: both
             // screens are single-page.
             (b'y', Some(b'*')) => Query::ChecksumRect {
@@ -406,8 +413,8 @@ impl Csi<'_> {
                 right: p(5, cols).max(1) as usize,
             }
             .into(),
-            // DECERA (`CSI Pt;Pl;Pb;Pr $ z`) — erase rectangular area.
-            (b'z', _) if dollar => Command::EraseRect {
+            // DECERA (`CSI Pt;Pl;Pb;Pr $ z`): erase rectangular area.
+            (b'z', _) if dollar() => Command::EraseRect {
                 top: p(0, 1).max(1) as usize,
                 left: p(1, 1).max(1) as usize,
                 bottom: p(2, rows).max(1) as usize,
