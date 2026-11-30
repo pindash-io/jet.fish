@@ -117,7 +117,7 @@ pub fn dispatch_esc<S: Apply + ?Sized>(s: &mut S, ints: &[u8], byte: u8) {
     s.apply(cmd);
 }
 
-/// Decode + apply a CSI (`esc [`) command against the given [`CsiCtx`].
+/// Decode + apply a CSI (`ESC [`) command against the given [`CsiCtx`].
 #[inline]
 pub fn dispatch_csi<S: Apply + ?Sized>(
     s: &mut S,

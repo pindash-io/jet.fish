@@ -137,14 +137,14 @@ fn kitty_keyboard_report(flags: u8) -> CompactString {
     format_compact!("\x1b[?{flags}u")
 }
 
-/// Format the xtcolormod color-scheme report (`CSI ?997;scheme n`).
+/// Format the XTCOLORMOD color-scheme report (`CSI ?997;scheme n`).
 #[must_use]
 #[inline]
 pub fn color_scheme_report(scheme: u8) -> CompactString {
     format_compact!("\x1b[?997;{scheme}n")
 }
 
-/// Format the xtreportcolors reply (`CSI #R`) with the color-stack depth.
+/// Format the XTREPORTCOLORS reply (`CSI #R`) with the color-stack depth.
 #[must_use]
 #[inline]
 pub fn color_stack_report(depth: usize) -> CompactString {

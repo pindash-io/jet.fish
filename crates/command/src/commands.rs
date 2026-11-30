@@ -123,7 +123,7 @@ pub trait Apply {
     /// Mutable access to the screen's palette for SGR color resolution.
     fn palette_mut(&mut self) -> &mut Palette;
 
-    /// Mutable access to the xtpushcolors/xtpopcolors color stack.
+    /// Mutable access to the XTPUSHCOLORS/XTPOPCOLORS color stack.
     fn color_stack_mut(&mut self) -> &mut Vec<(ColorId, ColorId)>;
 
     /// xtpushcolors (`CSI #P`): push the current fg/bg onto the color stack.
@@ -132,7 +132,7 @@ pub trait Apply {
         self.color_stack_mut().push((style.fg, style.bg));
     }
 
-    /// xtpopcolors (`CSI #Q`): pop fg/bg off the color stack, if any.
+    /// XTPOPCOLORS (`CSI #Q`): pop fg/bg off the color stack, if any.
     fn pop_colors(&mut self) {
         let Some((fg, bg)) = self.color_stack_mut().pop() else {
             return;
@@ -141,10 +141,6 @@ pub trait Apply {
         self.set_style(style);
     }
 }
-
-// The `Perform` shims funnel into these one-liners so the parse → apply
-// path lives in exactly one place; screens still own their flush and
-// pre-processing (CSI DEC aliases, alt-screen modes, DCS image payloads).
 
 /// A buffer of [`Command`]s plus the decode context (`CsiCtx` / `Osc52`)
 /// used when acting as a [`Perform`] sink. Push commands (or chain the fluent
@@ -226,7 +222,7 @@ impl Commands {
         }
     }
 
-    /// cup / hvp: move the cursor to `row`,`col` (0-based).
+    /// CUP / HVP: move the cursor to `row`,`col` (0-based).
     pub fn move_to(&mut self, row: usize, col: usize) -> &mut Self {
         self.push(Command::Move(Move::To(CursorPos::new(col, row))))
     }
@@ -236,12 +232,12 @@ impl Commands {
         self.push(Command::EraseDisplay(mode))
     }
 
-    /// su: scroll the region up `n` lines.
+    /// SU: scroll the region up `n` lines.
     pub fn scroll_up(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollUp(n))
     }
 
-    /// sd: scroll the region down `n` lines.
+    /// SD: scroll the region down `n` lines.
     pub fn scroll_down(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollDown(n))
     }

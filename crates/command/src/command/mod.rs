@@ -125,15 +125,15 @@ pub enum Command {
     InsertChars(usize),
     /// DCH (`CSI Ps P`): delete `n` chars.
     DeleteChars(usize),
-    /// il (`CSI Ps L`): insert `n` blank lines.
+    /// IL (`CSI Ps L`): insert `n` blank lines.
     InsertLines(usize),
-    /// dl (`CSI Ps M`): delete `n` lines.
+    /// DL (`CSI Ps M`): delete `n` lines.
     DeleteLines(usize),
     /// REP: repeat the last graphic character.
     Repeat(usize),
-    /// sr (`CSI Ps sp A`): scroll the region right, blanking the left.
+    /// SR (`CSI Ps sp A`): scroll the region right, blanking the left.
     ScrollRight(usize),
-    /// sl (`CSI Ps sp @`): scroll the region left, blanking the right.
+    /// SL (`CSI Ps sp @`): scroll the region left, blanking the right.
     ScrollLeft(usize),
     /// DECIC (`CSI Ps ' }`): insert columns at the cursor in the region.
     InsertColumns(usize),
@@ -206,16 +206,16 @@ pub enum Command {
     AnsiSaveCursor,
     /// DECRC (`ESC 8`): restore the cursor.
     RestoreCursor,
-    /// xtpushcolors (`CSI #P`): push the current SGR colors on a stack.
+    /// XTPUSHCOLORS (`CSI #P`): push the current SGR colors on a stack.
     PushColors,
-    /// xtpopcolors (`CSI #Q`): pop the SGR colors from the stack.
+    /// XTPOPCOLORS (`CSI #Q`): pop the SGR colors from the stack.
     PopColors,
-    /// xtpreportcolors (`CSI #R`): report the color-stack depth.
+    /// XTPREPORTCOLORS (`CSI #R`): report the color-stack depth.
     ReportColors,
     /// DECKPAM / DECPNM (`ESC =` / `ESC >`): application keypad mode.
     SetKeypad(bool),
-    /// SCP (`CSI Ps sp k`): set character path (0 default, 1 ltr, 2 rtl).
-    /// The update-mode param is accepted and discarded; rendering is ltr-only.
+    /// SCP (`CSI Ps sp k`): set character path (0 default, 1 LTR, 2 RTL).
+    /// The update-mode param is accepted and discarded; rendering is LTR-only.
     Scp(u8),
 
     /// Charset designation (`ESC ( 0`). `g` is the g-set index (0..=3).
@@ -225,8 +225,8 @@ pub enum Command {
         /// The charset to assign.
         charset: Charset,
     },
-    /// gl locking shift (ECMA-35 LS0/LS1/LS2/LS3): si (0), so (1), `ESC n`
-    /// (2), `ESC o` (3): which g-set the gl (0x21..=0x7E) bytes invoke.
+    /// GL locking shift (ECMA-35 LS0/LS1/LS2/LS3): si (0), so (1), `ESC n`
+    /// (2), `ESC o` (3): which g-set the GL (0x21..=0x7E) bytes invoke.
     LockingShift(u8),
 
     /// RIS: full reset, content cleared.
@@ -241,7 +241,7 @@ pub enum Command {
     CursorShape(i32),
     /// `XTerm` modifyOtherKeys mode (`CSI >4;1m` / `CSI >4;0m`).
     ModifyOtherKeys(u8),
-    /// xtitlemodes (`CSI > Ps t`): 0 = hex, 1 = UTF-8, 2 = unconditional UTF-8.
+    /// XTITLEMODES (`CSI > Ps t`): 0 = hex, 1 = UTF-8, 2 = unconditional UTF-8.
     SetTitleMode(u8),
     /// OSC sequences: [vtdn.dev](https://vtdn.dev/) "OSC Sequences".
     Osc(OscCommand),
@@ -276,17 +276,17 @@ pub enum Command {
 /// Cursor and line movement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Move {
-    /// cup / hvp (`CSI r ; c H` / `CSI r ; c f`). `0-based (col, row)`.
+    /// CUP / HVP (`CSI r ; c H` / `CSI r ; c f`). `0-based (col, row)`.
     To(CursorPos),
-    /// cuu (`CSI Ps A`): up, stops at the scroll-region top.
+    /// CUU (`CSI Ps A`): up, stops at the scroll-region top.
     Up(usize),
-    /// cud (`CSI Ps B`): down, stops at the scroll-region bottom.
+    /// CUD (`CSI Ps B`): down, stops at the scroll-region bottom.
     Down(usize),
-    /// cuf / hpr (`CSI Ps C` / `CSI Ps a`): right.
+    /// CUF / HPR (`CSI Ps C` / `CSI Ps a`): right.
     Right(usize),
-    /// cub (`CSI Ps D`): left.
+    /// CUB (`CSI Ps D`): left.
     Left(usize),
-    /// cha (`CSI Ps G`): column.
+    /// CHA (`CSI Ps G`): column.
     Col(usize),
     /// VPA (`CSI Ps d`): row.
     Row(usize),
@@ -298,7 +298,7 @@ pub enum Move {
     NewLine,
     /// IND (`ESC D`): index: move down, keep column.
     Index,
-    /// ri (`ESC M`): reverse index: move up, keep column.
+    /// RI (`ESC M`): reverse index: move up, keep column.
     ReverseIndex,
 }
 
@@ -309,7 +309,7 @@ pub enum Query {
     DeviceStatus(u8),
     /// DECXCPR (`CSI ? 6 n`): extended cursor position report (`CSI ?r;cR`).
     ExtendedCursorPosition,
-    /// da (`CSI c` / `CSI > c`): device attributes.
+    /// DA (`CSI c` / `CSI > c`): device attributes.
     DeviceAttrs(u8),
     /// DECRQM (`CSI Ps$p` / `CSI ?Ps$p`): report a mode's state.
     Mode {
@@ -326,16 +326,16 @@ pub enum Query {
     Version,
     /// Kitty keyboard (`CSI ? u`): report the active flags.
     KittyKeyboard,
-    /// modifyOtherKeys (`CSI ? 4 m`): report the mode.
+    /// ModifyOtherKeys (`CSI ? 4 m`): report the mode.
     ModifyOtherKeys,
-    /// xtwinops (`CSI 14/16/18 t`): report window/text-area size.
+    /// XTWINOPS (`CSI 14/16/18 t`): report window/text-area size.
     WindowSize {
         /// The report code (14 = pixels, 16 = cells, 18 = chars).
         reply_code: u8,
     },
-    /// xtwinops (`CSI 13 t`): report the window position in pixels.
+    /// XTWINOPS (`CSI 13 t`): report the window position in pixels.
     WindowPosition,
-    /// xtwinops (`CSI 11 t`): report the window state (1 = normal).
+    /// XTWINOPS (`CSI 11 t`): report the window state (1 = normal).
     WindowState,
     /// OSC 10/11/12 `?`: default-color query.
     DefaultColor(DefaultColor),
