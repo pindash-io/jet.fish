@@ -195,7 +195,7 @@ pub(super) fn rasterize_test_line(
     );
     let cell_w = FontManager::monospace_advance(bytes, 14.0 * 2.0).ceil();
     let res = Raster::shared().resources();
-    let _ = jetfish_text::rasterize_and_build_gpu_glyphs(
+    let _ = jetfish_layout::rasterize_and_build_gpu_glyphs(
         &layout,
         &res,
         true,
@@ -205,7 +205,7 @@ pub(super) fn rasterize_test_line(
         text,
     );
     let _ = Raster::shared().drain();
-    let (glyphs, _) = jetfish_text::rasterize_and_build_gpu_glyphs(
+    let (glyphs, _) = jetfish_layout::rasterize_and_build_gpu_glyphs(
         &layout,
         &res,
         false,
@@ -291,7 +291,7 @@ pub(super) fn collect_mark_glyphs(bytes: &[u8]) -> (f32, Vec<(u32, f32, u8)>) {
         parley::AlignmentOptions::default(),
     );
     let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
-    let runs = jetfish_text::collect_glyph_runs(
+    let runs = jetfish_layout::collect_glyph_runs(
         &layout,
         f32::MIN,
         f32::MAX,

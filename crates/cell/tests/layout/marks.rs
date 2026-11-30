@@ -401,7 +401,7 @@ fn colored_mark_stays_zero_cell_over_the_space() {
         parley::AlignmentOptions::default(),
     );
     let cell_w = FontManager::monospace_advance(bytes, 14.0 * 2.0).ceil();
-    let runs = jetfish_text::collect_glyph_runs(
+    let runs = jetfish_layout::collect_glyph_runs(
         &layout,
         f32::MIN,
         f32::MAX,

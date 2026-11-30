@@ -200,17 +200,77 @@ fn wrapped_plain_url_underlines_both_pieces() {
 }
 
 #[test]
-fn hover_underlines_only_the_target_plain_url() {
+fn hover_underlines_the_hovered_row_of_identical_rows() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some((cw, cell_h)) = test_font() else { return };
 
+    // Four rows with the *same* content and no cursor among them, like a
+    // screen printing one link four times: content alone cannot tell them
+    // apart, so the cache key must carry which row is hovered.
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(6);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"https://dev.local\r\nhttps://dev.local\r\nhttps://dev.local\r\nhttps://dev.local",
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 6),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+    let underline_row = |ct: &mut CellTerm| -> f32 {
+        let ys: Vec<f32> = layout_glyphs(ct, width)
+            .iter()
+            .filter(thin)
+            .map(|g| (g.pos().y / cell_h).round())
+            .collect();
+        assert_eq!(
+            ys.len(),
+            "https://dev.local".len(),
+            "one row of underlines, got {ys:?}"
+        );
+        assert!(
+            ys.windows(2).all(|w| w[0] == w[1]),
+            "every underline on one row, got {ys:?}"
+        );
+        ys[0]
+    };
+
+    ct.set_hover_link(Some("https://dev.local"), 0, 0);
+    let first = underline_row(&mut ct);
+    ct.set_hover_link(Some("https://dev.local"), 3, 0);
+    let last = underline_row(&mut ct);
+    assert!(
+        last > first,
+        "the underline follows the hovered row: first={first} last={last}"
+    );
+}
+
+#[test]
+fn hover_underlines_only_the_occurrence_under_the_pointer() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    // Two occurrences of one OSC 8 URI on one logical line.
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(3);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    parser.advance(&mut state, b"https://a.com https://b.com");
+    parser.advance(
+        &mut state,
+        b"\x1b]8;;https://dev.local\x1b\\https://dev.local\x1b]8;;\x1b\\ \x1b]8;;https://dev.local\x1b\\https://dev.local\x1b]8;;\x1b\\",
+    );
     state.flush();
 
     let mut ct = test_term(
@@ -222,12 +282,85 @@ fn hover_underlines_only_the_target_plain_url() {
     let width = 80.0 * cw;
     let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
 
-    ct.set_hover_link(Some("https://a.com"), 0, 0);
+    // Hover the first occurrence: 18 cells, not the whole run.
+    ct.set_hover_link(Some("https://dev.local"), 0, 0);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        glyphs.iter().filter(thin).count(),
+        "https://dev.local".len(),
+        "only the hovered occurrence underlines"
+    );
+}
+
+#[test]
+fn hover_underlines_a_link_on_a_wrapped_line_after_wide_glyphs() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    // Ten columns of wide glyphs wrap the line, so the second physical line's
+    // cell offset (10) and char offset (5) disagree; the underline test
+    // compares cells.
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    state.set_rows(4);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad \
+          \x1b]8;;https://dev.local\x1b\\https://dev.local\x1b]8;;\x1b\\",
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 4),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 10.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    // The space starts line 1; the URL follows it at column 1.
+    ct.set_hover_link(Some("https://dev.local"), 1, 1);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        glyphs.iter().filter(thin).count(),
+        "https://dev.local".len(),
+        "a link wrapped past wide glyphs must underline whole"
+    );
+}
+
+#[test]
+fn hover_underlines_only_the_target_plain_url() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(3);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://dev.local https://space.local");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 3),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    ct.set_hover_link(Some("https://dev.local"), 0, 0);
     let glyphs = layout_glyphs(&mut ct, width);
     let underlines = glyphs.iter().filter(thin).count();
     assert_eq!(
         underlines,
-        "https://a.com".len(),
+        "https://dev.local".len(),
         "only the hovered URL's cells should underline"
     );
 }

@@ -125,7 +125,7 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
             parley::AlignmentOptions::default(),
         );
         let res = Raster::shared().resources();
-        let _ = jetfish_text::rasterize_and_build_gpu_glyphs(
+        let _ = jetfish_layout::rasterize_and_build_gpu_glyphs(
             &layout,
             &res,
             true,
@@ -135,7 +135,7 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
             &text,
         );
         let _ = Raster::shared().drain();
-        let (glyphs, _) = jetfish_text::rasterize_and_build_gpu_glyphs(
+        let (glyphs, _) = jetfish_layout::rasterize_and_build_gpu_glyphs(
             &layout,
             &res,
             false,
@@ -221,7 +221,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
     );
     let cell_w = FontManager::monospace_advance(bytes, 14.0 * 2.0).ceil();
     let res = Raster::shared().resources();
-    let _ = jetfish_text::rasterize_and_build_gpu_glyphs(
+    let _ = jetfish_layout::rasterize_and_build_gpu_glyphs(
         &layout,
         &res,
         true,
@@ -231,7 +231,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
         &text,
     );
     let _ = Raster::shared().drain();
-    let (glyphs, _) = jetfish_text::rasterize_and_build_gpu_glyphs(
+    let (glyphs, _) = jetfish_layout::rasterize_and_build_gpu_glyphs(
         &layout,
         &res,
         false,

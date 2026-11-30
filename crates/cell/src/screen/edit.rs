@@ -453,13 +453,13 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, false);
     }
 
-    /// The common il/dl prologue: commit pending wrap, no-op outside the scroll
+    /// The common IL/DL prologue: commit pending wrap, no-op outside the scroll
     /// region in either dimension, and clamp `n` to the region. Returns
     /// `(n, cursor_y, region_bottom)`, or `None` for a no-op.
     fn line_op_region(&mut self, n: usize) -> Option<(usize, usize, usize)> {
         self.bump_content();
         let sb = self.scroll_bounds();
-        // il/dl is a no-op outside the region in either dimension, and a no-op
+        // IL/DL is a no-op outside the region in either dimension, and a no-op
         // must not clear the pending wrap (only the `defer` clears it).
         if self.cursor.y < sb.x
             || self.cursor.y > sb.y
@@ -474,7 +474,7 @@ impl CellScreen {
         Some((n, self.cursor.y, region_bottom))
     }
 
-    /// The common il/dl epilogue: park the cursor on the region's left margin
+    /// The common IL/DL epilogue: park the cursor on the region's left margin
     /// and break the (now-stale) soft-wrap from the line above.
     fn line_op_finish(&mut self, y: usize) {
         self.cursor.x = self.buf.margin.x;

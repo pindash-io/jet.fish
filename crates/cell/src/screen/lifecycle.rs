@@ -74,7 +74,7 @@ impl CellScreen {
 
     /// Set/reset a mode (`CSI Ps h/l` / `CSI ? Ps h/l`): mouse modes, the
     /// alt-screen pair, origin, DECLRMM, the cursor-blink restart, and the
-    /// simple `TermFlags` bits.
+    /// simple [`TermFlags`] bits.
     pub(crate) fn set_mode(&mut self, mode: TermFlags, on: bool) {
         // The shapes TUIs toggle every frame (`?25l`, `?2026h`, `?2004h`) are
         // one flag bit. Everything below owns a multi-bit transition, so keep

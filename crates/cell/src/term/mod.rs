@@ -1250,7 +1250,16 @@ impl Selection for CellTerm {
         let frac = scroll_px.rem_euclid(ch);
         let col = (local_x / cw).floor().max(0.0) as usize;
         let row = ((local_y - frac) / ch).floor().max(0.0) as usize;
-        let abs_line = self.viewport_start_line(scroll_px) + row;
+        self.hyperlink_cell_at(self.viewport_start_line(scroll_px) + row, col)
+    }
+
+    /// The OSC 8 hyperlink at an absolute line and cell column: the hover
+    /// underline's hit test, so the pointer's cell is computed once.
+    fn hyperlink_cell_at(
+        &self,
+        abs_line: usize,
+        col: usize,
+    ) -> Option<(String, Option<String>)> {
         // `viewport_start_line` returns a combined-space index (disk archive +
         // in-memory ring); `CellScreen::hyperlink_at` indexes the in-memory
         // `lines` deque directly, so archived rows must map to `None` here
@@ -1267,21 +1276,14 @@ impl Selection for CellTerm {
         // Fall back to plain-text URL detection (bare `https://…` / `www.…`
         // printed without OSC 8). The logical line is joined across the
         // hard-wrap so a URL split by the right margin stays one token.
-        let cells =
-            line.visible_cells(&self.0.state.text, self.0.state.offset);
         let (_, text, offsets) = self.logical_cells_text(abs_line);
         let line_start = offsets
             .iter()
             .find(|(a, _, _)| *a == abs_line)
             .map_or(0, |(_, s, _)| *s);
-        let mut col_acc = 0_usize;
-        let cell_idx = cells.cells.iter().enumerate().find_map(|(i, c)| {
-            let w = c.width() as usize;
-            let hit = col >= col_acc && col < col_acc + w;
-            col_acc += w;
-            hit.then_some(i)
-        })?;
-        let (_, _, url) = crate::url_at(&text, line_start + cell_idx)?;
+        // `col` is the cell column the caller hit; `url_at` wants the char
+        // index in the joined logical line.
+        let (_, _, url) = crate::url_at(&text, line_start + col)?;
         Some((url.to_string(), None))
     }
 }

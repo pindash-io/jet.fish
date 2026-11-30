@@ -209,35 +209,6 @@ impl Perform for CellScreen {
         self.print_line_impl(s, true);
     }
 
-    /// Fused CUP/HVP + printable run (`CSI r;c H <ascii>`): move-then-print
-    /// in one dispatch. The parser only fuses plain `H`/`f` (no
-    /// intermediates), so the `csi_dispatch` re-entry and its `final_byte` /
-    /// intermediates gate are redundant here.
-    fn print_cup(&mut self, params: &[i32], final_byte: u8, bytes: &[u8]) {
-        debug_assert!(
-            matches!(final_byte, b'H' | b'f'),
-            "print_cup fuses CUP/HVP only"
-        );
-        if self.pending.is_empty() {
-            let mut pos = CursorPos::new(
-                params.get(1).copied().unwrap_or(1).max(1) as usize - 1,
-                params.first().copied().unwrap_or(1).max(1) as usize - 1,
-            );
-            if self.buf.flags.contains(TermFlags::ORIGIN) {
-                let ctx = self.decode_ctx();
-                pos = (pos + CursorPos::new(ctx.margin.x, ctx.scroll.x))
-                    .min(CursorPos::new(ctx.margin.y, ctx.scroll.y));
-            }
-            self.move_to(pos);
-            self.close_grapheme();
-            self.set_zwj_open(false);
-        } else {
-            // Buffered wide grapheme: the general CSI path flushes it first.
-            self.csi_dispatch(params, 0, &[], final_byte);
-        }
-        self.print_bytes(bytes);
-    }
-
     fn execute(&mut self, b: u8) {
         self.close_grapheme();
         print::Print.execute(self, b);

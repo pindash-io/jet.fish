@@ -480,14 +480,14 @@ impl Materialized {
     }
 }
 
-impl std::ops::Deref for Materialized {
+impl core::ops::Deref for Materialized {
     type Target = Vec<Cell>;
     fn deref(&self) -> &Vec<Cell> {
         &self.cells
     }
 }
 
-impl std::ops::DerefMut for Materialized {
+impl core::ops::DerefMut for Materialized {
     fn deref_mut(&mut self) -> &mut Vec<Cell> {
         &mut self.cells
     }

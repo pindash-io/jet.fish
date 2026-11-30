@@ -21,8 +21,9 @@ use jetfish_log::log;
 use jetfish_protocol::ScrollAnchor;
 use jetfish_protocol::new_hasher;
 use jetfish_protocol::{HashSet, Result};
+use jetfish_layout::collect_glyph_runs;
 use jetfish_text::{GlyphRunInfo, Raster};
-use jetfish_text::{build_runs_into, collect_glyph_runs};
+use jetfish_text::build_runs_into;
 
 pub(crate) mod helpers;
 use helpers::*;
@@ -318,6 +319,24 @@ impl CellTerm {
     /// or `None` when the hovered cell is not in `line_offsets`. Positional:
     /// only the URL under the cursor underlines, but a wrapped URL spans all
     /// of its physical pieces.
+    /// The cell offset of physical line `abs` within its joined logical
+    /// line: `emit_line` counts cells, so a char offset would drift by one per
+    /// wide glyph or mark before it.
+    fn line_cell_offset(
+        &self,
+        line_offsets: &[(usize, usize, usize)],
+        abs: usize,
+    ) -> usize {
+        let mut offset = 0;
+        for (line, _, _) in line_offsets {
+            if *line == abs {
+                return offset;
+            }
+            offset += self.line_cells_at(*line).cells.len();
+        }
+        offset
+    }
+
     fn hover_link_range(
         &self,
         line_offsets: &[(usize, usize, usize)],
@@ -330,31 +349,39 @@ impl CellTerm {
                 .copied()
                 .find(|(a, _, _)| *a == self.0.extend.hover_abs_line)?;
         let hover_cells = self.line_cells_at(hover_line);
-        let mut col_acc = 0_usize;
-        let hover_cell_idx =
-            hover_cells.cells.iter().enumerate().find_map(|(i, c)| {
-                let w = c.width() as usize;
-                let hit = self.0.extend.hover_col >= col_acc
-                    && self.0.extend.hover_col < col_acc + w;
-                col_acc += w;
-                hit.then_some(i)
-            })?;
+        // `hover_col` is the cell column the pointer hit, so it is the index.
+        let hover_cell_idx = self.0.extend.hover_col;
+        // Two offsets, one per branch: the cell loop counts cells, and
+        // `url_at` counts chars of the joined text.
+        let hover_cell =
+            self.line_cell_offset(line_offsets, hover_line) + hover_cell_idx;
         let hover_char = hover_line_start + hover_cell_idx;
         if hover_cells.hyperlink(hover_cell_idx) == Some(hover) {
-            // OSC 8: underline every cell with this URI in the logical line.
-            let mut s = usize::MAX;
-            let mut e = 0_usize;
-            for (line, ls, _) in line_offsets {
+            // OSC 8: underline the run the pointer is in. A wrapped URL is
+            // contiguous across the physical lines, but two occurrences of the
+            // same URI on one logical line are not: joining them would
+            // underline the text between.
+            let mut linked: Vec<usize> = Vec::new();
+            for (line, _, _) in line_offsets {
                 let cells = self.line_cells_at(*line);
-                for (ci, _) in cells.cells.iter().enumerate() {
+                let base = self.line_cell_offset(line_offsets, *line);
+                for ci in 0..cells.cells.len() {
                     if cells.hyperlink(ci) == Some(hover) {
-                        let abs_idx = ls + ci;
-                        s = s.min(abs_idx);
-                        e = e.max(abs_idx + 1);
+                        linked.push(base + ci);
                     }
                 }
             }
-            (s < e).then_some((s, e))
+            let hit = linked.iter().position(|&a| a == hover_cell)?;
+            let mut start = hit;
+            while start > 0 && linked[start - 1] + 1 == linked[start] {
+                start -= 1;
+            }
+            let mut end = hit;
+            while end + 1 < linked.len() && linked[end + 1] == linked[end] + 1
+            {
+                end += 1;
+            }
+            Some((linked[start], linked[end] + 1))
         } else {
             crate::url_at(line_text, hover_char).map(|(s, e, _)| (s, e))
         }
@@ -394,11 +421,16 @@ impl CellTerm {
             .then_some(geom.cursor_col)
             .hash(&mut key_hasher);
         self.selected_cols(abs).hash(&mut key_hasher);
-        // The hover underline is positional (it decorates the line under the
-        // cursor), so the hover state participates in the key.
-        self.0.extend.hover_hyperlink.hash(&mut key_hasher);
-        self.0.extend.hover_abs_line.hash(&mut key_hasher);
-        self.0.extend.hover_col.hash(&mut key_hasher);
+        // The hover underline decorates one line, so only *that* line keys
+        // differently. Hashing the URI or the hovered line for every row made
+        // identical rows (the same link printed twice) share a key, and the
+        // first row's underlined quads were reused for the rest.
+        let hovered_here = self.0.extend.hover_hyperlink.is_some()
+            && abs == self.0.extend.hover_abs_line;
+        hovered_here.hash(&mut key_hasher);
+        if hovered_here {
+            self.0.extend.hover_col.hash(&mut key_hasher);
+        }
         let glyph_key = key_hasher.finish();
         if let Some(cached) = self.0.extend.line_glyphs.get(&glyph_key) {
             state.glyphs.extend(cached.glyphs.iter().map(|g| shift_y(*g, y)));
@@ -596,28 +628,17 @@ impl CellTerm {
         let mut col = 0;
         let mut run: Option<BgRun> = None;
         // Join the logical line across hard-wrapped physical lines so a URL
-        // split by the right margin stays one token. `line_start` maps this
-        // physical line's cell index into the joined char index.
+        // split by the right margin stays one token. The cell loop below
+        // counts cells, so the joined offsets are counted in cells too: a
+        // wide glyph or a mark makes a char offset disagree with a cell one.
         let (_, line_text, line_offsets) = self.logical_cells_text(abs);
-        let line_start = line_offsets
-            .iter()
-            .find(|(a, _, _)| *a == abs)
-            .map_or(0, |(_, s, _)| *s);
+        let line_start = self.line_cell_offset(&line_offsets, abs);
         // The hovered link is positional: only the URL under the cursor is
         // underlined, not every occurrence of the same URI on screen. The
         // range is computed in the joined logical-line text so a URL that
         // wraps across physical lines underlines every piece.
         let hover_range_joined =
             self.hover_link_range(&line_offsets, &line_text);
-        if hover_range_joined.is_some() {
-            jetfish_log::trace!(
-                "hover",
-                "range={:?} line_start={} line_len={}",
-                hover_range_joined,
-                line_start,
-                line_text.chars().count(),
-            );
-        }
         for (i, (cell, &(fg, bg))) in
             cells.cells.iter().zip(state.resolved.iter()).enumerate()
         {
@@ -801,10 +822,14 @@ impl Rendering for CellTerm {
         } else {
             self.0.extend.hover_hyperlink.is_some()
         };
+        // The column is the hit position, so it is always current: two
+        // occurrences of one URI on a line share the link and the line, and a
+        // stale column would underline the previous one. Only a link or line
+        // change re-lays out.
+        self.0.extend.hover_col = col;
         if changed {
             self.0.extend.hover_hyperlink = uri.map(str::to_string);
             self.0.extend.hover_abs_line = abs_line;
-            self.0.extend.hover_col = col;
             self.0.extend.layout_gen =
                 self.0.extend.layout_gen.wrapping_add(1);
         }

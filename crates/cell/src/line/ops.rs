@@ -65,7 +65,7 @@ pub(crate) fn erase_cells(
 }
 
 /// Erase `[start, end)` over the full grid width: extend to `end`, then
-/// [`Self::erase_cells`].
+/// [`erase_cells`].
 pub(crate) fn erase_full(
     cells: &mut Materialized,
     start: usize,

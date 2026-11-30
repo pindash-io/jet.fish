@@ -624,10 +624,10 @@ impl TermInput for CellScreen {
 }
 
 impl CellState {
-    // Grapheme-assembly transitions (named; see docs/state-machines.md)
-    // The raw flags are [`Flags::GRAPHEME_OPEN`]/[`Flags::ZWJ_OPEN`]; the names
-    // let the write path read as a state machine.
-
+    /// Grapheme-assembly transitions (named; see docs/state-machines.md)
+    /// The raw flags are [`Flags::GRAPHEME_OPEN`]/[`Flags::ZWJ_OPEN`]; the names
+    /// let the write path read as a state machine.
+    ///
     /// Whether the grapheme is open, so a selector attaches to the base before
     /// the cursor.
     #[inline]
@@ -732,7 +732,7 @@ impl CellState {
             decsdca: 0,
             char_path: 0,
             last_char: None,
-            tabs: TabStops::default(1024),
+            tabs: TabStops::new(1024),
             pen_hyperlink: None,
             cwd: None,
             prompt_start_row: None,

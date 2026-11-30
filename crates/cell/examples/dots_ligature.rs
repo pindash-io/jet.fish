@@ -13,7 +13,8 @@ use parley::LayoutContext;
 
 use jetfish_layout::build_line_layout;
 use jetfish_protocol::{Palette, Spans};
-use jetfish_text::{ColorBrush, Raster, rasterize_and_build_gpu_glyphs};
+use jetfish_layout::rasterize_and_build_gpu_glyphs;
+use jetfish_text::{ColorBrush, Raster};
 
 fn main() {
     let mut font_context = jetfish_text::FontManager::shared().context();

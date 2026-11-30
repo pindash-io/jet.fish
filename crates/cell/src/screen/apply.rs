@@ -31,7 +31,7 @@ impl CellScreen {
             Move::Up(n) => self.move_vertical(IVec2::NEG_Y, n),
             Move::Down(n) => self.move_vertical(IVec2::Y, n),
             Move::Right(n) => {
-                // cuf/hpr stop at the DECSLRM right margin when the cursor
+                // CUF/HPR stop at the DECSLRM right margin when the cursor
                 // is inside the region; outside the region they run to the
                 // screen edge.
                 let limit = jetfish_protocol::high_limit(
@@ -40,7 +40,7 @@ impl CellScreen {
                     self.last_col(),
                 );
                 let new_x = (self.cursor.x + n).min(limit);
-                // cuf pads the gap with blank cells: the cell grid's fixed
+                // CUF pads the gap with blank cells: the cell grid's fixed
                 // rows carry those blanks, so a later mark on them drops.
                 if new_x > self.cursor.x {
                     self.pad_cursor_line_to(new_x);
@@ -186,12 +186,12 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, old_wrap);
     }
 
-    /// su (`CSI Ps S`): scroll the region up `n` lines.
+    /// SU (`CSI Ps S`): scroll the region up `n` lines.
     fn scroll_up(&mut self, n: usize) {
         self.scroll_region(n, true);
     }
 
-    /// sd (`CSI Ps T`): scroll the region down `n` lines.
+    /// SD (`CSI Ps T`): scroll the region down `n` lines.
     fn scroll_down(&mut self, n: usize) {
         self.scroll_region(n, false);
     }
@@ -620,7 +620,7 @@ impl Apply for CellScreen {
             Command::TabEvery8 => {
                 // DECST8C: reset tabs every 8 columns, first stop at 8
                 // (never 0).
-                self.tabs = TabStops::default(self.shared.grid.x);
+                self.tabs = TabStops::new(self.shared.grid.x);
             }
             Command::TabClear(mode) => self.tab_clear(mode),
             Command::TabControl(mode) => self.tab_control(mode),
@@ -634,10 +634,10 @@ impl Apply for CellScreen {
             Command::InsertLines(n) => self.insert_lines(n),
             Command::DeleteLines(n) => self.delete_lines(n),
             Command::ScrollRight(_) => {
-                // sr (`CSI Ps sp A`) is unimplemented.
+                // SR (`CSI Ps sp A`) is unimplemented.
             }
             Command::ScrollLeft(_) => {
-                // sl (`CSI Ps sp @`) is unimplemented.
+                // SL (`CSI Ps sp @`) is unimplemented.
             }
             Command::InsertColumns(_) => {
                 // DECIC (`CSI Ps ' }`) is unimplemented.

@@ -78,7 +78,7 @@ impl CellScreen {
         )
     }
 
-    /// Map a viewport row (0-based, cup/VPA coordinates) to an absolute line
+    /// Map a viewport row (0-based, CUP/VPA coordinates) to an absolute line
     /// index. The main screen's viewport is the last `rows` lines, so the
     /// row is offset by the scrollback; the alt screen is a fixed grid.
     pub(crate) fn viewport_row(&self, row: usize) -> usize {
@@ -398,20 +398,20 @@ impl CellScreen {
             self.scratch.set(Flags::NEEDS_FREEZE, false);
         }
         self.bump_content();
-        // Newline (cr+lf) lands on the DECSLRM left margin, not always
+        // Newline (CR+LF) lands on the DECSLRM left margin, not always
         // column 0.
         self.cursor.x = self.buf.margin.x;
         self.scratch.set(Flags::WRAP_PENDING, false);
         self.line_feed_grow();
     }
 
-    /// Move to the next line (lf / autowrap), reusing an existing line when
+    /// Move to the next line (LF / autowrap), reusing an existing line when
     /// the cursor has been moved above the bottom. In the alternate screen's
-    /// fixed grid, lf at the scroll region's bottom scrolls the region up.
+    /// fixed grid, LF at the scroll region's bottom scrolls the region up.
     #[inline]
     pub(crate) fn newline(&mut self) {
         self.bump_content();
-        // Newline (cr+lf) lands on the DECSLRM left margin, not always
+        // Newline (CR+LF) lands on the DECSLRM left margin, not always
         // column 0.
         self.cursor.x = self.buf.margin.x;
         self.scratch.set(Flags::WRAP_PENDING, false);
@@ -426,7 +426,7 @@ impl CellScreen {
     }
 
     /// Advance to the next line: `index()` (keep column) normally, `newline()`
-    /// (reset column) under LNM (`CSI 20h`): the lf/vt/ff line end.
+    /// (reset column) under LNM (`CSI 20h`): the LF/VT/FF line end.
     #[inline]
     pub(crate) fn index_or_newline(&mut self) {
         if self.buf.flags.contains(TermFlags::LINEFEED) {
@@ -436,7 +436,7 @@ impl CellScreen {
         }
     }
 
-    /// Index (lf/vt/ff): move down one line keeping the column, scrolling the
+    /// Index (LF/VT/FF): move down one line keeping the column, scrolling the
     /// region up when the cursor is at the region bottom. Raw `\n` is index,
     /// not "next line": the cr in a PTY's `\r\n` resets the column.
     #[inline]
@@ -447,7 +447,7 @@ impl CellScreen {
         self.line_feed();
     }
 
-    /// The fused line-end lf: the print path already bumped the content, so
+    /// The fused line-end LF: the print path already bumped the content, so
     /// clear the wrap-pending flag and move straight to the scroll.
     pub(crate) fn index_line(&mut self) {
         self.scratch.set(Flags::WRAP_PENDING, false);
@@ -501,7 +501,7 @@ impl CellScreen {
             if in_region && self.cursor.y > bottom {
                 let steps = self.cursor.y - bottom;
                 let full = if !self.is_alt() && steps == 1 {
-                    // lf at the bottom: one grow-scroll, no re-checks.
+                    // LF at the bottom: one grow-scroll, no re-checks.
                     self.scroll_grow_one()
                 } else {
                     let mut full = false;
@@ -519,7 +519,7 @@ impl CellScreen {
         let sb = self.scroll_bounds();
         let region_top = sb.x;
         let region_bottom = sb.y;
-        // The lf decision (Grow/Scroll/Move/Noop) is the shared disposition.
+        // The LF decision (Grow/Scroll/Move/Noop) is the shared disposition.
         // `inside_margins` folds in the `lrm_mode` guard (DEC STD 070: at the
         // region bottom, scroll only while the cursor column is inside the
         // DECSLRM rectangle).
@@ -612,7 +612,7 @@ impl CellScreen {
     pub(crate) fn set_cursor(&mut self, x: usize, y: usize) {
         let y = y.min(MAX_LINES);
         let x = clamp_col(x, self.last_col());
-        // cup clears the DEC pending-wrap even when the position is
+        // CUP clears the DEC pending-wrap even when the position is
         // unchanged (a cursor move), so do that before the no-op return.
         self.scratch.set(Flags::WRAP_PENDING, false);
         if self.cursor.x == x && self.cursor.y == y {
@@ -747,7 +747,7 @@ impl CellScreen {
         }
     }
 
-    /// cr: move to the DECSLRM left margin in origin mode, or when the
+    /// CR: move to the DECSLRM left margin in origin mode, or when the
     /// cursor is at/right of it; outside the region (left of the margin) move
     /// to the screen edge.
     #[inline]

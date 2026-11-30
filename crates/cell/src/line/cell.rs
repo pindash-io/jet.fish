@@ -26,14 +26,14 @@ const PAD: u64 = ' ' as u32 as u64;
 ///
 /// Bit layout (half-open ranges):
 ///
-/// | bits  | field | meaning |
-/// | ----- | ----- | ------- |
-/// | 0..21 | codepoint | 21 bits |
-/// | 21 | `wide` | the cell is 2 columns wide |
-/// | 22 | `protected` | DECSCA-protected, survives a selective erase |
-/// | 23 | `pad` | implicit blank: a space that was not printed |
-/// | 32..48 | `style_id` | interned attrs, 16 bits |
-/// | 48..64 | `extra_idx` | marks/hyperlink, 16 bits |
+/// | bits   | field       | meaning                                      |
+/// | ------ | ----------- | -------------------------------------------- |
+/// | 0..21  | codepoint   | 21 bits                                      |
+/// | 21     | `wide`      | the cell is 2 columns wide                   |
+/// | 22     | `protected` | DECSCA-protected, survives a selective erase |
+/// | 23     | `pad`       | implicit blank: a space that was not printed |
+/// | 32..48 | `style_id`  | interned attrs, 16 bits                      |
+/// | 48..64 | `extra_idx` | marks/hyperlink, 16 bits                     |
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell(u64);
