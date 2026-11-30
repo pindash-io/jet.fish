@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Typed input-mode state: kitty keyboard flags and
-//! mouse tracking. Plain owned fields of the screen.
+//! Typed input-mode state: kitty keyboard flags and mouse tracking.
 
 use vtty::{KittyFlags, MouseTracking, TermFlags};
 
@@ -196,11 +195,10 @@ impl Mouse {
             self.mode = if on { Self::MODE_X10 } else { Self::MODE_OFF };
             return true;
         }
-        if mode.intersects(
-            TermFlags::MOUSE_NORMAL
-                .union(TermFlags::MOUSE_BUTTON)
-                .union(TermFlags::MOUSE_ANY),
-        ) {
+        const MOUSE_ON: TermFlags = TermFlags::MOUSE_NORMAL
+            .union(TermFlags::MOUSE_BUTTON)
+            .union(TermFlags::MOUSE_ANY);
+        if mode.intersects(MOUSE_ON) {
             self.mode = if on {
                 u16::try_from(mode.private_param()).unwrap_or(Self::MODE_OFF)
             } else {

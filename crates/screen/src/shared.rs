@@ -1,10 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Screen-level shared state (theme, dimensions, title, clipboard, image
-//! buffers). `ScreenShared<T>` is generic over the screen-specific extension.
-
-use std::ops::{Deref, DerefMut};
+//! State the buffers share: theme, dimensions, title, clipboard, images.
 
 use compact_str::CompactString;
 use glam::USizeVec2;
@@ -12,13 +9,13 @@ use glam::USizeVec2;
 use vtty::ProgramStatus;
 
 use jetfish_command::Osc52;
-use jetfish_command::command::dcs_query_kind;
+use jetfish_command::dcs_query_kind;
 use jetfish_image::MAX_IMAGE_PAYLOAD;
 use jetfish_image::{ImageCtx, ImageParsers, ParseOutcome};
 use jetfish_protocol::{Grid, Theme};
 
 /// Window-title state: the OSC 0/1/2 title, the CSI 22/23 push/pop stack, and
-/// the XTITLEMODES encoding mode.
+/// the xtitlemodes encoding mode.
 #[derive(Debug)]
 pub struct WindowTitle {
     /// The current window/icon title (OSC 0/1/2), consumed once by the host.
@@ -57,7 +54,7 @@ pub struct ScreenShared<T = ()> {
     /// Terminal cell size in whole pixels, for CSI 14/16/18 replies and DEC
     /// 1016.
     pub cell: USizeVec2,
-    /// Window title (text + CSI 22/23 stack + XTITLEMODES mode).
+    /// Window title (text + CSI 22/23 stack + xtitlemodes mode).
     pub window_title: WindowTitle,
     /// OSC 52 clipboard (payload + policy + pending read query).
     pub clipboard: Clipboard,
@@ -74,7 +71,7 @@ pub struct ScreenShared<T = ()> {
     /// Host reply queued for the PTY, flushed by the engine after `advance`
     /// so query bursts answer in order.
     pub pending_reply: Option<Vec<u8>>,
-    /// Terminal image infrastructure (decode buffers, cell size, parsers).
+    /// Terminal image infrastructure (DECODE buffers, cell size, parsers).
     pub image: ImageState,
     /// Screen-specific extension (cell metrics, reply queues, OSC overrides).
     pub extend: T,
@@ -107,14 +104,14 @@ impl<T: Default> ScreenShared<T> {
 }
 
 /// Route the screen-specific extension fields straight to the extension type.
-impl<T> Deref for ScreenShared<T> {
+impl<T> core::ops::Deref for ScreenShared<T> {
     type Target = T;
     fn deref(&self) -> &T {
         &self.extend
     }
 }
 
-impl<T> DerefMut for ScreenShared<T> {
+impl<T> core::ops::DerefMut for ScreenShared<T> {
     fn deref_mut(&mut self) -> &mut T {
         &mut self.extend
     }
@@ -126,8 +123,8 @@ impl<T> DerefMut for ScreenShared<T> {
 pub struct ImageState {
     /// Buffer for a `DCS q` / `APC _G` image payload: `(final_byte, bytes)`.
     pub image_buf: Option<(u8, Vec<u8>)>,
-    /// Buffer for a DCS query (`DCS $ q` DECRQSS / `DCS + q` XTGETTCAP):
-    /// `(hex_encoded, payload)`. Buffered on hook, decoded on unhook.
+    /// Buffer for a DCS query (`DCS $ q` DECRQSS / `DCS + q` xtgettcap):
+    /// `(hex_encoded, payload)`. Buffered on hook, DECODED on unhook.
     pub dcs_query: Option<(bool, Vec<u8>)>,
     /// The registered image parsers (kitty + Sixel built-ins, plus custom).
     pub parsers: ImageParsers,
@@ -145,7 +142,7 @@ impl Default for ImageState {
 
 impl ImageState {
     /// Begin a DCS/APC payload: a query (`DCS $ q` DECRQSS / `DCS + q`
-    /// XTGETTCAP) or an image (`DCS q` / `APC _G`).
+    /// xtgettcap) or an image (`DCS q` / `APC _G`).
     pub fn begin(&mut self, ints: &[u8], final_byte: u8) {
         if let Some(hex) = dcs_query_kind(ints, final_byte) {
             self.dcs_query = Some((hex, Vec::new()));

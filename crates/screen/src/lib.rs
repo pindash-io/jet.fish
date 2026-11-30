@@ -1,13 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `jetfish_screen` — the main/alt dual-buffer [`Screen`] shell and the
-//! [`ScreenShared`] context, embedded by `jetfish_cell`'s `CellScreen`.
+//! The main/alt dual-buffer [`Screen`] shell and its [`ScreenShared`] context,
+//! embedded by `jetfish_cell`'s `CellScreen`.
 
 #![warn(missing_debug_implementations)]
 #![deny(missing_docs)]
 
-pub mod input_state;
+mod input_state;
 pub use input_state::{KittyKeyboard, Mouse};
 
 mod buffer;

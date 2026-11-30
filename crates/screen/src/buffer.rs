@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! [`BufferState`]: the per-buffer state (charset, margins, color stack,
-//! shell activity, palette).
+//! Per-buffer state: charset, margins, color stack, shell activity.
 
 use vtty::{ColorId, CursorStyle, Scs, TermFlags};
 
@@ -20,16 +19,16 @@ use crate::DEFAULT_FLAGS;
 pub struct BufferState {
     /// The DEC mode flags (`TermFlags`); main and alternate keep their own.
     pub flags: TermFlags,
-    /// ISO 2022 SCS state (G0–G3 designations + GL/SS2/SS3 shifts).
+    /// ISO 2022 scs state (G0–G3 designations + gl/SS2/SS3 shifts).
     pub scs: Scs,
     /// DECSLRM horizontal margins (0-based, inclusive): `.x` = left,
     /// `.y` = right.
     pub margin: Margins,
-    /// DECSCUSR cursor shape (`CSI Ps SP q`), per-buffer.
+    /// DECSCUSR cursor shape (`CSI Ps sp q`), per-buffer.
     pub cursor_shape: CursorStyle,
     /// xterm modifyOtherKeys mode (`CSI >4;m`): 0 off, 1/2 formats.
     pub modify_other_keys: u8,
-    /// XTPUSHCOLORS/XTPOPCOLORS color stack (`CSI #P` / `CSI #Q`).
+    /// xtpushcolors/xtpopcolors color stack (`CSI #P` / `CSI #Q`).
     pub color_stack: Vec<(ColorId, ColorId)>,
     /// Per-buffer themed palette override; `None` uses the shared default.
     pub palette: Option<Palette>,
@@ -39,7 +38,7 @@ pub struct BufferState {
     pub activity: Activity,
     /// `OSC 9;4` progress-bar state.
     pub progress: Progress,
-    /// The decoded terminal images (Sixel / kitty / iTerm2), keyed by the
+    /// The DECODED terminal images (Sixel / kitty / iTerm2), keyed by the
     /// kitty image id (`0` for Sixel/iTerm2). Per-buffer.
     pub images: HashMap<u32, Image>,
     /// The most recently placed image id ([`BufferState::image`]).

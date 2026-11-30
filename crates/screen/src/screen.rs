@@ -1,10 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Generic dual-buffer screen shell: `Screen<S, T>` holds a main and
-//! alternate buffer and derefs to the active one.
+//! The dual-buffer shell: `Screen<S, T>` holds a main and an alternate
+//! buffer and derefs to the active one.
 
-use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
 use compact_str::CompactString;
@@ -12,9 +11,11 @@ use glam::USizeVec2;
 
 use vtty::{CursorStyle, MouseTracking, Scs, TermFlags};
 
-use jetfish_command::command;
-use jetfish_command::query;
-use jetfish_command::{ColorCommand, DefaultColor, Osc52, QueryContext};
+use jetfish_command::{
+    ColorCommand, DefaultColor, KittyColorOp, Osc52, QueryContext,
+    color_scheme_report, color_stack_report, decrqm_status,
+    decrqss_cursor_style, kitty_color_apply, termcap_reply,
+};
 use jetfish_protocol::{Activity, Grid, Progress};
 use jetfish_protocol::{Defaults, Highlight, Palette};
 use jetfish_protocol::{color_scheme, hex_decode};
@@ -65,7 +66,7 @@ pub trait State: Sized {
         self.buf().shell.exit_code
     }
 
-    /// The last OSC 133 command line (`C;cmdline_url=…`), URL-decoded.
+    /// The last OSC 133 command line (`C;cmdline_url=…`), URL-DECODED.
     fn shell_cmdline(&self) -> Option<&str> {
         self.buf().shell.cmdline.as_deref()
     }
@@ -74,7 +75,7 @@ pub trait State: Sized {
     fn decrqss_cursor_style_value(&self) -> (bool, CompactString) {
         (
             true,
-            query::decrqss_cursor_style(
+            decrqss_cursor_style(
                 self.buf().cursor_shape,
                 self.buf().flags.contains(TermFlags::CURSOR_BLINK),
             ),
@@ -261,11 +262,11 @@ impl<S: State, T> Screen<S, T> {
         if let Some(state) = self.state().mouse().mode_state(mode) {
             return state;
         }
-        if mode.intersects(
-            TermFlags::ALT_SCREEN
-                .union(TermFlags::ALT_SCREEN_1047)
-                .union(TermFlags::ALT_SCREEN_1049),
-        ) {
+
+        const ALT_SCREEN: TermFlags = TermFlags::ALT_SCREEN
+            .union(TermFlags::ALT_SCREEN_1047)
+            .union(TermFlags::ALT_SCREEN_1049);
+        if mode.intersects(ALT_SCREEN) {
             return self.alt_active;
         }
         self.state().buf().flags.contains(mode)
@@ -276,7 +277,7 @@ impl<S: State, T> Screen<S, T> {
     #[must_use]
     pub fn decrqm_state(&self, param: i32, private: bool) -> u8 {
         let mode = TermFlags::from_mode_code(param, private);
-        query::decrqm_status(mode, self.mode_state(mode))
+        decrqm_status(mode, self.mode_state(mode))
     }
 
     /// The effective palette: the active buffer's themed override, else the
@@ -314,12 +315,12 @@ impl<S: State, T> Screen<S, T> {
 
     /// Apply an OSC 21 (kitty color protocol) payload: apply the `Set`/`Reset`
     /// ops and reply to the `Query` ops.
-    pub fn apply_kitty_color(&mut self, ops: &[command::KittyColorOp]) {
+    pub fn apply_kitty_color(&mut self, ops: &[KittyColorOp]) {
         let reply = {
             let Self { main, alt, alt_active, shared } = self;
             let state = if *alt_active { alt } else { main };
             materialize_palette(state, &shared.theme.palette);
-            command::kitty_color_apply(
+            kitty_color_apply(
                 state.palette().as_mut().expect("materialized above"),
                 &mut shared.theme.defaults,
                 &mut shared.theme.highlight,
@@ -354,13 +355,13 @@ impl<S: State, T> Screen<S, T> {
         palette.regenerate_from_theme(harmonious);
     }
 
-    /// Set the XTITLEMODES encoding mode (`CSI > Ps t`).
+    /// Set the xtitlemodes encoding mode (`CSI > Ps t`).
     pub const fn set_title_mode(&mut self, mode: u8) {
         self.shared.window_title.mode = mode;
     }
 
-    /// Set the window/icon title (OSC 0/1/2), hex-decoding it under XTITLEMODES
-    /// mode 0; a plain title stores as-is, skipping the decode/re-encode.
+    /// Set the window/icon title (OSC 0/1/2), hex-DECODING it under xtitlemodes
+    /// mode 0; a plain title stores as-is, skipping the DECODE/re-encode.
     pub fn set_title(&mut self, title: CompactString) {
         self.shared.window_title.title = Some(
             if self.shared.window_title.mode == 0
@@ -449,7 +450,7 @@ impl<S: State, T> Screen<S, T> {
         self.state().decrqss_value(setting, grid, palette)
     }
 
-    /// Build the DECRQSS reply (`DCS $ q … ST`) for a setting query.
+    /// Build the DECRQSS reply (`DCS $ q … st`) for a setting query.
     #[must_use]
     pub fn decrqss_reply(&self, setting: &[u8]) -> CompactString {
         let grid = self.shared.grid;
@@ -458,10 +459,10 @@ impl<S: State, T> Screen<S, T> {
         vtty::Reply::decrqss(valid, &value)
     }
 
-    /// Build the XTGETTCAP reply for a termcap query.
+    /// Build the xtgettcap reply for a termcap query.
     #[must_use]
     pub fn termcap_reply(&self, cap: &[u8]) -> CompactString {
-        query::termcap_reply(cap, self.shared.grid.x, self.shared.grid.y)
+        termcap_reply(cap, self.shared.grid.x, self.shared.grid.y)
     }
 
     /// Emit a DECRQM reply (`CSI Ps$p` / `CSI ?Ps$p`).
@@ -477,17 +478,17 @@ impl<S: State, T> Screen<S, T> {
         self.push_reply(reply.as_bytes());
     }
 
-    /// Emit an XTGETTCAP reply through the reply transport.
+    /// Emit an xtgettcap reply through the reply transport.
     pub fn reply_termcap(&mut self, cap: &[u8]) {
         let reply = self.termcap_reply(cap);
         self.push_reply(reply.as_bytes());
     }
 
-    /// Emit the XTPOPCOLORS color-stack depth report (`OSC 4` style, `CSI
+    /// Emit the xtpopcolors color-stack depth report (`OSC 4` style, `CSI
     /// #Q` count) through the reply transport.
     pub fn reply_color_stack_report(&mut self) {
         let len = self.state().buf().color_stack.len();
-        self.push_reply(query::color_stack_report(len).as_bytes());
+        self.push_reply(color_stack_report(len).as_bytes());
     }
 
     /// Reset both buffers to power-on and leave the alternate screen.
@@ -497,9 +498,8 @@ impl<S: State, T> Screen<S, T> {
         self.alt.reset(grid);
     }
 
-    /// DECSTR (`CSI ! p`) shared state: DEC modes, mouse, charset, DECSLRM
-    /// margins, modifyOtherKeys, image parsers. Each screen resets its own
-    /// storage (cursor, region, pen).
+    /// DECSTR (`CSI ! p`) shared state: modes, mouse, charset, margins, image
+    /// parsers. Each screen resets its own cursor, region, and pen.
     pub fn soft_reset_shared(&mut self) {
         {
             let buf = self.state_mut().buf_mut();
@@ -543,7 +543,7 @@ impl<S: State, T> Screen<S, T> {
         buf.margin.y = right;
     }
 
-    /// Apply a DECSCUSR command (`CSI Ps SP q`): set the shape, ignoring
+    /// Apply a DECSCUSR command (`CSI Ps sp q`): set the shape, ignoring
     /// unsupported codes, and track the DEC 12 blink flag on the buffer.
     pub fn apply_cursor_shape(&mut self, param: i32) {
         let shape = CursorStyle::from_decscusr(param);
@@ -660,7 +660,7 @@ impl<S: State, T> Screen<S, T> {
         tracking: bool,
     ) -> Option<CompactString> {
         self.shared.theme.detected_scheme = Some(scheme);
-        tracking.then(|| query::color_scheme_report(scheme))
+        tracking.then(|| color_scheme_report(scheme))
     }
 
     /// The effective color scheme (`1` dark, `2` light): the host-reported
@@ -767,7 +767,7 @@ impl<S: State, T> Screen<S, T> {
     }
 }
 
-impl<S: State, T> Deref for Screen<S, T> {
+impl<S: State, T> core::ops::Deref for Screen<S, T> {
     type Target = S;
 
     fn deref(&self) -> &S {
@@ -775,7 +775,7 @@ impl<S: State, T> Deref for Screen<S, T> {
     }
 }
 
-impl<S: State, T> DerefMut for Screen<S, T> {
+impl<S: State, T> core::ops::DerefMut for Screen<S, T> {
     fn deref_mut(&mut self) -> &mut S {
         self.state_mut()
     }
