@@ -22,11 +22,22 @@ pub trait Selection {
     }
 
     /// The OSC 8 link at a point.
+    /// The OSC 8 link at a point, for the click path.
     fn hyperlink_at(
         &self,
         _local_x: f32,
         _local_y: f32,
         _scroll_px: f32,
+    ) -> Option<(String, Option<String>)> {
+        None
+    }
+
+    /// The OSC 8 hyperlink at an absolute line and cell column: the hit test
+    /// the hover underline uses, so the cell comes from the pointer once.
+    fn hyperlink_cell_at(
+        &self,
+        _abs_line: usize,
+        _col: usize,
     ) -> Option<(String, Option<String>)> {
         None
     }
