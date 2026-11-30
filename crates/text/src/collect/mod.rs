@@ -4,12 +4,10 @@
 //! Layout to glyph runs.
 
 mod brush;
-mod builder;
 mod positioned;
 mod runs;
 
 pub use brush::ColorBrush;
-pub use builder::collect_glyph_runs;
 pub use positioned::PositionedGlyph;
 pub use runs::GlyphRunInfo;
 

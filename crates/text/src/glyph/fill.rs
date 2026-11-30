@@ -9,11 +9,11 @@ use vello_cpu::peniko::FontData;
 use crate::font::FontManager;
 
 /// A fill glyph's cell-fraction rectangle `(x, y, w, h)`, each 0..1.
-pub(crate) type Rect = (f32, f32, f32, f32);
+pub type Rect = (f32, f32, f32, f32);
 
 /// A glyph's fill shape: solid rects, a shade dot pattern, or none.
-#[derive(Clone, Copy)]
-pub(crate) enum GlyphFill {
+#[derive(Clone, Copy, Debug)]
+pub enum GlyphFill {
     /// Solid rectangles drawn as whole-pixel fills.
     Rects(&'static [Rect]),
     /// Shade dots (`░▒▓`): keep the font glyph, scaled non-uniformly.
@@ -26,7 +26,7 @@ impl GlyphFill {
     /// The fill shape for a char: solid rects, a shade dot pattern, or none
     /// (incl. the Geometric Shapes, which keep their own margins).
     #[must_use]
-    pub(crate) const fn new(c: char) -> Self {
+    pub const fn new(c: char) -> Self {
         const E: f32 = 0.125;
         const H: f32 = 0.5;
         // Contiguous block elements U+2580..U+259F, indexed by codepoint.
@@ -112,7 +112,8 @@ impl GlyphFill {
         Self::Rects(RECTS[idx])
     }
 
-    pub(crate) const fn is_some(self) -> bool {
+    /// Whether this is a fill glyph (rects or shade), not `None`.
+    pub const fn is_some(self) -> bool {
         !matches!(self, Self::None)
     }
 }
@@ -121,8 +122,8 @@ impl GlyphFill {
 /// its top offset from the cell top.
 #[derive(Clone, Copy)]
 pub(crate) struct FillScale {
-    pub(crate) offset: Vec2,
-    pub(crate) top: f32,
+    pub offset: Vec2,
+    pub top: f32,
 }
 
 /// Resolve the fill's scale for a shade block: `None` when the glyph has no

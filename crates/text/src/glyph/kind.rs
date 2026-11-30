@@ -5,7 +5,7 @@
 
 /// A glyph's rendering kind: the input to `GlyphMode::new`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum GlyphKind {
+pub enum GlyphKind {
     /// Color/bitmap emoji: contain + centered.
     Emoji,
     /// Block-element / shade-dot fill glyph: pinned to the cell.
@@ -25,11 +25,7 @@ pub(crate) enum GlyphKind {
 impl GlyphKind {
     /// Classify a mask glyph's kind from its cell count, fill codepoint, and
     /// char.
-    pub(crate) const fn new(
-        cells: u8,
-        block_char: u32,
-        c: Option<char>,
-    ) -> Self {
+    pub const fn new(cells: u8, block_char: u32, c: Option<char>) -> Self {
         if cells == 0 {
             Self::Mark
         } else if cells >= 2 {

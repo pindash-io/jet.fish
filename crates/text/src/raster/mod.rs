@@ -7,8 +7,5 @@ mod quad;
 mod queue;
 mod state;
 
-pub use quad::{
-    build_runs_into, prewarm_ascii_glyphs, rasterize_and_build_gpu_glyphs,
-    rasterize_and_build_gpu_glyphs_into,
-};
+pub use quad::build_runs_into;
 pub use state::Raster;

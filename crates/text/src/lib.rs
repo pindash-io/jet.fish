@@ -8,7 +8,7 @@
 //!
 //! - [`FontManager`] is the process-wide parley font database and the metrics.
 //! - [`Raster`] is the glyph atlas and the drain that fills it.
-//! - [`collect_glyph_runs`] turns a parley line into glyph runs.
+//! - [`GlyphRunInfo`] is a positioned run's cell-aware metadata.
 //! - [`Primitive`] is what a laid-out line becomes: glyph, image, or shape.
 
 #![warn(missing_debug_implementations)]
@@ -20,21 +20,14 @@
 mod collect;
 mod config;
 mod font;
-mod glyph;
-mod line_text;
+pub mod glyph;
 mod primitive;
 mod raster;
 
-pub use collect::{
-    ColorBrush, GlyphRunInfo, PositionedGlyph, collect_glyph_runs,
-};
+pub use collect::{ColorBrush, GlyphRunInfo, PositionedGlyph};
 pub use font::FontManager;
-pub use line_text::{SpanMap, text_line_ranges};
 pub use primitive::{
     GlyphKind, GlyphPrimitive, ImagePrimitive, PathPrimitive, PathShape,
     Primitive,
 };
-pub use raster::{
-    Raster, build_runs_into, prewarm_ascii_glyphs,
-    rasterize_and_build_gpu_glyphs, rasterize_and_build_gpu_glyphs_into,
-};
+pub use raster::{Raster, build_runs_into};

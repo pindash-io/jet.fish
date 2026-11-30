@@ -7,3 +7,6 @@ pub(crate) mod fill;
 pub(crate) mod fit;
 pub(crate) mod geom;
 pub(crate) mod kind;
+
+pub use fill::{GlyphFill, Rect};
+pub use kind::GlyphKind;

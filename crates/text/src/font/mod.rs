@@ -162,10 +162,7 @@ impl FontManager {
 
     /// The per-font block metrics `(advance, line height, block ascent)`,
     /// cached by font-bytes pointer and size.
-    pub(crate) fn block_metrics(
-        font_data: &[u8],
-        font_size: f32,
-    ) -> Result<Vec3> {
+    pub fn block_metrics(font_data: &[u8], font_size: f32) -> Result<Vec3> {
         static BLOCK_METRICS: OnceLock<Mutex<HashMap<(usize, u32), Vec3>>> =
             OnceLock::new();
 
@@ -191,7 +188,7 @@ impl FontManager {
     /// A glyph's `(is_color, is_bitmap, size_bits)` in glifo's cascade order:
     /// COLR, then bitmap, then outline.
     #[must_use]
-    pub(crate) fn font_info(
+    pub fn font_info(
         font: &FontData,
         font_size: f32,
         glyph_id: u32,
