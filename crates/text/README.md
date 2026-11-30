@@ -2,8 +2,8 @@
 
 <!-- cargo-rdme start -->
 
-Text to GPU glyphs: parley layout collection, `vello_cpu` rasterization,
-and the shared glyph atlas.
+Text to GPU glyphs: `parley` shapes the line, `skrifa` measures the font,
+`glifo` owns the glyph atlas, and `vello_cpu` rasterizes into it.
 
 Some key types are:
 
