@@ -1,0 +1,12 @@
+[package]
+name = "jetfish_globals"
+description = "Process-wide runtime flags: blink/resize phases and bold-is-bright."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
