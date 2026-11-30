@@ -2,9 +2,8 @@
 
 <!-- cargo-rdme start -->
 
-VT image protocols: kitty graphics (`DCS q` / `APC _G`), DEC Sixel, and
-iTerm2 inline images (`OSC 1337;File=…`). Parsing/decoding only — the host
-owns rasterization + placement.
+vt image protocols: kitty graphics (`DCS q` / `APC _G`), DEC sixel, and
+iTerm2 inline images. Decoding only; the host owns rasterization.
 
 <!-- cargo-rdme end -->
 
@@ -13,7 +12,7 @@ owns rasterization + placement.
 Licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or
-  <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+  <https://www.apache.org/licenses/license-2.0>)
+- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.

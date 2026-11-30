@@ -51,7 +51,7 @@ fn transparent_pixels_do_not_smear() {
     assert_eq!(out[3], 127); // (0 + 255) / 2
 }
 
-/// The SIMD path (a multi-row, non-4-multiple box) must match a naive
+/// The simd path (a multi-row, non-4-multiple box) must match a naive
 /// scalar reference on an odd-sized downscale.
 #[test]
 fn simd_matches_scalar_reference() {

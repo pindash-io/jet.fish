@@ -29,12 +29,12 @@ pub struct KittyMeta {
     /// Transmission medium (`t=`): `d` = direct (base64 in the payload),
     /// `f`/`t`/`s` = file / temp file / shared memory.
     pub medium: char,
-    /// Compression (`o=`): `z` = zlib-compressed payload (RFC 1950).
+    /// Compression (`o=`): `z` = zlib-compressed payload (rfc 1950).
     pub compression: char,
     /// Whether more chunks follow (`m=1`): the payload is appended to the
     /// previous chunk's base64 instead of decoded as a complete image.
     pub more: bool,
-    /// Quiet flag (`q=`): 1 suppresses OK responses, 2 suppresses all
+    /// Quiet flag (`q=`): 1 suppresses ok responses, 2 suppresses all
     /// responses. It does not gate display (that is the `t` vs `T` action).
     pub quiet: u8,
     /// Placement id (`p=`), unique per placement for acknowledgements and
@@ -117,7 +117,7 @@ pub struct KittyImage {
     pub pixels: Vec<u8>,
 }
 
-/// Parse an ASCII decimal integer from bytes.
+/// Parse an ASCII DECIMAL integer from bytes.
 fn parse_num<T: core::str::FromStr>(v: &[u8]) -> Option<T> {
     CompactString::from_utf8(v).ok()?.parse().ok()
 }
@@ -160,12 +160,12 @@ pub fn parse_kitty_meta(payload: &[u8]) -> Option<(KittyMeta, &[u8])> {
             b"f" => img.format = parse_num(v).unwrap_or(img.format),
             // Transmission medium (`t=`): d=direct, f/t/s=file/temp/shm.
             b"t" => img.medium = first_char(v).unwrap_or(img.medium),
-            // Compression (`o=`): z = zlib (RFC 1950).
+            // Compression (`o=`): z = zlib (rfc 1950).
             b"o" => img.compression = first_char(v).unwrap_or(img.compression),
             // Chunking: `m=1` = more chunks follow (append, don't decode),
             // `m=0`/absent = final chunk (decode the accumulated base64).
             b"m" => img.more = parse_num::<u8>(v).is_some_and(|n| n != 0),
-            // Quiet/placement (`q=`): 1 = suppress OK responses,
+            // Quiet/placement (`q=`): 1 = suppress ok responses,
             // 2 = suppress all responses. Display is gated by `t` vs `T`.
             b"q" => img.quiet = parse_num(v).unwrap_or(img.quiet),
             // Placement id (`p=`): for acknowledgements and move/replace.

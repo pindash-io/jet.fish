@@ -36,7 +36,7 @@ fn rgb_to_rgba_simd_matches_scalar() {
         state ^= state << 17;
         (state & 0xFF) as u8
     };
-    // Every tail length, then larger sizes that run the SIMD main loop
+    // Every tail length, then larger sizes that run the simd main loop
     // many times.
     let mut sizes: Vec<usize> = (0..=20).collect();
     sizes.extend([64, 256, 1024, 4096, 100_000]);

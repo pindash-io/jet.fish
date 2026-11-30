@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn parses_inline_png() {
-    // "AAAA" base64-decodes to 3 bytes; PNG validity is the host's job.
+    // "aaaa" base64-decodes to 3 bytes; PNG validity is the host's job.
     let params: [&[u8]; 4] =
         [b"1337", b"File=name=hello.png", b"size=3", b"inline=1:AAAA"];
     let img = parse_iterm2(&params).unwrap();

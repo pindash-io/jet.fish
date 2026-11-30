@@ -1,16 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! VT image protocols: kitty graphics (`DCS q` / `APC _G`), DEC Sixel and iTerm2
-//! inline images. Parsing and decoding only; the host owns rasterization.
+//! vt image protocols: kitty graphics (`DCS q` / `APC _G`), DEC sixel, and
+//! iTerm2 inline images. Decoding only; the host owns rasterization.
 
 #![expect(
     clippy::cast_possible_truncation,
     reason = "Terminal cell/pixel math truncates widths and coordinates to fixed-size types where the range is known-safe"
-)]
-#![expect(
-    missing_debug_implementations,
-    reason = "Terminal state structs are large and Debug is not needed"
 )]
 #![deny(missing_docs)]
 

@@ -82,7 +82,7 @@ pub fn decode_kitty_file(
     decode_kitty_raw(&bytes, format, width, height)
 }
 
-/// Inflate a zlib (RFC 1950) stream.
+/// Inflate a zlib (rfc 1950) stream.
 fn zlib_decompress(bytes: &[u8]) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let mut out = Vec::new();

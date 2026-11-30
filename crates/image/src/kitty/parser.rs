@@ -19,9 +19,9 @@ use crate::parser::{
     VirtualPlacement,
 };
 
-/// Kitty graphics (`DCS q` legacy / `APC _G` modern): owns the stored-image map
-/// and the `m=` chunk-reassembly buffer.
-#[derive(Default)]
+/// Kitty graphics (`DCS q` legacy / `APC _G` modern): the stored images and the
+/// `m=` chunk-reassembly buffer.
+#[derive(Default, Debug)]
 pub struct KittyParser {
     images: HashMap<u32, (KittyMeta, Vec<u8>)>,
     order: VecDeque<u32>,
@@ -34,7 +34,7 @@ pub struct KittyParser {
 }
 
 impl KittyParser {
-    /// Insert into the upload cache (still base64), evicting FIFO past
+    /// Insert into the upload cache (still base64), evicting fifo past
     /// `MAX_IMAGE_PAYLOAD × 4`; decode waits for placement.
     fn cache_insert(&mut self, meta: KittyMeta, base64: Vec<u8>) {
         let id = meta.id;
@@ -121,7 +121,7 @@ impl KittyParser {
                     None => self.ack_handled(&meta, false),
                 }
             }
-            // Capability query: reply OK for a supported medium + format.
+            // Capability query: reply ok for a supported medium + format.
             'q' => {
                 let ok = matches!(meta.medium, 'd' | 'f' | 't')
                     && matches!(meta.format, 24 | 32 | 100);
@@ -216,7 +216,7 @@ impl KittyParser {
         })
     }
 
-    /// Build the kitty acknowledgement (`Gi=<id>[,p=<pid>];OK|ENOENT`).
+    /// Build the kitty acknowledgement (`Gi=<id>[,p=<pid>];ok|enoent`).
     /// `q` gates it: 0 = noisy, 1 = errors only, 2 = silent; id 0 never acks.
     fn ack(&self, meta: &KittyMeta, ok: bool) -> Vec<u8> {
         if meta.id == 0 || meta.quiet == 2 || (ok && meta.quiet == 1) {

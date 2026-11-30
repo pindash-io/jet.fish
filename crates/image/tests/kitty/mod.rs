@@ -55,7 +55,7 @@ fn capability_query_acks_in_kitty_format() {
     let mut parser = KittyParser::default();
     let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
 
-    // yazi's KGP capability probe: `a=q,t=d,f=24` must answer OK.
+    // yazi's KGP capability probe: `a=q,t=d,f=24` must answer ok.
     let ParseOutcome::Handled(ParsedImage { reply: Some(ok_reply), .. }) =
         parser.parse(b"i=278941603,s=1,v=1,a=q,t=d,f=24;AAAA", b'G', ctx)
     else {
@@ -67,7 +67,7 @@ fn capability_query_acks_in_kitty_format() {
     );
 
     // yazi's shared-memory probe: `a=q,t=s,f=24` is unsupported, so it
-    // must answer ENOENT (anything that is not exactly `OK`).
+    // must answer enoent (anything that is not exactly `ok`).
     let ParseOutcome::Handled(ParsedImage { reply: Some(shm_reply), .. }) =
         parser.parse(b"i=916472805,s=1,v=1,a=q,t=s,f=24,S=3;AAAA", b'G', ctx)
     else {
@@ -142,7 +142,7 @@ fn decodes_raw_rgb_expands_alpha() {
 
 #[test]
 fn decodes_zlib_compressed_rgba() {
-    // kitty `o=z`: the base64 payload is zlib (RFC 1950) of the raw RGBA.
+    // kitty `o=z`: the base64 payload is zlib (rfc 1950) of the raw RGBA.
     let rgba = [
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ];

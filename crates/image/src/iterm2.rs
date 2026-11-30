@@ -4,7 +4,7 @@
 //! iTerm2 inline images protocol (`OSC 1337;File=…`).
 //!
 //! ```notrust
-//! ESC ] 1337 ; File=name=…;size=…;width=…;height=…;inline=1 : <base64> BEL/ST
+//! esc ] 1337 ; File=name=…;size=…;width=…;height=…;inline=1 : <base64> BEL/st
 //! ```
 
 use std::sync::Arc;

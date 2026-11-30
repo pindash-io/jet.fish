@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DEC Sixel decoder, `DCS q <sixel> ST` to an RGB pixel buffer.
+//! DEC Sixel DECODER, `DCS q <sixel> st` to an RGB pixel buffer.
 
 use std::sync::Arc;
 
@@ -79,7 +79,7 @@ pub fn decode_sixel(data: &[u8]) -> Option<SixelImage> {
                 let idx = n.min(255) as usize;
                 i = j;
                 if i < data.len() && data[i] == b';' {
-                    // #n;colorspace;c1;c2;c3: colorspace 1=HLS, 2=RGB.
+                    // #n;colorspace;c1;c2;c3: colorspace 1=hls, 2=RGB.
                     let Some((_cs, j)) = parse_semicolon_num(data, i) else {
                         break;
                     };
@@ -218,7 +218,7 @@ fn scan_bounds(data: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// Write one sixel (6 vertical pixels) across `n` columns, clamped to the
-/// buffer bounds; each row is a contiguous SIMD broadcast.
+/// buffer bounds; each row is a contiguous simd broadcast.
 #[inline]
 fn put_sixel_run(
     pixels: &mut [u8],
@@ -241,7 +241,7 @@ fn put_sixel_run(
     let base = (row * 6 * width + col) as usize * 4;
     let stride = width as usize * 4;
     // The one-pixel sixel is the dominant shape: write the 4-byte RGBA
-    // directly instead of routing through the SIMD span filler.
+    // directly instead of routing through the simd span filler.
     if n == 1 {
         let rgba = [color[0], color[1], color[2], alpha];
         for bit in 0..6 {
@@ -270,7 +270,7 @@ fn put_sixel_run(
 fn fill_rgba(dst: &mut [u8], color: [u8; 3], alpha: u8) {
     let rgba = [color[0], color[1], color[2], alpha];
     // Small spans (the sixel one-pixel hot path): a scalar fill beats the
-    // SIMD level probe + dispatch for a handful of bytes.
+    // simd level probe + dispatch for a handful of bytes.
     if dst.len() <= 16 {
         for d in dst.as_chunks_mut::<4>().0 {
             d.copy_from_slice(&rgba);
@@ -281,7 +281,7 @@ fn fill_rgba(dst: &mut [u8], color: [u8; 3], alpha: u8) {
     dispatch!(level, simd => fill_rgba_simd(simd, dst, rgba));
 }
 
-/// Four RGBA pixels (16 bytes) per SIMD iteration; the tail falls back to a
+/// Four RGBA pixels (16 bytes) per simd iteration; the tail falls back to a
 /// scalar 4-byte copy.
 #[inline(always)]
 #[allow(
@@ -306,7 +306,7 @@ fn fill_rgba_simd<S: Simd>(simd: S, dst: &mut [u8], rgba: [u8; 4]) {
     }
 }
 
-/// Parse a decimal number at `i`, returning `(value, next_index)`.
+/// Parse a DECIMAL number at `i`, returning `(value, next_index)`.
 fn parse_num(data: &[u8], mut i: usize) -> Option<(u32, usize)> {
     let start = i;
     let mut v = 0_u32;
@@ -332,7 +332,7 @@ fn scale(v: u32) -> u8 {
 }
 
 /// DEC Sixel (`DCS q`): stateless, the payload is the full raster.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct SixelParser;
 
 impl ImageParser for SixelParser {
