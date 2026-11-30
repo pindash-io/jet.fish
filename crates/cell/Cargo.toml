@@ -1,0 +1,86 @@
+[package]
+name = "jetfish_cell"
+description = "Cell-grid terminal engine and backend."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["kitty", "iterm2", "sixel", "simd"]
+kitty = ["jetfish_command/kitty", "jetfish_screen/kitty", "jetfish_image/kitty"]
+iterm2 = ["jetfish_command/iterm2", "jetfish_screen/iterm2", "jetfish_image/iterm2"]
+sixel = ["jetfish_image/sixel", "jetfish_screen/sixel"]
+simd = ["jetfish_screen/simd"]
+
+hotpath = ["dep:hotpath"]
+
+[dependencies]
+jetfish_command = { workspace = true, default-features = false }
+jetfish_engine.workspace = true
+jetfish_globals.workspace = true
+jetfish_image = { workspace = true, default-features = false }
+jetfish_layout.workspace = true
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_runtime.workspace = true
+jetfish_screen = { workspace = true, default-features = false }
+jetfish_scrollback.workspace = true
+jetfish_text.workspace = true
+
+vtty.workspace = true
+vtty_status.workspace = true
+vtty_width.workspace = true
+
+glam.workspace = true
+parley.workspace = true
+vello_cpu.workspace = true
+
+bitflags.workspace = true
+compact_str.workspace = true
+fastrace.workspace = true
+rayon.workspace = true
+smallvec.workspace = true
+snafu.workspace = true
+url.workspace = true
+
+rustix = { workspace = true, features = [
+    "termios",
+    "process",
+    "pty",
+    "fs",
+    "stdio",
+    "event",
+    "pipe",
+] }
+
+hotpath = { workspace = true, optional = true }
+
+[[example]]
+name = "prof_cell"
+required-features = ["hotpath"]
+
+[[example]]
+name = "prof_cell_utf8"
+required-features = ["hotpath"]
+
+[[example]]
+name = "prof_case"
+required-features = ["hotpath"]
+
+[dev-dependencies]
+# The `shape_split` example installs its own reporter.
+fastrace = { workspace = true, features = ["enable"] }
+criterion.workspace = true
+libc.workspace = true
+
+[[bench]]
+name = "poll_latency"
+harness = false
+
+[[bench]]
+name = "scp_bench"
+harness = false
+
+[lints]
+workspace = true

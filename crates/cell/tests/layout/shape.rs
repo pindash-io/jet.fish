@@ -1,0 +1,380 @@
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+//! The per-line shape cache: reuse, invalidation, and hover underlines.
+
+use super::*;
+
+/// Re-laying out unchanged content must not re-shape: the per-line shape
+/// cache (`line_layouts`) is content-addressed, so the second pass hits and
+/// `build_into` (parley itemize + shape) is skipped for every line.
+#[test]
+fn unchanged_content_reuses_the_shape_cache() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(4);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"alpha\nbeta\ngamma\ndelta");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 4),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+
+    let _ = layout_glyphs(&mut ct, width);
+    let shapes = ct.0.extend.line_layouts.len();
+    assert!(
+        shapes >= 4,
+        "four distinct lines must each shape once (got {shapes})"
+    );
+
+    // No content change: the next layout must add no shape.
+    let _ = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        ct.0.extend.line_layouts.len(),
+        shapes,
+        "unchanged content must hit the shape cache, not re-shape"
+    );
+}
+
+/// Overwriting one line must shape only that line (plus its cursor-isolation
+/// variant): the other lines are content-addressed and reused. If the whole
+/// window re-shaped on every change, this would add 5 shapes, not ≤ 2.
+#[test]
+fn overwriting_one_line_shapes_only_that_line() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"aaaaa\nbbbbb\nccccc\nddddd\neeeee");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let _ = layout_glyphs(&mut ct, width);
+    let before = ct.0.extend.line_layouts.len();
+
+    // Overwrite row 3 (index 2) with new text; the cursor lands there, so
+    // the old cursor line also re-shapes once (cursor isolation removed).
+    parser.advance(&mut ct.0.state, b"\x1b[3;1Hxxxxx");
+    ct.0.state.flush();
+    let _ = layout_glyphs(&mut ct, width);
+    let added = ct.0.extend.line_layouts.len() - before;
+
+    assert!(
+        (1..=2).contains(&added),
+        "overwriting one line must shape it (and at most its cursor-isolation variant), got {added} new shapes"
+    );
+}
+
+#[test]
+fn hover_hyperlink_underlines_the_link() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    // One OSC 8 link around five cells of text.
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"\x1b]8;;https://example.com\x1b\\hello\x1b]8;;\x1b\\",
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    // A thin solid quad near the bottom is the underline decoration (the
+    // text glyph and any cursor fill are cell-height).
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    // No hover: no underline.
+    let before = layout_glyphs(&mut ct, width);
+    assert_eq!(before.iter().filter(thin).count(), 0);
+
+    // Hover the link: the underline appears.
+    ct.set_hover_link(Some("https://example.com"), 0, 0);
+    let after = layout_glyphs(&mut ct, width);
+    assert!(
+        after.iter().filter(thin).count() >= 1,
+        "hovered hyperlink must draw a thin underline quad"
+    );
+
+    // Clear the hover: the underline disappears again.
+    ct.set_hover_link(None, 0, 0);
+    let cleared = layout_glyphs(&mut ct, width);
+    assert_eq!(cleared.iter().filter(thin).count(), 0);
+}
+
+#[test]
+fn hover_hyperlink_underlines_plain_url() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    // No OSC 8: a bare URL must still hover/click.
+    parser.advance(&mut state, b"https://x.com/home");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    let before = layout_glyphs(&mut ct, width);
+    assert_eq!(before.iter().filter(thin).count(), 0);
+
+    ct.set_hover_link(Some("https://x.com/home"), 0, 0);
+    let after = layout_glyphs(&mut ct, width);
+    assert!(
+        after.iter().filter(thin).count() >= 1,
+        "hovered plain URL must draw an underline"
+    );
+}
+
+#[test]
+fn wrapped_plain_url_underlines_both_pieces() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://x.com/home");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 2),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 10.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    // Hover the second wrapped piece; both physical lines must underline.
+    ct.set_hover_link(Some("https://x.com/home"), 1, 0);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        glyphs.iter().filter(thin).count(),
+        "https://x.com/home".len(),
+        "a wrapped URL must underline across every physical piece"
+    );
+}
+
+#[test]
+fn hover_underlines_only_the_target_plain_url() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(3);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://a.com https://b.com");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 3),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    ct.set_hover_link(Some("https://a.com"), 0, 0);
+    let glyphs = layout_glyphs(&mut ct, width);
+    let underlines = glyphs.iter().filter(thin).count();
+    assert_eq!(
+        underlines,
+        "https://a.com".len(),
+        "only the hovered URL's cells should underline"
+    );
+}
+
+#[test]
+fn logical_cells_text_joins_wrapped_plain_url() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://x.com/home");
+    state.flush();
+
+    let ct = test_term(
+        state,
+        U16Vec2::new(10, 2),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    assert!(ct.0.state.lines.len() >= 2, "URL must hard-wrap at 10 cols");
+    let (_, text, offsets) = ct.logical_cells_text(0);
+    assert_eq!(text, "https://x.com/home");
+    assert_eq!(offsets.len(), 2, "both wrapped pieces belong to one token");
+}
+
+#[test]
+fn hyperlink_at_maps_through_disk_archive_offset() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"\x1b]8;;https://example.com\x1b\\hello\x1b]8;;\x1b\\\n",
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    // Simulate one archived scrollback line ahead of the in-memory ring.
+    ct.0.extend.archive.line_count = 1;
+    let view_start = ct.viewport_start_line(0.0);
+    let linked_abs: usize = 1; // the first in-memory line
+    let row = linked_abs.saturating_sub(view_start);
+    let local_y = row as f32 * cell_h + cell_h * 0.5;
+    let local_x = cw * 2.0;
+
+    assert_eq!(
+        ct.hyperlink_at(local_x, local_y, 0.0),
+        Some(("https://example.com".to_string(), None)),
+        "the combined-space line index must map back into the in-memory ring"
+    );
+}
+
+#[test]
+fn clearing_hover_does_not_relayout_when_none_active() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+
+    let gen_before = ct.layout_generation();
+    assert!(!ct.set_hover_link(None, 0, 0));
+    assert!(
+        !ct.set_hover_link(None, 1, 0),
+        "line change with no hover must not relayout"
+    );
+    assert_eq!(ct.layout_generation(), gen_before);
+
+    assert!(ct.set_hover_link(Some("https://x.com"), 1, 0));
+    assert_ne!(
+        ct.layout_generation(),
+        gen_before,
+        "hover activation must relayout"
+    );
+
+    let gen_hover = ct.layout_generation();
+    assert!(ct.set_hover_link(None, 2, 0));
+    assert_ne!(ct.layout_generation(), gen_hover, "hover clear must relayout");
+}
+
+/// SCP-style streaming: `\r` rewrite the current line, then `\r\n` scroll.
+/// Each scroll adds one new line; the old lines that scroll up must hit the
+/// shape cache (their content is unchanged), so each scroll is exactly one
+/// shape miss, never a re-shape of an old line.
+#[test]
+fn scp_scroll_only_shapes_new_lines() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else { return };
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(80, 5),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 80.0 * cw;
+    let mut parser = vtty::Parser::new();
+    let mut feed = |ct: &mut CellTerm, i: usize| {
+        parser.advance(
+            &mut ct.0.state,
+            format!("\rfile{i:03}.rs 0%\rfile{i:03}.rs 100%\r\n").as_bytes(),
+        );
+        ct.0.state.flush();
+    };
+
+    // Fill the 5-row viewport.
+    for i in 0..5 {
+        feed(&mut ct, i);
+    }
+    let _ = layout_glyphs(&mut ct, width);
+    let _ = jetfish_cell::take_shape_misses();
+
+    // Scroll one file at a time: each is exactly one new shape.
+    for i in 5..15 {
+        feed(&mut ct, i);
+        let _ = layout_glyphs(&mut ct, width);
+        let misses = jetfish_cell::take_shape_misses();
+        assert_eq!(
+            misses, 1,
+            "scroll {i} must shape only its new line (no re-shape of old lines), got {misses}"
+        );
+    }
+}
