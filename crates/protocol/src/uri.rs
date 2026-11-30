@@ -3,7 +3,7 @@
 
 //! URL-percent decoding and OSC 7 working-directory URIs.
 
-/// Percent-decode a URL-encoded byte string (`%XX` → byte). Invalid escapes
+/// Percent-decode a URL-encoded byte string (`%xx` → byte). Invalid escapes
 /// (`%` not followed by two hex digits) are kept literally.
 #[must_use]
 pub fn percent_decode(bytes: &[u8]) -> String {
@@ -16,7 +16,7 @@ pub fn percent_decode(bytes: &[u8]) -> String {
         }
     }
     let mut out = Vec::with_capacity(bytes.len());
-    // Split on `%`: a valid `%XX` prefix decodes; an invalid `%` is literal.
+    // Split on `%`: a valid `%xx` prefix decodes; an invalid `%` is literal.
     let mut parts = bytes.split(|&b| b == b'%');
     if let Some(first) = parts.next() {
         out.extend(first);
@@ -43,7 +43,7 @@ pub fn percent_decode(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The filesystem path of an OSC 7 `file://HOST/PATH` payload (drops the
+/// The filesystem path of an OSC 7 `file://host/PATH` payload (drops the
 /// scheme/hostname and percent-decodes; `None` for a non-`file` scheme).
 #[must_use]
 pub fn cwd_path(payload: &str) -> Option<std::path::PathBuf> {

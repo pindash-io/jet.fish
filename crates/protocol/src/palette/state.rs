@@ -86,8 +86,7 @@ impl Palette {
         self.mask[idx >> 6] &= !(1_u64 << (idx & 63));
     }
 
-    /// Intern an RGB truecolor, returning its deduplicated id (collisions
-    /// evict).
+    /// Intern an RGB truecolor, returning its deduplicated id.
     #[must_use]
     #[inline]
     pub fn insert_rgb(&mut self, rgb: u32) -> ColorId {

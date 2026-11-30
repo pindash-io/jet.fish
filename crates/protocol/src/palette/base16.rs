@@ -9,7 +9,7 @@ use vtty::rgba_to_u32;
 pub const DEFAULT_FG: u32 = 0x10_0F_0F_FF;
 
 /// The conventional default background (ANSI white, `0xFFFCF0FF`); must stay in
-/// sync with the GUI window clear color.
+/// sync with the gui window clear color.
 pub const DEFAULT_BG: u32 = 0xFF_FC_F0_FF;
 
 /// The base16 theme colors, packed as `0xRRGGBBAA` (the baked 16-color ANSI

@@ -57,7 +57,7 @@ impl TabStops {
     }
 
     /// CTC (`CSI Ps W`) at the 0-based cursor `pos`: 0/1 set, 2/3 clear
-    /// current, 4 clear to the right, 5 clear all (ECMA-48).
+    /// current, 4 clear to the right, 5 clear all (ecma-48).
     pub fn tab_control(&mut self, mode: u8, pos: usize) {
         match mode {
             0 | 1 => self.set(pos),

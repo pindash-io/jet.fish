@@ -5,13 +5,13 @@ use super::*;
 
 #[test]
 fn high_low_limits_clamp_to_region_or_screen() {
-    // HIGH limit (down/right): at/inside the region → stop at the edge;
+    // high limit (down/right): at/inside the region → stop at the edge;
     // past the region → run to the screen edge.
     assert_eq!(high_limit(5, 10, 23), 10);
     assert_eq!(high_limit(12, 10, 23), 23);
     assert_eq!(high_limit(3, 9, 79), 9); // right: inside → margin
     assert_eq!(high_limit(10, 9, 79), 79); // right: outside → last col
-    // LOW limit (up/left): at/inside the region → stop at the edge;
+    // low limit (up/left): at/inside the region → stop at the edge;
     // before the region → run to the screen edge.
     assert_eq!(low_limit(15, 10, 0), 10);
     assert_eq!(low_limit(8, 10, 0), 0);
@@ -59,7 +59,7 @@ fn scroll_bounds_offsets_and_clamps() {
 fn is_full_viewport_detects_the_default_region() {
     // Full viewport: top 0, bottom rows-1.
     assert!(is_full_viewport(ScrollRegion::new(0, 23), 24));
-    // Partial region (top > 0 or bottom < rows-1): not full.
+    // Partial region (top > 0 or bottom < rows-1), not full.
     assert!(!is_full_viewport(ScrollRegion::new(1, 23), 24));
     assert!(!is_full_viewport(ScrollRegion::new(0, 22), 24));
     // Degenerate rows == 0: trivially full.

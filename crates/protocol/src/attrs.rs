@@ -11,7 +11,7 @@ use vtty::{SgrFlags, UnderlineStyle};
 use crate::deccara::apply_rect_flags;
 
 /// The stored render-style bits: every [`SgrFlags`] bit except the
-/// parse-only `BLINK_RAPID` (SGR 6) and `RESET` mark.
+/// parse-only `BLINK_RAPID` (SGR 6) and `reset` mark.
 const STYLE_MASK: u64 = (SgrFlags::all().bits()
     & !(SgrFlags::BLINK_RAPID.bits() | SgrFlags::RESET.bits()))
     as u64;
@@ -32,12 +32,10 @@ const _: () = assert!(
     "STYLE_MASK must cover exactly the underline-style bits"
 );
 
-/// Packed SGR attributes: fg | bg | the nine style flags in one u64.
+/// Packed SGR attributes: fg, bg, and the nine style flags in one u64.
 ///
-/// Colors are palette indices ([`ColorId`]), defaulting to ids 256/257. The
-/// low nine bits mirror [`SgrFlags`] bit-for-bit in SGR-code order
-/// (bold … overline); 9..11 hold the underline style, 12..27 its color,
-/// 32..47 fg, 48..63 bg. `BLINK_RAPID`/`RESET` are parse-only and not stored.
+/// Bits 0..9 mirror [`SgrFlags`] in SGR-code order; 9..11 the underline style,
+/// 12..27 its color, 32..47 fg, 48..63 bg, as [`ColorId`] palette indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Attrs(u64);
 
@@ -54,7 +52,7 @@ impl Attrs {
         SgrFlags::from_bits_retain((self.0 & STYLE_MASK) as u16)
     }
 
-    /// The span-level [`SgrFlags`], with `INVERSE` excluded (the cell screen
+    /// The span-level [`SgrFlags`], with `inverse` excluded (the cell screen
     /// resolves SGR 7 at RGB level, so a span must not re-swap).
     #[inline]
     pub const fn span_flags(self) -> SgrFlags {
@@ -254,7 +252,7 @@ impl Attrs {
         Self((self.0 & !UNDERLINE_COLOR_MASK) | (c << UNDERLINE_COLOR_SHIFT))
     }
 
-    /// Set or clear a style flag; clearing `UNDERLINE` also drops its style.
+    /// Set or clear a style flag; clearing `underline` also drops its style.
     #[must_use]
     #[inline]
     pub const fn apply_flags(self, f: SgrFlags, on: bool) -> Self {
@@ -333,7 +331,7 @@ impl Style {
         self
     }
 
-    /// Set or clear a style flag; clearing `UNDERLINE` also drops its style.
+    /// Set or clear a style flag; clearing `underline` also drops its style.
     #[inline]
     #[must_use]
     pub const fn apply_flags(mut self, f: SgrFlags, on: bool) -> Self {
@@ -344,7 +342,7 @@ impl Style {
         self
     }
 
-    /// Set the underline style and its `UNDERLINE` flag (mirrors
+    /// Set the underline style and its `underline` flag (mirrors
     /// [`Attrs::with_underline_style`]).
     #[inline]
     #[must_use]
@@ -394,7 +392,7 @@ impl Attrs {
     }
 
     /// Project the pen to the span [`Style`] (like [`to_style`](Self::to_style)
-    /// but with `INVERSE` excluded).
+    /// but with `inverse` excluded).
     #[must_use]
     #[inline]
     pub const fn to_span_style(self) -> Style {

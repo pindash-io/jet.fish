@@ -40,6 +40,19 @@ pub fn resolve_colors(
     )
 }
 
+/// Resolve a palette id to a packed `0xRRGGBBAA`, falling back to `engine_fg`/
+/// `engine_bg` for the reserved default ids.
+#[must_use]
+#[inline]
+pub fn resolve_packed(
+    palette: &Palette,
+    id: ColorId,
+    engine_fg: [f32; 4],
+    engine_bg: [f32; 4],
+) -> u32 {
+    palette.resolve(id, rgba_to_u32(engine_fg), rgba_to_u32(engine_bg))
+}
+
 /// Resolve a palette id to `[r, g, b, a]`, falling back to `engine_fg`/
 /// `engine_bg` for the reserved default ids.
 #[must_use]

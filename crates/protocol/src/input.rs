@@ -66,7 +66,7 @@ pub fn alt_screen_action(
         return Some(AltScreenSwitch::empty());
     }
     if mode.contains(TermFlags::ALT_SCREEN_1047) {
-        // 1047: clears on EXIT (save = false, clear = !on).
+        // 1047: clears on exit (save = false, clear = !on).
         return Some(if on {
             AltScreenSwitch::empty()
         } else {
@@ -74,7 +74,7 @@ pub fn alt_screen_action(
         });
     }
     if mode.contains(TermFlags::ALT_SCREEN_1049) {
-        // 1049: saves/restores the cursor, clears on ENTRY (save = true,
+        // 1049: saves/restores the cursor, clears on entry (save = true,
         // clear = on).
         return Some(if on {
             AltScreenSwitch::SAVE | AltScreenSwitch::CLEAR

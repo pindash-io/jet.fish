@@ -1,6 +1,6 @@
 [package]
 name = "jetfish_protocol"
-description = "Terminal protocol: Command/Apply, cell-width model, SGR spans, and theme."
+description = "Protocol primitives: SGR attributes and spans, the cell-width model, geometry, and the palette."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

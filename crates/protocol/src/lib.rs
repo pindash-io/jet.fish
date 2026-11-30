@@ -1,24 +1,16 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `jetfish_protocol`: the screen-agnostic protocol primitives, the cell-width
-//! model, SGR spans/attributes, text helpers, tab stops, grid geometry, and
-//! themes. The decoded command model (`Command`/`Apply`) lives in
-//! `jetfish_command`; screen models (cell grid, string+span) implement both in
-//! their own crates.
+//! Screen-agnostic primitives: SGR attributes and spans, the cell-width
+//! model, text helpers, geometry, tab stops, and the dynamic palette. The
+//! command model lives in `jetfish_command`; the screen models implement it.
 //!
-//! | module | purpose |
-//! | --- | --- |
-//! | [`attrs`] | packed SGR attributes + flat `Style` projection |
-//! | [`span`] | sorted SGR color spans |
-//! | [`width`] | byte ↔ cell width walkers |
-//! | [`geometry`] | viewport / scroll-region / margin math |
-//! | [`tabstops`] | horizontal tab stops |
-//! | [`text`] | char boundaries, line ranges, word bounds |
-//! | [`uri`] | percent-decoding and OSC 7 working directories |
-//! | [`palette`] | dynamic palette, base16/color256, theme |
-//! | [`input`] | key/mouse-report encoding, alt-screen flags |
-//! | [`hash`] | deterministic foldhash maps |
+//! Some key types are:
+//!
+//! - [`Attrs`] is a cell's packed SGR attributes, [`Style`] their projection.
+//! - [`Spans`] is a line's sorted color spans.
+//! - [`Palette`] interns every color a screen can name into one id space.
+//! - [`Grid`] and the `geometry` helpers are the viewport arithmetic.
 
 #![warn(missing_debug_implementations)]
 #![deny(missing_docs)]
@@ -36,7 +28,7 @@ pub type Margins = USizeVec2;
 pub type CursorPos = USizeVec2;
 
 /// A physical cell coordinate for selection/hit-testing: `(col, line)`,
-/// 0-based. `line` is an ABSOLUTE scrollback index (may exceed the viewport).
+/// 0-based. `line` is an absolute scrollback index (may exceed the viewport).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellPoint {
     /// The 0-based cell column.
@@ -50,10 +42,10 @@ pub type WakeCallback = std::sync::Arc<dyn Fn() + Send + Sync>;
 /// Shared slot holding the current wake callback.
 pub type WakeSlot = std::sync::Arc<std::sync::Mutex<Option<WakeCallback>>>;
 
-pub mod attrs;
-pub mod debounce;
-pub mod error;
-pub mod font;
+mod attrs;
+mod debounce;
+mod error;
+mod font;
 
 pub use attrs::{
     Attrs, Style, apply_sgr_effects, bold_to_bright, reverse_colors,
@@ -65,19 +57,19 @@ pub use debounce::{
 pub use error::{Error, Result};
 pub use font::Font;
 
-pub mod activity;
-pub mod progress;
+mod activity;
+mod progress;
 pub use activity::Activity;
 pub use glam::FloatExt;
 pub use progress::Progress;
 
-pub mod deccara;
+mod deccara;
 pub use deccara::{apply_rect_flags, rect_attr_mask};
 
-pub mod span;
+mod span;
 pub use span::{Span, Spans};
 
-pub mod width;
+mod width;
 pub use width::{
     EmojiTrace, SplitBoundaries, cell_col_byte,
     cell_col_byte_ceil_from_widths, cell_col_byte_from_widths,
@@ -87,7 +79,7 @@ pub use width::{
     split_widths, wrap_width,
 };
 
-pub mod geometry;
+mod geometry;
 pub use geometry::{
     ScrollAnchor, VerticalMotion, cells_to_px, clamp_col, clamp_pair,
     clamp_rect_to_page, clamp_row, clamp_to_grid, high_limit, inside_margins,
@@ -96,15 +88,15 @@ pub use geometry::{
     reverse_index, scroll_bounds, viewport_row, viewport_start,
 };
 
-pub mod padding;
+mod padding;
 pub use padding::Padding;
 
-pub mod tabstops;
+mod tabstops;
 pub use tabstops::TabStops;
 
-pub mod text;
-pub mod uri;
-pub mod util;
+mod text;
+mod uri;
+mod util;
 pub use text::{
     WORD_BOUNDARIES, line_start_byte, semantic_word_bounds, text_line_ranges,
 };
@@ -112,22 +104,22 @@ pub use util::{
     MAX_THREAD_OVERRIDE, env_usize, hex_decode, hex_encode, write_fd_all,
 };
 
-pub mod palette;
+mod palette;
 pub use palette::base16;
 pub use palette::{
     Cielab, DEFAULT_BG, DEFAULT_FG, DefaultColors, Defaults, Highlight,
     Palette, Theme, base16_palette, color_scheme, generate_256_palette,
-    resolve_colors, resolve_rgba, standard_xterm_extended,
+    resolve_colors, resolve_packed, resolve_rgba, standard_xterm_extended,
 };
 
-pub mod input;
+mod input;
 pub use input::{
     AltScreenSwitch, alt_screen_action, encode_mouse_report,
     select_press_encoding,
 };
 pub use uri::{cwd_path, percent_decode};
 
-pub mod hash;
+mod hash;
 pub use hash::{FixedState, HashMap, HashSet, new_hasher};
 
 /// The protocol primitives every screen touches, for `use

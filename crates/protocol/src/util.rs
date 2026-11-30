@@ -13,7 +13,7 @@ pub fn env_usize(key: &str) -> Option<usize> {
     std::env::var(key).ok().and_then(|s| s.trim().parse().ok())
 }
 
-/// Decode a hex-encoded byte string (DECRQSS/XTGETTCAP payloads). Invalid
+/// Decode a hex-encoded byte string (DECRQSS/xtgettcap payloads). Invalid
 /// input decodes to empty.
 #[must_use]
 pub fn hex_decode(bytes: &[u8]) -> Vec<u8> {

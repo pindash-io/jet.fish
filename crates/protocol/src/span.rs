@@ -32,7 +32,7 @@ impl Span {
     }
 
     /// Effective foreground: SGR 5 blink paints the background while the
-    /// blink phase is OFF. `blink` is the caller's phase (kept `const`/pure).
+    /// blink phase is off. `blink` is the caller's phase (kept `const`/pure).
     #[inline]
     pub const fn effective_fg(&self, blink: bool) -> ColorId {
         if !blink && self.style.flags.contains(SgrFlags::BLINK) {
@@ -86,7 +86,7 @@ impl Spans {
         }
     }
 
-    /// Full `SgrFlags` at `index` (including INVERSE/BLINK, which
+    /// Full `SgrFlags` at `index` (including inverse/blink, which
     /// [`Spans::style_at`] drops).
     #[must_use]
     #[inline]

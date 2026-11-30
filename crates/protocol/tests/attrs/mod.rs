@@ -34,7 +34,7 @@ fn span_flags_excludes_inverse() {
     let flags = a.span_flags();
     assert!(flags.contains(SgrFlags::BOLD));
     assert!(flags.contains(SgrFlags::ITALIC));
-    // INVERSE is excluded: the cell screen resolves it at RGB level.
+    // inverse is excluded: the cell screen resolves it at RGB level.
     assert!(!flags.contains(SgrFlags::INVERSE));
 }
 
@@ -44,6 +44,6 @@ fn to_span_style_excludes_inverse_but_keeps_bold() {
     let style = a.to_span_style();
     assert!(style.flags.contains(SgrFlags::BOLD));
     assert!(!style.flags.contains(SgrFlags::INVERSE));
-    // `to_style` keeps the FULL flags (INVERSE included).
+    // `to_style` keeps the full flags (inverse included).
     assert!(a.to_style().flags.contains(SgrFlags::INVERSE));
 }

@@ -66,7 +66,7 @@ fn cell_col_byte_steps_over_merged_emoji() {
         super::cell_col_byte("👨\u{200D}👩\u{200D}👧\u{200D}👦x", 2),
         "👨\u{200D}👩\u{200D}👧\u{200D}👦".len(),
     );
-    // A column landing in the SECOND cell of a wide char maps back to
+    // A column landing in the second cell of a wide char maps back to
     // that wide char (not to the char after it).
     assert_eq!(super::cell_col_byte("中ab", 1), 0);
     assert_eq!(super::cell_col_byte("a中b", 2), 1);

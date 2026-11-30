@@ -21,7 +21,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 }
 
 // The walkers take per-char widths so both width sources (whole-text and
-// split-DSA) share one implementation.
+// split-dsa) share one implementation.
 
 /// Display cell width of a char (wide/CJK = 2, else 1), 0 for control chars.
 /// Delegates to [`crate::width::cell_width`].
@@ -52,7 +52,7 @@ pub fn cell_col_byte(line: &str, cell_col: usize) -> usize {
 /// returns `' '`, `None` past the row.
 #[must_use]
 #[inline]
-pub fn row_cell_char(text: &str, col: usize) -> Option<char> {
+pub(crate) fn row_cell_char(text: &str, col: usize) -> Option<char> {
     let mut cell = 0_usize;
     for c in text.chars() {
         let w = char_cell_width(c).max(1);
