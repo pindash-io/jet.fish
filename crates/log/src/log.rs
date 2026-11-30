@@ -3,9 +3,9 @@
 
 //! Lightweight PTY / layout logging, gated by `JETFISH_LOG`.
 //!
-//! - `JETFISH_LOG=1`              → logs to stderr.
-//! - `JETFISH_LOG=/path/to/file`  → logs to that file (created/truncated).
-//! - unset / empty / `0`          → disabled.
+//! - `JETFISH_LOG=1`              -> logs to stderr.
+//! - `JETFISH_LOG=/path/to/file`  -> logs to that file (created/truncated).
+//! - unset / empty / `0`          -> disabled.
 
 use std::fmt::Write as _;
 use std::io::Write;
@@ -15,29 +15,112 @@ use std::time::Instant;
 
 use compact_str::CompactString;
 
-// fastrace reporter: reuses the log sink, no allocation when off.
-struct GlyphReporter;
+static ENABLED: AtomicBool = AtomicBool::new(false);
+static WRITER: OnceLock<Mutex<Box<dyn Write + Send>>> = OnceLock::new();
+static START: OnceLock<Instant> = OnceLock::new();
 
-impl fastrace::collector::Reporter for GlyphReporter {
-    fn report(&mut self, spans: Vec<fastrace::collector::SpanRecord>) {
-        if !enabled() {
+/// The `JETFISH_LOG` line sink.
+#[derive(Debug)]
+pub struct Log;
+
+impl Log {
+    /// Initialize the sink from `JETFISH_LOG` (idempotent). Also hands
+    /// fastrace the reporter, so spans land in the same sink.
+    pub fn init() {
+        let raw = std::env::var("JETFISH_LOG").unwrap_or_default();
+        let enabled = !raw.is_empty() && raw != "0";
+        ENABLED.store(enabled, Ordering::Relaxed);
+        if !enabled {
             return;
         }
-        for span in &spans {
-            let dur_ms = span.duration_ns as f64 / 1_000_000.0;
-            let mut line = format!("span {} dur={:.2}ms", span.name, dur_ms);
-            for (k, v) in &span.properties {
-                let _ = write!(line, " {k}={v}");
-            }
-            log("trace", &line);
-            for ev in &span.events {
-                let mut eline = format!("  event {}", ev.name);
-                for (k, v) in &ev.properties {
-                    let _ = write!(eline, " {k}={v}");
+
+        START.get_or_init(Instant::now);
+        let writer: Box<dyn Write + Send> = if raw == "1" {
+            Box::new(std::io::stderr())
+        } else {
+            match std::fs::File::create(&raw) {
+                Ok(f) => {
+                    eprintln!("jetfish log: writing to {raw}");
+                    Box::new(std::io::BufWriter::new(f))
                 }
-                log("trace", &eline);
+                Err(e) => {
+                    eprintln!(
+                        "jetfish log: cannot open {raw}: {e}; falling back to \
+                         stderr"
+                    );
+                    Box::new(std::io::stderr())
+                }
             }
+        };
+        let _ = WRITER.set(Mutex::new(writer));
+
+        fastrace::set_reporter(
+            Reporter,
+            fastrace::collector::Config::default()
+                .report_interval(std::time::Duration::from_millis(50)),
+        );
+    }
+
+    /// Whether logging is active.
+    #[inline]
+    #[must_use]
+    pub fn enabled() -> bool {
+        ENABLED.load(Ordering::Relaxed)
+    }
+
+    /// Report every collected span before the process exits. Without it the
+    /// last `report_interval` of spans never reaches the sink.
+    pub fn flush() {
+        if Self::enabled() {
+            fastrace::flush();
         }
+    }
+
+    /// Write one line; no-op unless logging is on.
+    #[inline]
+    pub fn line(scope: &str, msg: &str) {
+        if Self::enabled()
+            && let Some(w) = WRITER.get()
+            && let Ok(mut w) = w.lock()
+        {
+            let _ = writeln!(w, "[{:>8}ms] {scope} {msg}", elapsed_ms());
+            let _ = w.flush();
+        }
+    }
+}
+
+/// Span-level tracing: frame roots and the events the macros emit.
+#[derive(Debug)]
+pub struct Trace;
+
+impl Trace {
+    /// Begin a root span for one frame; no-op when tracing is off.
+    #[must_use]
+    pub fn begin(name: &'static str) -> TraceFrame {
+        if !Log::enabled() {
+            return TraceFrame { _guard: None, _root: None };
+        }
+        let root = fastrace::Span::root(
+            name,
+            fastrace::prelude::SpanContext::random(),
+        );
+        let guard = root.set_local_parent();
+        TraceFrame {
+            // `_guard` is declared first so it drops before `_root` (struct
+            // fields drop in declaration order), popping the local parent
+            // before the root span finishes.
+            _guard: Some(Box::new(guard)),
+            _root: Some(root),
+        }
+    }
+
+    /// Record an event on the current span; no-op when logging is off.
+    #[inline]
+    pub fn event(scope: &'static str, msg: String) {
+        fastrace::prelude::LocalSpan::add_event(
+            fastrace::prelude::Event::new(scope)
+                .with_property(|| ("msg", msg)),
+        );
     }
 }
 
@@ -52,85 +135,35 @@ pub struct TraceFrame {
     _root: Option<fastrace::Span>,
 }
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
-static WRITER: OnceLock<Mutex<Box<dyn Write + Send>>> = OnceLock::new();
-static START: OnceLock<Instant> = OnceLock::new();
+/// The fastrace reporter: spans and their events become log lines.
+struct Reporter;
 
-/// Initialize the log sink from `JETFISH_LOG` (idempotent).
-pub fn init() {
-    let raw = std::env::var("JETFISH_LOG").unwrap_or_default();
-    let enabled = !raw.is_empty() && raw != "0";
-    ENABLED.store(enabled, Ordering::Relaxed);
-    if !enabled {
-        return;
-    }
-
-    START.get_or_init(Instant::now);
-    let writer: Box<dyn Write + Send> = if raw == "1" {
-        Box::new(std::io::stderr())
-    } else {
-        match std::fs::File::create(&raw) {
-            Ok(f) => {
-                eprintln!("jetfish log: writing to {raw}");
-                Box::new(std::io::BufWriter::new(f))
+impl fastrace::collector::Reporter for Reporter {
+    fn report(&mut self, spans: Vec<fastrace::collector::SpanRecord>) {
+        if !Log::enabled() {
+            return;
+        }
+        for span in &spans {
+            let dur_ms = span.duration_ns as f64 / 1_000_000.0;
+            let mut line = format!("span {} dur={dur_ms:.2}ms", span.name);
+            for (k, v) in &span.properties {
+                let _ = write!(line, " {k}={v}");
             }
-            Err(e) => {
-                eprintln!(
-                    "jetfish log: cannot open {raw}: {e}; falling back to stderr"
-                );
-                Box::new(std::io::stderr())
+            Log::line("trace", &line);
+            for ev in &span.events {
+                let mut eline = format!("  event {}", ev.name);
+                for (k, v) in &ev.properties {
+                    let _ = write!(eline, " {k}={v}");
+                }
+                Log::line("trace", &eline);
             }
         }
-    };
-    let _ = WRITER.set(Mutex::new(writer));
-
-    // fastrace shares the sink: spans/events land here instead of scattered
-    // `eprintln!`.
-    fastrace::set_reporter(
-        GlyphReporter,
-        fastrace::collector::Config::default()
-            .report_interval(std::time::Duration::from_millis(50)),
-    );
-}
-
-/// Whether PTY logging is active.
-#[inline]
-pub fn enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed)
+    }
 }
 
 /// Milliseconds since logging was first enabled.
 fn elapsed_ms() -> u128 {
     START.get_or_init(Instant::now).elapsed().as_millis()
-}
-
-/// Record a fastrace event on the current span; no-op when logging is off.
-#[inline]
-pub fn trace_event(scope: &'static str, msg: String) {
-    fastrace::prelude::LocalSpan::add_event(
-        fastrace::prelude::Event::new(scope).with_property(|| ("msg", msg)),
-    );
-}
-
-/// Begin a root span for one frame/iteration (no-op when tracing is off).
-#[must_use]
-pub fn begin_trace_frame(name: &'static str) -> TraceFrame {
-    if enabled() {
-        let root = fastrace::Span::root(
-            name,
-            fastrace::prelude::SpanContext::random(),
-        );
-        let guard = root.set_local_parent();
-        TraceFrame {
-            // `_guard` is declared first so it drops before `_root` (struct
-            // fields drop in declaration order), popping the local parent
-            // before the root span finishes.
-            _guard: Some(Box::new(guard)),
-            _root: Some(root),
-        }
-    } else {
-        TraceFrame { _guard: None, _root: None }
-    }
 }
 
 /// Render a byte slice as a compact, printable/escaped string.
@@ -156,35 +189,23 @@ pub fn escape_bytes(bytes: &[u8]) -> CompactString {
     s.into()
 }
 
-/// Log a line (only when enabled).
-#[inline]
-pub fn log(scope: &str, msg: &str) {
-    if enabled()
-        && let Some(m) = WRITER.get()
-        && let Ok(mut w) = m.lock()
-    {
-        let _ = writeln!(w, "[{:>8}ms] {} {}", elapsed_ms(), scope, msg);
-        let _ = w.flush();
-    }
-}
-
-/// Record a scoped log line when [`enabled`] is on. No-op otherwise.
+/// Record a scoped log line when [`Log::enabled`] is on. No-op otherwise.
 #[macro_export]
 macro_rules! log {
     ($scope:expr, $($arg:tt)*) => {
-        if $crate::log::enabled() {
-            $crate::log::log($scope, &format!($($arg)*));
+        if $crate::Log::enabled() {
+            $crate::Log::line($scope, &format!($($arg)*));
         }
     };
 }
 
-/// A [`log!`]-style macro backed by fastrace events; no-op unless
-/// logging is on.
+/// A [`log!`]-style macro backed by fastrace events; no-op unless logging is
+/// on.
 #[macro_export]
 macro_rules! trace {
     ($scope:expr, $($arg:tt)*) => {
-        if $crate::log::enabled() {
-            $crate::log::trace_event($scope, format!($($arg)*));
+        if $crate::Log::enabled() {
+            $crate::Trace::event($scope, format!($($arg)*));
         }
     };
 }
