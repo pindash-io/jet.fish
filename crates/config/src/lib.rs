@@ -1,9 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! App configuration: compiled constants + the `~/.config/jetfish/config.toml`
-//! file format and loading. Every key is optional; absent keys keep the
-//! compiled default.
+//! App configuration: the compiled constants and the `~/.config/jetfish`
+//! `config.toml` format. Every key is optional; absent keys keep the default.
+
+#![warn(missing_debug_implementations)]
+#![deny(missing_docs)]
 
 use std::path::{Path, PathBuf};
 
