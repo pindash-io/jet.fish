@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The main/alt dual-buffer [`Screen`] shell and its [`ScreenShared`] context,
-//! embedded by `jetfish_cell`'s `CellScreen`.
+//! Main/alt dual-buffer shell: [`Screen`] over [`ScreenShared`], embedded by
+//! `jetfish_cell`'s `CellScreen`.
 
 #![warn(missing_debug_implementations)]
 #![deny(missing_docs)]

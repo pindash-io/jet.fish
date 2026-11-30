@@ -1,6 +1,6 @@
 [package]
 name = "jetfish_screen"
-description = "Screen state model: the cell grid (CellScreen) and the shared main/alt Screen shell."
+description = "Screen state model: main/alt buffers and the state they share."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

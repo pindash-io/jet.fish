@@ -71,7 +71,7 @@ pub struct ScreenShared<T = ()> {
     /// Host reply queued for the PTY, flushed by the engine after `advance`
     /// so query bursts answer in order.
     pub pending_reply: Option<Vec<u8>>,
-    /// Terminal image infrastructure (DECODE buffers, cell size, parsers).
+    /// Terminal image infrastructure (decode buffers, cell size, parsers).
     pub image: ImageState,
     /// Screen-specific extension (cell metrics, reply queues, OSC overrides).
     pub extend: T,
@@ -124,7 +124,7 @@ pub struct ImageState {
     /// Buffer for a `DCS q` / `APC _G` image payload: `(final_byte, bytes)`.
     pub image_buf: Option<(u8, Vec<u8>)>,
     /// Buffer for a DCS query (`DCS $ q` DECRQSS / `DCS + q` xtgettcap):
-    /// `(hex_encoded, payload)`. Buffered on hook, DECODED on unhook.
+    /// `(hex_encoded, payload)`. Buffered on hook, decoded on unhook.
     pub dcs_query: Option<(bool, Vec<u8>)>,
     /// The registered image parsers (kitty + Sixel built-ins, plus custom).
     pub parsers: ImageParsers,

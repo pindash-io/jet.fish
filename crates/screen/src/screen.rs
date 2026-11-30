@@ -66,7 +66,7 @@ pub trait State: Sized {
         self.buf().shell.exit_code
     }
 
-    /// The last OSC 133 command line (`C;cmdline_url=…`), URL-DECODED.
+    /// The last OSC 133 command line (`C;cmdline_url=…`), URL-decoded.
     fn shell_cmdline(&self) -> Option<&str> {
         self.buf().shell.cmdline.as_deref()
     }
@@ -360,8 +360,8 @@ impl<S: State, T> Screen<S, T> {
         self.shared.window_title.mode = mode;
     }
 
-    /// Set the window/icon title (OSC 0/1/2), hex-DECODING it under xtitlemodes
-    /// mode 0; a plain title stores as-is, skipping the DECODE/re-encode.
+    /// Set the window/icon title (OSC 0/1/2), hex-decoding it under xtitlemodes
+    /// mode 0; a plain title stores as-is, skipping the decode/re-encode.
     pub fn set_title(&mut self, title: CompactString) {
         self.shared.window_title.title = Some(
             if self.shared.window_title.mode == 0

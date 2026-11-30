@@ -38,7 +38,7 @@ pub struct BufferState {
     pub activity: Activity,
     /// `OSC 9;4` progress-bar state.
     pub progress: Progress,
-    /// The DECODED terminal images (Sixel / kitty / iTerm2), keyed by the
+    /// The decoded terminal images (Sixel / kitty / iTerm2), keyed by the
     /// kitty image id (`0` for Sixel/iTerm2). Per-buffer.
     pub images: HashMap<u32, Image>,
     /// The most recently placed image id ([`BufferState::image`]).

@@ -2,8 +2,8 @@
 
 <!-- cargo-rdme start -->
 
-The main/alt dual-buffer
-[`Screen`](https://docs.rs/jetfish_screen/latest/jetfish_screen/screen/struct.Screen.html) shell and its [`ScreenShared`](https://docs.rs/jetfish_screen/latest/jetfish_screen/shared/struct.ScreenShared.html) context, embedded by `jetfish_cell`'s `CellScreen`.
+Main/alt dual-buffer shell: [`Screen`](https://docs.rs/jetfish_screen/latest/jetfish_screen/screen/struct.Screen.html) over
+[`ScreenShared`](https://docs.rs/jetfish_screen/latest/jetfish_screen/shared/struct.ScreenShared.html), embedded by `jetfish_cell`'s `CellScreen`.
 
 <!-- cargo-rdme end -->
 
