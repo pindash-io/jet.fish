@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The bold -> bright render flag.
+//! The bold → bright render flag.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// xterm "bold-is-bright". Off by default, as Ghostty's `bold-color` is.
 static BOLD_IS_BRIGHT: AtomicBool = AtomicBool::new(false);
 
-/// The bold -> bright flag.
+/// The bold → bright flag.
 #[derive(Debug)]
 pub struct Bold;
 
@@ -20,7 +20,7 @@ impl Bold {
         BOLD_IS_BRIGHT.load(Ordering::Relaxed)
     }
 
-    /// Set the mapping (the config's `bold_is_bright`).
+    /// Sets the mapping (the config's `bold_is_bright`).
     #[inline]
     pub fn set_bright(on: bool) {
         BOLD_IS_BRIGHT.store(on, Ordering::Relaxed);

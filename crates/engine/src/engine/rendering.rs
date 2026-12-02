@@ -1,33 +1,33 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Rendering facet: glyph layout, rasterization state, cell metrics, blink.
+//! Rendering facet.
+//!
+//! Glyph layout, rasterization state, cell metrics, blink.
 
 use std::sync::Arc;
 
 use glam::Vec2;
 use vello_cpu::Pixmap;
 
+use jetfish_primitive::Primitive;
 use jetfish_protocol::Result;
-use jetfish_text::Primitive;
 
 use crate::ImageQuad;
 use crate::engine::selection::CellPoint;
 
-/// A resolved glyph batch: the positioned primitives plus the pixmaps.
+/// A resolved glyph batch.
+///
+/// The positioned primitives plus the pixmaps.
 pub type GlyphBatch = (Arc<Vec<Primitive>>, Vec<Arc<Pixmap>>);
 
 /// Glyph layout, rasterization state, cell metrics, and blink.
 pub trait Rendering {
     /// Lay out and rasterize the visible glyphs.
-    fn layout(
-        &mut self,
-        width: f32,
-        viewport_top: f32,
-        viewport_bottom: f32,
-    ) -> Result<GlyphBatch>;
+    fn layout(&mut self, width: f32, viewport_top: f32, viewport_bottom: f32)
+    -> Result<GlyphBatch>;
 
-    /// Set the selection so the layout breaks ligatures at its edges;
+    /// Sets the selection so the layout breaks ligatures at its edges;
     /// `rectangle` is an Alt+drag block. `None` clears either endpoint.
     fn set_selection(
         &mut self,
@@ -39,12 +39,7 @@ pub trait Rendering {
 
     /// Underline `uri` while the Option key is held; `None` clears it. True
     /// when the hovered link changed (queue a redraw).
-    fn set_hover_link(
-        &mut self,
-        _uri: Option<&str>,
-        _abs_line: usize,
-        _col: usize,
-    ) -> bool {
+    fn set_hover_link(&mut self, _uri: Option<&str>, _abs_line: usize, _col: usize) -> bool {
         false
     }
 
@@ -53,10 +48,10 @@ pub trait Rendering {
         None
     }
 
-    /// Set the base font size; invalidates the layout.
+    /// Sets the base font size; invalidates the layout.
     fn set_font_size(&mut self, size: f32);
 
-    /// Set the physical-to-logical pixel scale (window scale factor);
+    /// Sets the physical-to-logical pixel scale (window scale factor);
     /// invalidates the layout.
     fn set_scale_factor(&mut self, _scale: f32) {}
 

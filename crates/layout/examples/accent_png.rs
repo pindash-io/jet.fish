@@ -1,14 +1,16 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Crop the rasterized accent from the atlas to a PNG: an attached mark
-//! shares its base's slot, an unattached one gets its own.
+//! Crop the rasterized accent from the atlas to a PNG.
 //!
-//! Run: `cargo run -p jetfish_text --example accent_png`
+//! An attached mark shares its base's slot, an unattached one gets its own.
+//!
+//! Run: `cargo run -p jetfish_layout --example accent_png`
 
 mod common;
 
-use jetfish_text::{GlyphPrimitive, Raster};
+use jetfish_primitive::GlyphPrimitive;
+use jetfish_text::Raster;
 
 fn main() {
     let res = Raster::shared().resources();
@@ -34,11 +36,10 @@ fn main() {
     }
 }
 
-/// Write one atlas slot, `glyph`'s, to `/tmp/accent_<label>.png`.
+/// Writes one atlas slot, `glyph`'s, to `/tmp/accent_<label>.png`.
 fn write_png(label: &str, page: &vello_cpu::Pixmap, glyph: &GlyphPrimitive) {
     let (x, y) = (u32::from(glyph.atlas_pos.x), u32::from(glyph.atlas_pos.y));
-    let (w, h) =
-        (u32::from(glyph.atlas_size.x), u32::from(glyph.atlas_size.y));
+    let (w, h) = (u32::from(glyph.atlas_size.x), u32::from(glyph.atlas_size.y));
     if w == 0 || h == 0 {
         println!("{label}: slot is {w}x{h}, no ink to crop");
         return;

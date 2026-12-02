@@ -1,0 +1,27 @@
+[package]
+name = "jetfish_line"
+description = "Terminal cell and line storage: packed Cell, clustered/grid Line."
+keywords = ["terminal", "cell", "line"]
+categories = ["data-structures"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+hotpath = ["dep:hotpath"]
+
+[dependencies]
+log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_style.workspace = true
+vtty_width.workspace = true
+
+compact_str.workspace = true
+fastrace.workspace = true
+smallvec.workspace = true
+
+hotpath = { workspace = true, optional = true }
+
+[lints]
+workspace = true

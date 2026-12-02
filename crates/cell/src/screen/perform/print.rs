@@ -3,11 +3,10 @@
 
 //! Printable text + C0 control dispatch (the streaming hot path).
 
+use jetfish_command::Handler;
+use jetfish_line::is_wide_trailer;
 use vtty::TermFlags;
 
-use jetfish_command::Handler;
-
-use crate::line::is_wide_trailer;
 use crate::screen::coerce_cells;
 use crate::screen::{CellScreen, Flags};
 
@@ -15,23 +14,20 @@ use crate::screen::{CellScreen, Flags};
 pub(crate) struct Print;
 
 impl Print {
-    /// Batched non-ASCII print: the parser coalesces consecutive code points
-    /// into one call. Width-consuming ones go straight into `pending` (skipping
-    /// the per-char `cell_width` lookup); a zero-width mark falls back to
-    /// [`Self::print`] for its direct-write/join decision.
+    /// Batched non-ASCII print.
+    ///
+    /// The parser coalesces consecutive code points into one call.
+    /// Width-consuming ones go straight into `pending` (skipping the per-char
+    /// `cell_width` lookup); a zero-width mark falls back to [`Self::print`]
+    /// for its direct-write/join decision.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     #[inline]
-    pub(super) fn print_codepoints(
-        &mut self,
-        s: &mut CellScreen,
-        codepoints: &[u32],
-    ) {
+    pub(super) fn print_codepoints(&mut self, s: &mut CellScreen, codepoints: &[u32]) {
         // SS2/SS3 single shift maps only the first char; the per-codepoint
         // `print` consumes it after that char.
         if s.buf.scs.single_shift.is_some() {
             for &cp in codepoints {
-                let c =
-                    char::from_u32(cp).unwrap_or(char::REPLACEMENT_CHARACTER);
+                let c = char::from_u32(cp).unwrap_or(char::REPLACEMENT_CHARACTER);
                 self.print(s, c);
             }
             return;
@@ -54,13 +50,13 @@ impl Print {
                 // `print_codepoints` call, so the ASCII run inside a CJK line
                 // lands here: bulk-append it, per-char pushes re-check capacity.
                 let mut end = i + 1;
-                while end < codepoints.len()
-                    && codepoints[end].wrapping_sub(0x20) < 0x5f
-                {
+                while end < codepoints.len() && codepoints[end].wrapping_sub(0x20) < 0x5f {
                     end += 1;
                 }
                 let run = &codepoints[i..end];
-                s.pending.text.extend(run.iter().map(|&cp| cp as u8 as char));
+                s.pending
+                    .text
+                    .extend(run.iter().map(|&cp| cp as u8 as char));
                 let old_len = s.pending.widths.len();
                 s.pending.widths.resize(old_len + run.len(), 1);
                 s.pending.width += run.len();
@@ -76,8 +72,11 @@ impl Print {
             // so the locked charset is the active one. The ASCII charset maps
             // every non-ASCII char to itself (DEC/ISO gl charsets only remap
             // 0x20..=0x7e), so skip the charset lookup on the fast path.
-            let mapped =
-                if ascii_charset { c } else { s.buf.scs.map_locked(c) };
+            let mapped = if ascii_charset {
+                c
+            } else {
+                s.buf.scs.map_locked(c)
+            };
             // CJK/kana/fullwidth: width 2 and standalone, so no composite
             // lookup and no lookahead (the dominant non-ASCII hot path).
             if vtty_width::cjk_fast_width(mapped).is_some() {
@@ -158,8 +157,7 @@ impl Print {
                 None => None,
                 Some(cp2) if cp2 < 0x80 => None,
                 Some(cp2) => {
-                    let c2 = char::from_u32(cp2)
-                        .unwrap_or(char::REPLACEMENT_CHARACTER);
+                    let c2 = char::from_u32(cp2).unwrap_or(char::REPLACEMENT_CHARACTER);
                     // CJK next, never a continuation, no lookup needed.
                     if vtty_width::cjk_fast_width(c2).is_some() {
                         None
@@ -168,8 +166,7 @@ impl Print {
                     }
                 }
             };
-            let (w, standalone) =
-                vtty_width::width_and_standalone_with(mapped, p, next_info);
+            let (w, standalone) = vtty_width::width_and_standalone_with(mapped, p, next_info);
             lookahead = next_info;
             if w != Some(0) {
                 // Width-consuming char: push + REP last-char memory + flags.
@@ -198,9 +195,8 @@ impl Print {
                 s.pending.text.push(mapped);
                 s.pending.widths.push(0);
                 if !s.pending.dfa {
-                    s.pending.dfa = crate::line::is_vs_selector(mapped)
-                        || mapped == '\u{200D}'
-                        || prev_space;
+                    s.pending.dfa =
+                        jetfish_line::is_vs_selector(mapped) || mapped == '\u{200D}' || prev_space;
                 }
                 s.pending.ascii = s.pending.ascii && mapped.is_ascii();
                 s.open_grapheme();
@@ -213,23 +209,14 @@ impl Print {
     /// (no single shift, ASCII charset, empty pending): it skips the re-checks
     /// and the `line_end` grapheme computation, which is always closed here.
     #[inline]
-    pub(super) fn print_bytes_ascii_line(
-        &mut self,
-        s: &mut CellScreen,
-        bytes: &[u8],
-    ) {
+    pub(super) fn print_bytes_ascii_line(&mut self, s: &mut CellScreen, bytes: &[u8]) {
         s.bump_content();
         s.put_ascii_run(bytes);
         s.close_grapheme();
     }
 
     #[inline]
-    pub(super) fn print_bytes_impl(
-        &mut self,
-        s: &mut CellScreen,
-        bytes: &[u8],
-        line_end: bool,
-    ) {
+    pub(super) fn print_bytes_impl(&mut self, s: &mut CellScreen, bytes: &[u8], line_end: bool) {
         // `ascii_fast` (single_shift none + gl ASCII) gates the bulk path in
         // one read, skipping the `Option` + the slot lookup per run.
         if s.buf.scs.ascii_fast {
@@ -249,8 +236,7 @@ impl Print {
                 // pre-put cursor column.
                 if line_end || s.buf.flags.contains(TermFlags::WRAPAROUND) {
                     s.put_ascii_run(bytes);
-                    let grapheme_open =
-                        !line_end && !s.scratch.contains(Flags::WRAP_PENDING);
+                    let grapheme_open = !line_end && !s.scratch.contains(Flags::WRAP_PENDING);
                     s.scratch.set(Flags::GRAPHEME_OPEN, grapheme_open);
                 } else {
                     let start = s.cursor.x;
@@ -269,8 +255,7 @@ impl Print {
             s.bump_content();
             if line_end || s.buf.flags.contains(TermFlags::WRAPAROUND) {
                 s.put_ascii_run(bytes);
-                let grapheme_open =
-                    !line_end && !s.scratch.contains(Flags::WRAP_PENDING);
+                let grapheme_open = !line_end && !s.scratch.contains(Flags::WRAP_PENDING);
                 s.scratch.set(Flags::GRAPHEME_OPEN, grapheme_open);
             } else {
                 let start = s.cursor.x;
@@ -336,9 +321,7 @@ impl Handler<CellScreen> for Print {
         if !s.pending.dfa {
             s.pending.dfa = match w {
                 Some(0) => {
-                    crate::line::is_vs_selector(mapped)
-                        || mapped == '\u{200D}'
-                        || prev_space
+                    jetfish_line::is_vs_selector(mapped) || mapped == '\u{200D}' || prev_space
                 }
                 _ => true, // width-consuming via the per-char fallback
             };
@@ -404,12 +387,7 @@ impl Handler<CellScreen> for Print {
                 let on_continuation = {
                     let state = s.state_mut();
                     let y = state.cursor.y;
-                    let cells = coerce_cells(
-                        &mut state.lines,
-                        &state.text,
-                        state.offset,
-                        y,
-                    );
+                    let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
                     x < cells.len() && is_wide_trailer(cells, x)
                 };
                 if on_continuation {
@@ -429,7 +407,7 @@ impl Handler<CellScreen> for Print {
 }
 
 impl CellScreen {
-    /// Write a direct width-0 mark (no buffered base) onto the cell before
+    /// Writes a direct width-0 mark (no buffered base) onto the cell before
     /// the cursor, and adjust the cursor for a VS16/VS15 widening/narrowing
     /// retroactively applied to that base.
     pub(crate) fn print_direct_mark(&mut self, mapped: char) {
@@ -441,8 +419,7 @@ impl CellScreen {
             // The rightmost drop/rewrap applies only when the VS16 attaches at
             // the cursor. With the grapheme open it attaches before, so the
             // rightmost cell is not its base (seed-531 `REP8 VS16`).
-            let prefer_before = self.grapheme_open()
-                && !self.scratch.contains(Flags::WRAP_PENDING);
+            let prefer_before = self.grapheme_open() && !self.scratch.contains(Flags::WRAP_PENDING);
             if !prefer_before {
                 // A VS16 on the rightmost column: a width-1 VS target
                 // with autowrap off is dropped (the base stays width 1);
@@ -464,20 +441,18 @@ impl CellScreen {
         let sum = |s: &mut Self, x: usize| -> isize {
             let state = s.state_mut();
             let y = state.cursor.y;
-            let cells =
-                coerce_cells(&mut state.lines, &state.text, state.offset, y);
+            let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
             let w = |x: usize| cells.get(x).map_or(0, |c| c.width() as isize);
             w(x) + w(x.wrapping_sub(1))
         };
-        let sum_before = if mid_line && crate::line::is_vs_selector(mapped) {
+        let sum_before = if mid_line && jetfish_line::is_vs_selector(mapped) {
             sum(self, x)
         } else {
             0
         };
         let mut buf = [0_u8; 4];
         let mapped_s = mapped.encode_utf8(&mut buf);
-        let written =
-            self.write_at_cursor(mapped_s, 0, pen, false, None, true);
+        let written = self.write_at_cursor(mapped_s, 0, pen, false, None, true);
         // VS16/VS15 widen or narrow the base retroactively, so the line's cell
         // count and the cursor both advance by that delta; a plain mark leaves
         // both unchanged. The gap to the line end is padding already in `x`.
@@ -485,8 +460,7 @@ impl CellScreen {
         // VS15 narrows: the line shrinks, so the delta is negative and
         // the cursor retreats (a `saturating_sub` clamped it to 0, which
         // left the cursor one cell past the narrowed base).
-        let mut widening =
-            self.cur_line().len() as isize - (before + gap) as isize;
+        let mut widening = self.cur_line().len() as isize - (before + gap) as isize;
         if widening == 0 && sum_before != 0 {
             // The overwrite path: the length did not change, but the
             // base widened/narrowed: recover the delta from the width
@@ -496,7 +470,7 @@ impl CellScreen {
         // A plain mark that wrote a standalone cell advances the cursor
         // past it (the line-length `widening` is 0 when it overwrote a
         // standalone mark: seed 3's second mark after DECSTBM home).
-        if !crate::line::is_vs_selector(mapped) && written > 0 {
+        if !jetfish_line::is_vs_selector(mapped) && written > 0 {
             widening = written as isize;
         }
         // Clamp to the grid: a VS16 widening a base on the rightmost column
@@ -507,7 +481,7 @@ impl CellScreen {
         self.cursor.x = new_x.min(self.last_col());
         if new_x > self.last_col()
             && self.buf.flags.contains(TermFlags::WRAPAROUND)
-            && crate::line::is_vs_selector(mapped)
+            && jetfish_line::is_vs_selector(mapped)
         {
             self.scratch.set(Flags::WRAP_PENDING, true);
         }

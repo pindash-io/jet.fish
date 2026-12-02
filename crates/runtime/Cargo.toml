@@ -1,16 +1,19 @@
 [package]
 name = "jetfish_runtime"
-description = "Terminal runtime: engine shell, PTY reader thread, input encoding."
+description = "Terminal runtime: generic Term shell, PTY/input encoding, backend registry."
+keywords = ["terminal", "pty"]
+categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+log.workspace = true
 jetfish_log.workspace = true
 jetfish_protocol.workspace = true
-jetfish_screen = { workspace = true, default-features = false }
-
+jetfish_geometry.workspace = true
+jetfish_shell.workspace = true
 vtty.workspace = true
 
 glam.workspace = true

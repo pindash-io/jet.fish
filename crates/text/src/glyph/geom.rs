@@ -29,8 +29,10 @@ impl GlyphGeom {
         self.place(mode.h, mode.v)
     }
 
-    /// The origin for one axis rule each: horizontal, then vertical. The
-    /// tests drive the axes apart, the mode picks both.
+    /// The origin for one axis rule each.
+    ///
+    /// Horizontal, then vertical. The tests drive the axes apart, the mode
+    /// picks both.
     pub(crate) const fn place(self, h: HAlign, v: VAlign) -> Vec2 {
         let Self {
             pos,
@@ -45,10 +47,7 @@ impl GlyphGeom {
         let x = match h {
             HAlign::Center { cells, snap } => {
                 let cx = pos.x
-                    + (((cells as f32).max(1.0) * cell.x)
-                        - slot.x as f32 * scale)
-                        .max(0.0)
-                        / 2.0;
+                    + (((cells as f32).max(1.0) * cell.x) - slot.x as f32 * scale).max(0.0) / 2.0;
                 if snap { cx.round() } else { cx }
             }
             HAlign::Bearing => pos.x + bearing.x as f32,
@@ -59,9 +58,7 @@ impl GlyphGeom {
             },
         };
         let y = match v {
-            VAlign::Center => (pos.y - baseline
-                + (cell.y - slot.y as f32 * scale) * 0.5)
-                .round(),
+            VAlign::Center => (pos.y - baseline + (cell.y - slot.y as f32 * scale) * 0.5).round(),
             VAlign::Baseline => pos.y + bearing.y as f32 * scale,
             VAlign::Block => match fill {
                 Some(f) => pos.y - baseline + f.top - f.offset.y,

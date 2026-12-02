@@ -3,10 +3,9 @@
 
 //! OSC handling: title, clipboard, hyperlinks, and the bell flag.
 
-use vtty::Parser;
-use vtty_status::StatusState;
-
 use jetfish_protocol::{Activity, Progress};
+use vtty::Parser;
+use vtty::StatusState;
 
 use super::*;
 
@@ -146,7 +145,10 @@ fn fd_hyperlink_and_color_output() {
     );
     assert_eq!(s.line_text(0), "code/main.rs");
     let cells = s.visible_cells_at(0);
-    assert_eq!(cells.hyperlink(0), Some("file://host/home/user/code/main.rs"));
+    assert_eq!(
+        cells.hyperlink(0),
+        Some("file://host/home/user/code/main.rs")
+    );
     assert!(cells[0].attrs(&s.styles).bold(), "SGR 1 from lscolors");
 }
 
@@ -155,8 +157,7 @@ fn osc8_hyperlink_text_is_not_eaten_at_line_start() {
     // eza `--hyperlink always` puts the OSC 8 open at the very start of the
     // line; the hyperlinked filename must survive intact. Both the cell
     // materialization and the clustered line text must keep the first char.
-    let s =
-        parse(b"\x1b]8;;file://x/dirs-ext\x1b\\dirs-ext\x1b]8;;\x1b\\", 80);
+    let s = parse(b"\x1b]8;;file://x/dirs-ext\x1b\\dirs-ext\x1b]8;;\x1b\\", 80);
     let text: String = s.visible_cells_at(0).iter().map(|c| c.ch()).collect();
     assert_eq!(text, "dirs-ext");
     assert_eq!(s.line_text(0), "dirs-ext");
@@ -192,7 +193,10 @@ fn osc8_hyperlink_with_id_param() {
     let s = parse(b"a\x1b]8;id=1;https://x.com\x07b\x1b]8;;\x07c", 80);
     let cells = s.visible_cells_at(0);
     let link = cells.hyperlink_arc(1);
-    assert_eq!(link.as_deref().map(|h| h.uri.as_str()), Some("https://x.com"));
+    assert_eq!(
+        link.as_deref().map(|h| h.uri.as_str()),
+        Some("https://x.com")
+    );
     assert_eq!(link.as_deref().and_then(|h| h.id.as_deref()), Some("1"));
     assert_eq!(cells.hyperlink(0), None);
     assert_eq!(cells.hyperlink(2), None);
@@ -200,7 +204,10 @@ fn osc8_hyperlink_with_id_param() {
     let s = parse(b"a\x1b]8;id=;https://x.com\x07b", 80);
     let cells = s.visible_cells_at(0);
     let link = cells.hyperlink_arc(1);
-    assert_eq!(link.as_deref().map(|h| h.uri.as_str()), Some("https://x.com"));
+    assert_eq!(
+        link.as_deref().map(|h| h.uri.as_str()),
+        Some("https://x.com")
+    );
     assert_eq!(link.as_deref().and_then(|h| h.id.as_deref()), None);
     // An empty URI with an `id=` is invalid: the link
     // stays closed rather than closing with a dangling id.
@@ -221,8 +228,11 @@ fn program_status_osc_7501_is_routed_and_stored() {
         &mut s,
         b"\x1b]7501;state=working:app=brew:title=SGVsbG8=\x1b\\",
     );
-    let status =
-        s.shared.program_status.clone().expect("OSC 7501 report stored");
+    let status = s
+        .shared
+        .program_status
+        .clone()
+        .expect("OSC 7501 report stored");
     assert_eq!(status.state, StatusState::Working);
     assert_eq!(status.app.as_deref(), Some("brew"));
     assert_eq!(status.title.as_deref(), Some("Hello"));
@@ -233,4 +243,134 @@ fn program_status_osc_7501_is_routed_and_stored() {
     p.advance(&mut s, b"\x1b]0;my title\x07");
     assert_eq!(s.title(), Some("my title"));
     assert_eq!(s.shared.program_status, None);
+}
+
+#[test]
+fn osc_title_edge_cases() {
+    // An empty title is stored as "" (the host shows its own name).
+    let s = parse(b"\x1b]2;\x1b\\", 80);
+    assert_eq!(s.title(), Some(""));
+
+    // The string ends at BEL and at ST alike.
+    let s = parse(b"\x1b]2;bell\x07", 80);
+    assert_eq!(s.title(), Some("bell"));
+    let s = parse(b"\x1b]2;st\x1b\\", 80);
+    assert_eq!(s.title(), Some("st"));
+}
+
+#[test]
+fn osc_title_keeps_a_0x9c_byte_inside_utf8() {
+    // U+2733 is E2 9C B3. 0x9C is a data byte in UTF-8; it only ends a
+    // string in 8-bit C1 mode, which this terminal never enters.
+    let s = parse(b"\x1b]2;a\xe2\x9c\xb3b\x1b\\", 80);
+    assert_eq!(s.title(), Some("a\u{2733}b"));
+
+    // A bare 0x9C outside a UTF-8 sequence is a C1 ST and terminates.
+    let s = parse(b"\x1b]2;x\x9cy", 80);
+    assert_eq!(s.title(), Some("x"), "0x9C alone ends the string");
+}
+
+#[test]
+fn osc_title_hex_mode_is_opt_in() {
+    // The default mode is UTF-8: a title that happens to look like hex is
+    // taken literally.
+    let s = parse(b"\x1b]2;abc\x07", 80);
+    assert_eq!(s.title(), Some("abc"));
+
+    // xtitlemodes 0 asks for hex, and only then is it decoded.
+    let s = parse(b"\x1b[>0t\x1b]2;616263\x07", 80);
+    assert_eq!(s.title(), Some("abc"));
+}
+
+#[test]
+fn osc52_query_is_refused_by_default() {
+    // The default policy is copy-only: a read is refused outright, which is
+    // what keeps a hostile program from exfiltrating the user's clipboard.
+    let mut s = parse(b"\x1b]52;c;aGVsbG8=\x1b\\", 80);
+    assert_eq!(
+        s.shared.clipboard.payload.as_deref(),
+        Some(b"aGVsbG8=".as_slice()),
+        "the copy is stored (still base64, the host decodes it)"
+    );
+
+    send(&mut s, b"\x1b]52;c;?\x1b\\");
+    assert_eq!(
+        s.shared.clipboard.pending_query, None,
+        "a refused query never reaches the host"
+    );
+    assert_eq!(
+        s.shared.clipboard.payload.as_deref(),
+        Some(b"aGVsbG8=".as_slice()),
+        "a query does not overwrite what was copied"
+    );
+}
+
+#[test]
+fn osc52_query_reaches_the_host_when_the_policy_allows_it() {
+    let mut s = parse(b"", 80);
+    s.shared.clipboard.policy = jetfish_command::Osc52::CopyPaste;
+    send(&mut s, b"\x1b]52;c;?\x1b\\");
+    assert_eq!(
+        s.shared.clipboard.pending_query,
+        Some(b'c'),
+        "the host answers the query from its own clipboard"
+    );
+    assert_eq!(s.shared.clipboard.payload, None, "a query copies nothing");
+
+    // OnlyPaste is the mirror image: the query works, the copy is dropped.
+    let mut s = parse(b"", 80);
+    s.shared.clipboard.policy = jetfish_command::Osc52::OnlyPaste;
+    send(&mut s, b"\x1b]52;c;aGVsbG8=\x1b\\");
+    assert_eq!(s.shared.clipboard.payload, None, "the copy is refused");
+    send(&mut s, b"\x1b]52;c;?\x1b\\");
+    assert_eq!(s.shared.clipboard.pending_query, Some(b'c'));
+
+    // Disabled is both.
+    let mut s = parse(b"", 80);
+    s.shared.clipboard.policy = jetfish_command::Osc52::Disabled;
+    send(&mut s, b"\x1b]52;c;aGVsbG8=\x1b\\\x1b]52;c;?\x1b\\");
+    assert_eq!(s.shared.clipboard.payload, None);
+    assert_eq!(s.shared.clipboard.pending_query, None);
+}
+
+#[test]
+fn osc52_selections_and_terminators() {
+    // PRIMARY and SECONDARY are accepted as well as CLIPBOARD; the selection
+    // byte is what the host routes on.
+    let s = parse(b"\x1b]52;p;cHJpbWFyeQ==\x07", 80);
+    assert_eq!(
+        s.shared.clipboard.payload.as_deref(),
+        Some(b"cHJpbWFyeQ==".as_slice()),
+        "BEL terminates as well as ST"
+    );
+
+    // An unknown selection is not a clipboard nothing.
+    let s = parse(b"\x1b]52;q;aGVsbG8=\x1b\\", 80);
+    assert_eq!(s.shared.clipboard.payload, None, "only c, p, s are valid");
+
+    // A missing selection is not one either.
+    let s = parse(b"\x1b]52;aGVsbG8=\x1b\\", 80);
+    assert_eq!(s.shared.clipboard.payload, None);
+
+    // An empty payload is stored empty, which the host copies as a clear
+    // (xterm's `OSC 52 ; Pc ;` writes an empty clipboard the same way).
+    let s = parse(b"\x1b]52;c;\x1b\\", 80);
+    assert_eq!(
+        s.shared.clipboard.payload.as_deref(),
+        Some(b"".as_slice()),
+        "an empty copy reaches the host as an empty payload"
+    );
+}
+
+#[test]
+fn osc52_payload_is_not_capped() {
+    // A fixed escape buffer has to grow to carry a real clipboard; here the
+    // payload is bounded only by memory.
+    let payload = "A".repeat(4096);
+    let seq = format!("\x1b]52;c;{payload}\x1b\\");
+    let s = parse(seq.as_bytes(), 80);
+    assert_eq!(
+        s.shared.clipboard.payload.as_deref().map(<[u8]>::len),
+        Some(4096)
+    );
 }

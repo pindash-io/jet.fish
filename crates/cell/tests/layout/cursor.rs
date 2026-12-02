@@ -1,3 +1,6 @@
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
 //! Cursor quads: block/bar/underline, hollow outlines, and the blink phases.
 
 use super::*;
@@ -9,7 +12,9 @@ fn blurred_block_cursor_is_hollow_outline() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -45,7 +50,9 @@ fn inactive_split_pane_cursor_is_hollow_and_steady() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -77,16 +84,21 @@ fn inactive_split_pane_cursor_is_hollow_and_steady() {
     );
 }
 
-/// The cursor blink phase produces two distinct cached layouts: blink-on
-/// adds the block fill (+ inverts the text), blink-off has neither. The
-/// double-buffered vertex upload relies on these two states being distinct
-/// so the blink flip can swap buffers instead of re-uploading.
+/// The cursor blink phase produces two distinct cached layouts.
+///
+/// Blink-on adds the cursor-colored block (+ inverts the text), blink-off
+/// replaces it with an invisible default-bg placeholder so the bottom glue
+/// stays stable across the blink. The double-buffered vertex upload relies on
+/// these two states being distinct so the blink flip can swap buffers instead
+/// of re-uploading.
 #[test]
 fn cursor_blink_phase_switches_between_two_distinct_layouts() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -112,22 +124,42 @@ fn cursor_blink_phase_switches_between_two_distinct_layouts() {
         jetfish_globals::Phase::toggle_cursor_blink();
     }
     let on = layout_glyphs(&mut ct, width);
-    let on_solids = on.iter().filter(|g| is_solid(g)).count();
-    let on_text: Vec<_> =
-        on.iter().filter(|g| is_outline(g)).map(|g| glyph(g).color).collect();
+    let on_solids: Vec<_> = on
+        .iter()
+        .filter(|g| is_solid(g))
+        .map(|g| path(g).color)
+        .collect();
+    let on_text: Vec<_> = on
+        .iter()
+        .filter(|g| is_outline(g))
+        .map(|g| glyph(g).color)
+        .collect();
 
-    // Blink off: the cursor disappears entirely.
+    // Blink off: the block is swapped for an invisible default-bg
+    // placeholder (same span, no fill).
     while jetfish_globals::Phase::cursor_blink_on() {
         jetfish_globals::Phase::toggle_cursor_blink();
     }
     let off = layout_glyphs(&mut ct, width);
-    let off_solids = off.iter().filter(|g| is_solid(g)).count();
-    let off_text: Vec<_> =
-        off.iter().filter(|g| is_outline(g)).map(|g| glyph(g).color).collect();
+    let off_solids: Vec<_> = off
+        .iter()
+        .filter(|g| is_solid(g))
+        .map(|g| path(g).color)
+        .collect();
+    let off_text: Vec<_> = off
+        .iter()
+        .filter(|g| is_outline(g))
+        .map(|g| glyph(g).color)
+        .collect();
 
-    assert!(
-        on_solids > off_solids,
-        "blink ON must add the cursor block (on={on_solids} off={off_solids})"
+    assert_eq!(
+        on_solids.len(),
+        off_solids.len(),
+        "blink must keep the cursor cell solid (block vs placeholder)"
+    );
+    assert_ne!(
+        on_solids, off_solids,
+        "blink must swap the cursor solid's color (on={on_solids:?} off={off_solids:?})"
     );
     assert_eq!(
         on_text.len(),
@@ -148,7 +180,9 @@ fn inactive_split_pane_bar_cursor_turns_hollow() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -193,7 +227,9 @@ fn toggle_cursor_blink_marks_dirty_without_flipping_the_shared_phase() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -224,7 +260,9 @@ fn resize_after_deactivate_keeps_the_cursor_hollow() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(25);
@@ -257,7 +295,9 @@ fn cursor_on_trailing_blank_line_stays_in_view() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(25);
@@ -287,8 +327,7 @@ fn cursor_on_trailing_blank_line_stays_in_view() {
     let _ = ct.layout(width, 0.0, view_h).unwrap();
 
     let view_start = ct.0.extend.view_start;
-    let cursor_abs = ct.0.extend.archive.line_count.max(0) as usize
-        + ct.0.state.cursor_row();
+    let cursor_abs = ct.0.extend.archive.line_count.max(0) as usize + ct.0.state.cursor_row();
     assert!(
         cursor_abs >= view_start && cursor_abs < view_start + 25,
         "cursor abs {cursor_abs} must be inside [{view_start}, {})",

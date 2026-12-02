@@ -6,37 +6,42 @@
 use std::sync::{Mutex, OnceLock};
 
 use glam::{UVec2, Vec3};
-use parley::fontique::{
-    Collection, CollectionOptions, QueryFamily, QueryFont, SourceCache,
-};
+use parley::fontique::{Collection, CollectionOptions, QueryFamily, QueryFont, SourceCache};
 use parley::{FontContext, FontFamilyName};
 use skrifa::bitmap::BitmapData;
 use skrifa::{MetadataProvider, instance::Size};
 use snafu::OptionExt;
 use vello_cpu::peniko::FontData;
 
+use jetfish_geometry::Font;
+use jetfish_primitive::GlyphKind;
+use jetfish_protocol::Result;
 use jetfish_protocol::{Error, HashMap};
-use jetfish_protocol::{Font, Result};
 
 mod stack;
 
-/// Fallback monospace advance when the font cannot be measured: 0.6 em, the
-/// historical terminal assumption.
+/// Fallback monospace advance when the font cannot be measured.
+///
+/// 0.6 em, the historical terminal assumption.
 pub(crate) const FALLBACK_ADVANCE_EM: f32 = 0.6;
 
 /// Fallback full-block (`█`) ascent when the font cannot be measured: 0.8 em.
 pub(crate) const FALLBACK_BLOCK_ASCENT_EM: f32 = 0.8;
 
-/// The process-wide terminal font manager: owns the shared parley
-/// [`FontContext`] (system fonts loaded once) and measures the mono font.
+/// The process-wide terminal font manager.
+///
+/// Owns the shared parley [`FontContext`] (system fonts loaded once) and
+/// measures the mono font.
 #[allow(missing_debug_implementations, reason = "FontContext is not Debug")]
 pub struct FontManager {
     context: FontContext,
 }
 
 impl FontManager {
-    /// The shared manager, loaded once on first use: parley asks for one
-    /// `FontContext` per application, and every engine clones this one.
+    /// The shared manager, loaded once on first use.
+    ///
+    /// Parley asks for one `FontContext` per application, and every engine
+    /// clones this one.
     #[must_use]
     pub fn shared() -> &'static Self {
         static MANAGER: OnceLock<FontManager> = OnceLock::new();
@@ -67,23 +72,26 @@ impl FontManager {
         self.context.clone()
     }
 
-    /// The font that renders the terminal: the first family in
-    /// [`Self::font_families`] covering U+0020, with its blob loaded.
+    /// The font that renders the terminal.
+    ///
+    /// The first family in [`Self::font_families`] covering U+0020, with its
+    /// blob loaded.
     #[must_use]
     pub fn mono_font(primary: Option<&str>) -> Option<QueryFont> {
-        let families: Vec<FontFamilyName<'_>> =
-            Self::mono_families(primary).collect();
+        let families: Vec<FontFamilyName<'_>> = Self::mono_families(primary).collect();
         let queried: Vec<QueryFamily<'_>> = families
             .iter()
             .map(|family| match family {
                 FontFamilyName::Named(name) => QueryFamily::Named(name),
-                FontFamilyName::Generic(generic) => {
-                    QueryFamily::Generic(*generic)
-                }
+                FontFamilyName::Generic(generic) => QueryFamily::Generic(*generic),
             })
             .collect();
         let mut context = Self::shared().context();
-        let FontContext { collection, source_cache, .. } = &mut context;
+        let FontContext {
+            collection,
+            source_cache,
+            ..
+        } = &mut context;
         let mut query = collection.query(source_cache);
         query.set_families(queried);
         query.first_available_font()
@@ -100,8 +108,7 @@ impl FontManager {
             return font_size * FALLBACK_ADVANCE_EM;
         };
         let location = skrifa::instance::Location::default();
-        let glyph_metrics =
-            font_ref.glyph_metrics(Size::new(font_size), &location);
+        let glyph_metrics = font_ref.glyph_metrics(Size::new(font_size), &location);
         glyph_metrics
             .advance_width(gid)
             .unwrap_or(font_size * FALLBACK_ADVANCE_EM)
@@ -111,8 +118,7 @@ impl FontManager {
     /// is sized from.
     #[must_use]
     pub fn natural_line_height(font_data: &[u8], font_size: f32) -> f32 {
-        let Ok(font_ref) = skrifa::raw::FontRef::from_index(font_data, 0)
-        else {
+        let Ok(font_ref) = skrifa::raw::FontRef::from_index(font_data, 0) else {
             return font_size * 1.2;
         };
         let location = skrifa::instance::Location::default();
@@ -124,8 +130,7 @@ impl FontManager {
     /// half block.
     #[must_use]
     pub(crate) fn block_ascent(font_data: &[u8], font_size: f32) -> f32 {
-        let Ok(font_ref) = skrifa::raw::FontRef::from_index(font_data, 0)
-        else {
+        let Ok(font_ref) = skrifa::raw::FontRef::from_index(font_data, 0) else {
             return font_size * FALLBACK_BLOCK_ASCENT_EM;
         };
         let Some(gid) = font_ref.charmap().map('\u{2588}') else {
@@ -138,40 +143,34 @@ impl FontManager {
             .map_or(font_size * FALLBACK_BLOCK_ASCENT_EM, |b| b.y_max)
     }
 
-    /// The whole-pixel cell size for `font`: the mono font's block metrics,
-    /// ceiled.
+    /// The whole-pixel cell size for `font`.
+    ///
+    /// The mono font's block metrics, ceiled.
     pub fn cell_size(font: &Font) -> Result<UVec2> {
         let font_data = Self::mono_font(font.family.as_deref())
             .whatever_context::<_, Error>("no monospace font found")?;
-        Self::cell_pixels(
-            font_data.blob.as_ref(),
-            font.size,
-            font.scale_factor,
-        )
+        Self::cell_pixels(font_data.blob.as_ref(), font.size, font.scale_factor)
     }
 
     /// The whole-pixel cell size: [`Self::block_metrics`] ceiled.
-    fn cell_pixels(
-        font_data: &[u8],
-        font_size: f32,
-        scale_factor: f32,
-    ) -> Result<UVec2> {
+    fn cell_pixels(font_data: &[u8], font_size: f32, scale_factor: f32) -> Result<UVec2> {
         let m = Self::block_metrics(font_data, font_size * scale_factor)?;
-        Ok(UVec2::new(m.x.max(1.0).ceil() as u32, m.y.max(1.0).ceil() as u32))
+        Ok(UVec2::new(
+            m.x.max(1.0).ceil() as u32,
+            m.y.max(1.0).ceil() as u32,
+        ))
     }
 
     /// The per-font block metrics `(advance, line height, block ascent)`,
     /// cached by font-bytes pointer and size.
     pub fn block_metrics(font_data: &[u8], font_size: f32) -> Result<Vec3> {
-        static BLOCK_METRICS: OnceLock<Mutex<HashMap<(usize, u32), Vec3>>> =
-            OnceLock::new();
+        static BLOCK_METRICS: OnceLock<Mutex<HashMap<(usize, u32), Vec3>>> = OnceLock::new();
 
         // Keyed by the blob's address: parley's `SourceCache` owns font data
         // for the collection's life, so an address identifies one font, and the
         // size bits split the per-zoom entries.
         let key = (font_data.as_ptr() as usize, font_size.to_bits());
-        let cache =
-            BLOCK_METRICS.get_or_init(|| Mutex::new(HashMap::default()));
+        let cache = BLOCK_METRICS.get_or_init(|| Mutex::new(HashMap::default()));
         let mut guard = cache.lock()?;
         if let Some(&m) = guard.get(&key) {
             return Ok(m);
@@ -188,15 +187,9 @@ impl FontManager {
     /// A glyph's `(is_color, is_bitmap, size_bits)` in glifo's cascade order:
     /// COLR, then bitmap, then outline.
     #[must_use]
-    pub fn font_info(
-        font: &FontData,
-        font_size: f32,
-        glyph_id: u32,
-    ) -> (bool, bool, u32) {
-        let Ok(font_ref) =
-            skrifa::raw::FontRef::from_index(font.data.data(), font.index)
-        else {
-            return (false, false, font_size.to_bits());
+    pub fn font_info(font: &FontData, font_size: f32, glyph_id: u32) -> (GlyphKind, u32) {
+        let Ok(font_ref) = skrifa::raw::FontRef::from_index(font.data.data(), font.index) else {
+            return (GlyphKind::Outline, font_size.to_bits());
         };
         let gid = skrifa::GlyphId::new(glyph_id);
         // COLR wins the cascade, so a color glyph is never a bitmap.
@@ -217,7 +210,14 @@ impl FontManager {
         } else {
             font_size.to_bits()
         };
-        (is_color, is_bitmap, size_bits)
+        let kind = if is_color {
+            GlyphKind::Color
+        } else if is_bitmap {
+            GlyphKind::Bitmap
+        } else {
+            GlyphKind::Outline
+        };
+        (kind, size_bits)
     }
 
     /// The glyph's ink bounds in px, or `None` for a color or bitmap glyph.
@@ -227,9 +227,7 @@ impl FontManager {
         font_size: f32,
         glyph_id: u32,
     ) -> Option<(f32, f32, f32, f32)> {
-        let font_ref =
-            skrifa::raw::FontRef::from_index(font.data.data(), font.index)
-                .ok()?;
+        let font_ref = skrifa::raw::FontRef::from_index(font.data.data(), font.index).ok()?;
         let gid = skrifa::GlyphId::new(glyph_id);
         let location = skrifa::instance::Location::default();
         let metrics = font_ref.glyph_metrics(Size::new(font_size), &location);
@@ -239,10 +237,7 @@ impl FontManager {
 
     /// [`Self::natural_line_height`] on the resolved mono font, else 1.2 em.
     #[must_use]
-    pub fn measure_natural_line_height(
-        primary: Option<&str>,
-        font_size: f32,
-    ) -> f32 {
+    pub fn measure_natural_line_height(primary: Option<&str>, font_size: f32) -> f32 {
         Self::mono_font(primary).map_or(font_size * 1.2, |f| {
             Self::natural_line_height(f.blob.as_ref(), font_size)
         })
@@ -250,10 +245,7 @@ impl FontManager {
 
     /// [`Self::monospace_advance`] on the resolved mono font, else 0.6 em.
     #[must_use]
-    pub fn measure_monospace_advance(
-        primary: Option<&str>,
-        font_size: f32,
-    ) -> f32 {
+    pub fn measure_monospace_advance(primary: Option<&str>, font_size: f32) -> f32 {
         Self::mono_font(primary).map_or(font_size * FALLBACK_ADVANCE_EM, |f| {
             Self::monospace_advance(f.blob.as_ref(), font_size)
         })

@@ -1,12 +1,15 @@
 [package]
 name = "jetfish_log"
-description = "The JETFISH_LOG diagnostic logger."
+description = "JETFISH_LOG diagnostic logger."
+keywords = ["log", "tracing"]
+categories = ["development-tools"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+log.workspace = true
 compact_str.workspace = true
 fastrace.workspace = true
 

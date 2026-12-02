@@ -18,7 +18,10 @@ fn cell_spans_returns_cursor_byte_range() {
     // No cursor → no isolated range.
     let (text, _, cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert_eq!(cursor, None);
-    assert!(text.contains("..."), "text must keep the three dots: {text:?}");
+    assert!(
+        text.contains("..."),
+        "text must keep the three dots: {text:?}"
+    );
 
     // Cursor on the middle dot (cell index 3 in `λ ...`).
     let (text, _, cursor) = cell_spans(&cells, &screen.styles, Some(3), None);
@@ -29,10 +32,11 @@ fn cell_spans_returns_cursor_byte_range() {
     );
 }
 
-/// A wide glyph is one materialized cell spanning two columns: the
-/// cursor on its second cell must still isolate the whole glyph (the
-/// `✅😀S` alt-screen shift: a cursor on 😀's second cell used to miss
-/// its byte range).
+/// A wide glyph is one materialized cell spanning two columns.
+///
+/// The cursor on its second cell must still isolate the whole glyph (the
+/// `✅😀S` alt-screen shift: a cursor on 😀's second cell used to miss its byte
+/// range).
 #[test]
 fn cell_spans_cursor_on_wide_glyph_second_cell() {
     let screen = type_test_screen("\u{2705}\u{1F600}S".as_bytes());
@@ -40,10 +44,8 @@ fn cell_spans_cursor_on_wide_glyph_second_cell() {
 
     // Columns: ✅=0..1, 😀=2..3, S=4. Both cells of 😀 isolate the emoji.
     for col in [2, 3] {
-        let (text, _, cursor) =
-            cell_spans(&cells, &screen.styles, Some(col), None);
-        let range =
-            cursor.unwrap_or_else(|| panic!("col {col} must hit a cell"));
+        let (text, _, cursor) = cell_spans(&cells, &screen.styles, Some(col), None);
+        let range = cursor.unwrap_or_else(|| panic!("col {col} must hit a cell"));
         assert_eq!(&text[range], "\u{1F600}", "col {col} must isolate 😀");
     }
     // The S at column 4 still isolates S.
@@ -86,18 +88,14 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
 
     for cursor_col in [None, Some(0), Some(1)] {
         let mut font_context = font_manager.context();
-        let (text, spans, cursor) =
-            cell_spans(&cells, &screen.styles, cursor_col, None);
+        let (text, spans, cursor) = cell_spans(&cells, &screen.styles, cursor_col, None);
         font_context
             .collection
             .register_fonts(TEST_FONT.to_vec().into(), None);
         let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
             parley::LayoutContext::new();
         let mut layout = parley::Layout::default();
-        let cell_h = FontManager::measure_natural_line_height(
-            Some(TEST_FAMILY),
-            14.0 * 2.0,
-        );
+        let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
         jetfish_layout::build_line_layout(
             &mut layout,
             &mut font_context,
@@ -105,7 +103,7 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
             &text,
             (0, text.len()),
             &spans,
-            jetfish_protocol::Font {
+            jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -169,9 +167,10 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
     }
 }
 
-/// The cell-screen repro: `...` with the cursor on the middle dot must
-/// rasterize as three separate period glyphs, not the 32px
-/// `period_period_period.liga` ligature.
+/// The cell-screen repro.
+///
+/// `...` with the cursor on the middle dot must rasterize as three separate
+/// period glyphs, not the 32px `period_period_period.liga` ligature.
 #[test]
 fn dots_with_cursor_shape_into_separate_glyphs() {
     let _g = ATLAS_TEST_LOCK
@@ -179,20 +178,18 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let screen = type_test_screen("λ ...".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, spans, cursor) =
-        cell_spans(&cells, &screen.styles, Some(3), None);
+    let (text, spans, cursor) = cell_spans(&cells, &screen.styles, Some(3), None);
 
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    font_context
+        .collection
+        .register_fonts(TEST_FONT.to_vec().into(), None);
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();
-    let cell_h = FontManager::measure_natural_line_height(
-        Some(TEST_FAMILY),
-        14.0 * 2.0,
-    );
+    let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
     jetfish_layout::build_line_layout(
         &mut layout,
         &mut font_context,
@@ -200,7 +197,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
         &text,
         (0, text.len()),
         &spans,
-        jetfish_protocol::Font {
+        jetfish_geometry::Font {
             size: 14.0,
             scale_factor: 2.0,
             family: Some(TEST_FAMILY.into()),
@@ -294,8 +291,7 @@ fn cell_spans_wide_base_space_mark_stays_on_space() {
     parser.advance(&mut screen, "佞\u{1FE0F}  \u{0320}\u{FF76}".as_bytes());
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     // The mark combines with the space, not a following glyph.
     assert_eq!(cells.combining(3), Some("\u{0320}"));
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
@@ -325,15 +321,17 @@ fn cell_spans_alt_screen_combining_minus() {
     parser.advance(&mut screen, "佞\u{1FE0F}  \u{0320}\u{FF76}".as_bytes());
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
-    assert_eq!(cells.combining(3), Some("\u{0320}"), "mark on the 2nd space");
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
+    assert_eq!(
+        cells.combining(3),
+        Some("\u{0320}"),
+        "mark on the 2nd space"
+    );
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
     let mark = glyphs
         .iter()
         .find(|g| is_outline(g) && g.size().y > 0.0 && g.size().y < 10.0);
-    let mark = mark
-        .expect("alt screen: the combining minus must render as a thin mark");
+    let mark = mark.expect("alt screen: the combining minus must render as a thin mark");
     assert!(mark.pos().x < 5.0 * cell_w, "alt screen: mark before ｶ");
 }
 
@@ -354,8 +352,7 @@ fn cell_spans_tmux_alt_screen() {
     );
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert!(text.contains('\u{301}'), "text={text:?}");
     // The accent must attach to the space (cell 3), not the ❤ (cell 2).
     assert_eq!(cells.combining(3), Some("\u{301}"));
@@ -377,7 +374,9 @@ fn cell_spans_tmux_alt_screen() {
     }
 }
 
-/// The `# ❤ ́` prompt: `#` + SGR ❤ + space + bs + space + ́ + bs.
+/// The `# ❤ ́` prompt.
+///
+/// `#` + SGR ❤ + space + bs + space + ́ + bs.
 #[test]
 fn cell_spans_hash_prompt_accent() {
     let mut screen = CellScreen::new(Grid::new(20, 1));
@@ -418,8 +417,7 @@ fn cell_spans_tmux_prompt_accent_pos() {
     );
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert_eq!(cells.combining(3), Some("\u{301}"));
     assert_eq!(cells.combining(5), Some("\u{301}"));
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
@@ -437,8 +435,7 @@ fn cell_spans_tmux_prompt_accent_pos() {
     // cell past the heart), so the accent sits ~2 cells after the heart's
     // start, not on the heart, not 3 cells out.
     assert!(
-        accent.pos().x >= heart.pos().x + cell_w
-            && accent.pos().x < heart.pos().x + 2.0 * cell_w,
+        accent.pos().x >= heart.pos().x + cell_w && accent.pos().x < heart.pos().x + 2.0 * cell_w,
         "accent.x={} must be at the base's advance (heart.x={})",
         accent.pos().x,
         heart.pos().x
@@ -478,8 +475,7 @@ fn cell_spans_sgr_split_accents_attach_to_spaces() {
 fn cell_spans_ascii_mark_is_split() {
     let screen = type_test_screen("e\u{301} ESC S".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, _spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, _spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert_eq!(
         text, "e\u{200B}\u{301} ESC S",
         "composing base must gain a ZWSP split (to stop é composition)"
@@ -507,7 +503,9 @@ fn fg_boundary_keeps_two_dots_ligated() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -523,8 +521,10 @@ fn fg_boundary_keeps_two_dots_ligated() {
         true,
     );
     let glyphs = layout_glyphs(&mut ct, 12.0 * cw);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         2,
@@ -555,8 +555,7 @@ fn cell_spans_paste_echo() {
     );
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     // The accent must survive both writes (raw paste + SGR echo) and be
     // attached to the space's cell, not dropped or written as a separate
     // 1-cell char.
@@ -564,7 +563,11 @@ fn cell_spans_paste_echo() {
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
     // The accent must rasterize as a visible (non-1×0) Mask glyph.
     let accent = glyphs.iter().find(|g| is_outline(g) && g.size().y > 4.0);
-    assert!(accent.is_some(), "no visible accent in {} glyphs", glyphs.len());
+    assert!(
+        accent.is_some(),
+        "no visible accent in {} glyphs",
+        glyphs.len()
+    );
 }
 
 /// `❤ VS16 REP` renders two glyphs through the full cell-term path: the
@@ -574,8 +577,7 @@ fn cell_spans_paste_echo() {
 fn cell_spans_rep_emoji_renders() {
     let screen = type_test_screen("❤\u{fe0f}\x1b[b".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     // Full cell-term path: shape the cell text, rasterize, drain.
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
     assert_eq!(glyphs.len(), 2, "expected 2 glyphs (❤VS16 + REP'd ❤)");
@@ -597,8 +599,7 @@ fn cell_spans_rep_emoji_renders() {
 fn cell_spans_rep_emoji_text() {
     let screen = type_test_screen("❤\u{fe0f}\x1b[b".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, _spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, _spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert_eq!(text, "❤\u{fe0f}❤", "REP'd ❤ must be in the cell text");
 }
 
@@ -611,7 +612,9 @@ fn selection_redraw_does_not_tint_the_next_emoji() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(20, 0));
     state.set_rows(3);
@@ -664,8 +667,7 @@ fn cell_spans_resolve_colors_and_text() {
     // "red" in ANSI red, then default " plain".
     parser.advance(&mut screen, b"\x1b[31mred\x1b[0m plain");
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
     assert_eq!(text, "red plain");
     // The red span covers bytes 0..3 with the raw ANSI-red palette id.
     let red = spans
@@ -685,7 +687,9 @@ fn slash_keeps_its_own_color_between_red_punctuation() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(20, 0));
     state.set_rows(1);

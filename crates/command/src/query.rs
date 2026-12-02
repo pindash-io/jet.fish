@@ -7,10 +7,11 @@ use compact_str::CompactString;
 use compact_str::format_compact;
 use glam::USizeVec2;
 
+use jetfish_color::{Defaults, Palette};
+use jetfish_geometry::Grid;
+use jetfish_style::Style;
 use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags, UnderlineStyle};
 use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
-
-use jetfish_protocol::{Defaults, Grid, Palette, Style};
 
 use crate::command::{DefaultColor, Query};
 
@@ -45,16 +46,10 @@ impl QueryContext {
     /// Format a query reply; `None` for the payload-carrying queries the
     /// screens decode with their own state.
     #[must_use]
-    pub fn query_reply(
-        &self,
-        q: &Query,
-        palette: &Palette,
-    ) -> Option<CompactString> {
+    pub fn query_reply(&self, q: &Query, palette: &Palette) -> Option<CompactString> {
         let s: CompactString = match q {
             Query::DeviceStatus(5) => CompactString::from("\x1b[0n"),
-            Query::DeviceStatus(6) => {
-                cursor_position_report(self.cursor.x, self.cursor.y)
-            }
+            Query::DeviceStatus(6) => cursor_position_report(self.cursor.x, self.cursor.y),
             Query::DeviceStatus(_) => return None,
             Query::ExtendedCursorPosition => {
                 extended_cursor_position_report(self.cursor.x, self.cursor.y)
@@ -64,12 +59,8 @@ impl QueryContext {
                 3 => vtty::Reply::da3(&[0, 0, 0, 0]),
                 _ => vtty::Reply::da1(&[1, 2, 4]),
             },
-            Query::Version => {
-                vtty::Reply::xtversion(TERMINAL_NAME, TERMINAL_VERSION)
-            }
-            Query::ModifyOtherKeys => {
-                modify_other_keys_report(self.modify_other_keys)
-            }
+            Query::Version => vtty::Reply::xtversion(TERMINAL_NAME, TERMINAL_VERSION),
+            Query::ModifyOtherKeys => modify_other_keys_report(self.modify_other_keys),
             Query::KittyKeyboard => kitty_keyboard_report(self.keyboard_flags),
             Query::WindowSize { reply_code } => {
                 let grid = self.grid.max(USizeVec2::ONE);
@@ -151,7 +142,9 @@ pub fn color_stack_report(depth: usize) -> CompactString {
     format_compact!("\x1b[{depth}#R")
 }
 
-/// DECRQM status value: 0 = not recognized, 1 = set, 2 = reset.
+/// DECRQM status value.
+///
+/// 0 = not recognized, 1 = set, 2 = reset.
 #[must_use]
 #[inline]
 pub const fn decrqm_status(mode: TermFlags, set: bool) -> u8 {
@@ -161,7 +154,9 @@ pub const fn decrqm_status(mode: TermFlags, set: bool) -> u8 {
     if set { 1 } else { 2 }
 }
 
-/// DECRQSS `m` reply: the active SGR as a canonical sequence.
+/// DECRQSS `m` reply.
+///
+/// The active SGR as a canonical sequence.
 ///
 /// The underline style is emitted first (no `0;` reset prefix) so nvim's
 /// undercurl probe: it sets `4:3`, queries DECRQSS, and prefix-matches the
@@ -179,19 +174,29 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
         UnderlineStyle::Dashed => reply.push_str("4:5"),
         _ => {}
     }
-    // The remaining flags (underline is already covered by the style).
+    // The remaining flags (underline is already covered by the style), in
+    // SGR-code order. Every stored attribute is reported: an application
+    // that saves the pen this way plays the reply back as an SGR sequence.
     for (flag, code) in [
         (SgrFlags::BOLD, ";1"),
+        (SgrFlags::FAINT, ";2"),
         (SgrFlags::ITALIC, ";3"),
+        (SgrFlags::BLINK, ";5"),
         (SgrFlags::INVERSE, ";7"),
+        (SgrFlags::INVISIBLE, ";8"),
+        (SgrFlags::STRIKETHROUGH, ";9"),
+        (SgrFlags::OVERLINE, ";53"),
     ] {
         if style.flags.contains(flag) {
             reply.push_str(code);
         }
     }
     // Colors, omitting the default fg/bg so the reply stays minimal.
-    push_sgr_color(&mut reply, 3, style.fg, DEFAULT_FG_ID, palette);
-    push_sgr_color(&mut reply, 4, style.bg, DEFAULT_BG_ID, palette);
+    push_sgr_color(&mut reply, 38, style.fg, DEFAULT_FG_ID, palette);
+    push_sgr_color(&mut reply, 48, style.bg, DEFAULT_BG_ID, palette);
+    if let Some(color) = style.underline_color {
+        push_color_code(&mut reply, 58, color, palette);
+    }
     if reply.is_empty() {
         reply.push('0');
     }
@@ -203,23 +208,28 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
 /// reply, not the always-`39`/`49` form).
 fn push_sgr_color(
     s: &mut CompactString,
-    base: u8,
+    code: u8,
     id: ColorId,
     default_id: ColorId,
     palette: &[u32],
 ) {
-    use std::fmt::Write as _;
-
     if id == default_id {
         return;
     }
+    push_color_code(s, code, id, palette);
+}
+
+/// Append the color half of an SGR color code (`{base}8;5;n` or `{base}8;2;r;g;b`).
+fn push_color_code(s: &mut CompactString, code: u8, id: ColorId, palette: &[u32]) {
+    use std::fmt::Write as _;
+
     if id.0 <= 255 {
-        let _ = write!(s, ";{base}8;5;{}", id.0);
+        let _ = write!(s, ";{code};5;{}", id.0);
         return;
     }
     if let Some(rgb) = palette.get(id.0 as usize).copied() {
         let [r, g, b] = vtty::u32_to_array(rgb);
-        let _ = write!(s, ";{base}8;2;{r};{g};{b}");
+        let _ = write!(s, ";{code};2;{r};{g};{b}");
     }
 }
 
@@ -230,7 +240,9 @@ pub fn decrqss_cursor_style(style: CursorStyle, blink: bool) -> CompactString {
     format_compact!("{} q", style.to_decscusr(blink))
 }
 
-/// DECRQSS `t` reply: tab stops, 1-based columns joined by `;`.
+/// DECRQSS `t` reply.
+///
+/// Tab stops, 1-based columns joined by `;`.
 #[must_use]
 #[inline]
 pub fn decrqss_tab_stops(stops: impl Iterator<Item = usize>) -> CompactString {
@@ -258,12 +270,7 @@ fn window_size_report(code: u8, rows: usize, cols: usize) -> CompactString {
 /// pixel_cols t`).
 #[must_use]
 #[inline]
-pub fn in_band_resize_report(
-    rows: u32,
-    cols: u32,
-    pixel_h: u32,
-    pixel_w: u32,
-) -> CompactString {
+pub fn in_band_resize_report(rows: u32, cols: u32, pixel_h: u32, pixel_w: u32) -> CompactString {
     format_compact!("\x1b[48;{rows};{cols};{pixel_h};{pixel_w}t")
 }
 
@@ -286,9 +293,8 @@ pub fn decrcra_reply_for(
     right: usize,
     mut row_text: impl FnMut(usize) -> Option<String>,
 ) -> CompactString {
-    let (top, left, bottom, right) = jetfish_protocol::clamp_rect_to_page(
-        top, left, bottom, right, grid.x, grid.y,
-    );
+    let (top, left, bottom, right) =
+        jetfish_geometry::clamp_rect_to_page(top, left, bottom, right, grid.x, grid.y);
     let checksum = jetfish_protocol::decrcra_checksum(
         &mut row_text,
         top.saturating_sub(1),

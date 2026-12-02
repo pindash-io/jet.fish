@@ -1,19 +1,22 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Color theme: the [`ThemeConfig`] section and its resolved form.
+//! Color theme.
+//!
+//! The [`ThemeConfig`] section and its resolved form.
 
 use std::path::PathBuf;
 
 use compact_str::CompactString;
 use serde::Deserialize;
 
+use jetfish_color::Theme;
 use vtty::hex_to_rgba_u32 as parse_hex;
 
-use jetfish_protocol::Theme;
-
-/// A color theme: a named theme file and/or inline colors. Generic over the
-/// color representation: `CompactString` (config hex) or `u32` (resolved).
+/// A color theme.
+///
+/// A named theme file and/or inline colors. Generic over the color
+/// representation: `CompactString` (config hex) or `u32` (resolved).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(default)]
 pub struct ThemeConfig<T = CompactString> {
@@ -70,7 +73,7 @@ impl ThemeConfig<CompactString> {
         }
         self.merge_into(&mut resolved);
 
-        let mut ansi = jetfish_protocol::base16_palette();
+        let mut ansi = jetfish_color::base16_palette();
         for (i, &v) in resolved.palette.iter().take(16).enumerate() {
             ansi[i] = v;
         }

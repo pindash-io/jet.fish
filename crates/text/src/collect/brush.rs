@@ -3,8 +3,9 @@
 
 //! The parley brush.
 
-/// A packed sRGB color brush (`0xRRGGBBAA`, straight alpha): the screen's
-/// native form, so a span carries the value it was given.
+/// A packed sRGB color brush (`0xRRGGBBAA`, straight alpha).
+///
+/// The screen's native form, so a span carries the value it was given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColorBrush(u32);
 
@@ -12,7 +13,7 @@ impl ColorBrush {
     /// White ink: the layout default where no color is applied.
     pub const WHITE: Self = Self(0xFFFF_FFFF);
 
-    /// Build a brush from a packed `0xRRGGBBAA` color.
+    /// Builds a brush from a packed `0xRRGGBBAA` color.
     pub const fn new(packed: u32) -> Self {
         Self(packed)
     }

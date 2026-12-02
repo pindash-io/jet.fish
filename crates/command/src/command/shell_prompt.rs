@@ -11,9 +11,10 @@ use vtty::Event;
 
 use super::codec::{EncodeSeq, Encoded};
 
-/// A parsed OSC 133 shell-integration marker: the action byte (`A`/`B`/`C`/`D`)
-/// plus the optional `aid=` prompt id and positional exit code (iTerm2's
-/// `OSC 133;D;<code>` shape).
+/// A parsed OSC 133 shell-integration marker.
+///
+/// The action byte (`A`/`B`/`C`/`D`) plus the optional `aid=` prompt id and
+/// positional exit code (iTerm2's `OSC 133;D;<code>` shape).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShellPrompt {
     /// The action byte (`A`, `B`, `C`, `D`, …).
@@ -41,8 +42,11 @@ impl EncodeSeq for ShellPrompt {
             params.push(code.to_string().into());
         }
         let mut out = Encoded::new();
-        Event::OscDispatch { params, bell_terminated: false }
-            .write_bytes(&mut out);
+        Event::OscDispatch {
+            params,
+            bell_terminated: false,
+        }
+        .write_bytes(&mut out);
         out
     }
 }

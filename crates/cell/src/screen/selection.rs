@@ -1,32 +1,31 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Selection + copy text: extraction for mouse selection, copy-on-select,
-//! hyperlinks, and OSC 133.
+//! Selection + copy text.
+//!
+//! Extraction for mouse selection, copy-on-select, hyperlinks, and OSC 133.
 
 use std::sync::Arc;
 
-use jetfish_command::Hyperlink;
 use jetfish_engine::CellPoint;
+use jetfish_protocol::Hyperlink;
 
 use crate::CellScreen;
 
 impl CellScreen {
     /// The hyperlink at a cell (`line` index, `col` cell column), if any.
     #[must_use]
-    pub fn hyperlink_at(
-        &self,
-        line: usize,
-        col: usize,
-    ) -> Option<Arc<Hyperlink>> {
-        self.lines.get(line)?.hyperlink_at(&self.text, self.offset, col)
+    pub fn hyperlink_at(&self, line: usize, col: usize) -> Option<Arc<Hyperlink>> {
+        self.lines
+            .get(line)?
+            .hyperlink_at(&self.text, self.offset, col)
     }
 
     /// Append the visible text of `line`'s cells in the column range
     /// `[c0, c1)` to `out`.
     fn push_visible_range(
         &self,
-        line: &crate::line::Line,
+        line: &jetfish_line::Line,
         c0: usize,
         c1: usize,
         out: &mut String,
@@ -53,11 +52,7 @@ impl CellScreen {
     /// selection: the left edge is just after the last boundary char before
     /// `col`, the right edge is at the next boundary char.
     #[must_use]
-    pub fn semantic_word_bounds(
-        &self,
-        col: usize,
-        line: usize,
-    ) -> (usize, usize) {
+    pub fn semantic_word_bounds(&self, col: usize, line: usize) -> (usize, usize) {
         let Some(line_data) = self.lines.get(line) else {
             return (col, col);
         };
@@ -68,15 +63,14 @@ impl CellScreen {
         jetfish_protocol::semantic_word_bounds(&text, col)
     }
 
-    /// The absolute line range of the logical line containing `line`:
-    /// soft-wrapped continuation rows are included (the forward `wrapped`
+    /// The absolute line range of the logical line containing `line`.
+    ///
+    /// Soft-wrapped continuation rows are included (the forward `wrapped`
     /// flag). Returns `(start, end_exclusive)` for triple-click selection.
     #[must_use]
     pub fn semantic_line_bounds(&self, line: usize) -> (usize, usize) {
         let mut start = line;
-        while start > 0
-            && self.lines.get(start - 1).is_some_and(|l| l.wrapped())
-        {
+        while start > 0 && self.lines.get(start - 1).is_some_and(|l| l.wrapped()) {
             start -= 1;
         }
         let mut end = line;
@@ -86,9 +80,11 @@ impl CellScreen {
         (start, (end + 1).min(self.lines.len()))
     }
 
-    /// The logical-line index of a physical row: the count of non-wrapped
-    /// rows before the logical line's start (so a wrapped continuation row
-    /// shares its start row's index). Reflow-invariant across width resizes.
+    /// The logical-line index of a physical row.
+    ///
+    /// The count of non-wrapped rows before the logical line's start (so a
+    /// wrapped continuation row shares its start row's index).
+    /// Reflow-invariant across width resizes.
     #[must_use]
     pub fn logical_line_index(&self, line: usize) -> usize {
         let (start, _) = self.semantic_line_bounds(line);
@@ -99,10 +95,11 @@ impl CellScreen {
             .count()
     }
 
-    /// The first physical row of logical line `index`: the row that starts
-    /// the logical line (row 0, or a row whose predecessor does not wrap
-    /// into it). A row with `wrapped` is itself a continuation of the line
-    /// above, so it is not a start.
+    /// The first physical row of logical line `index`.
+    ///
+    /// The row that starts the logical line (row 0, or a row whose
+    /// predecessor does not wrap into it). A row with `wrapped` is itself a
+    /// continuation of the line above, so it is not a start.
     #[must_use]
     pub fn physical_row_for_logical(&self, index: usize) -> usize {
         let mut logical = 0;
@@ -129,8 +126,7 @@ impl CellScreen {
         let mut cols_before = 0;
         for r in start..line {
             let m = self.visible_cells_at(r);
-            cols_before +=
-                m.cells.iter().map(|c| c.width() as usize).sum::<usize>();
+            cols_before += m.cells.iter().map(|c| c.width() as usize).sum::<usize>();
         }
         let abs_col = cols_before + col;
         let mut byte = 0;
@@ -157,11 +153,7 @@ impl CellScreen {
     /// line starting at physical row `line`. The column is relative to the
     /// returned row's left edge.
     #[must_use]
-    pub fn col_at_byte_offset(
-        &self,
-        line: usize,
-        byte_offset: usize,
-    ) -> (usize, usize) {
+    pub fn col_at_byte_offset(&self, line: usize, byte_offset: usize) -> (usize, usize) {
         let (_, end) = self.semantic_line_bounds(line);
         let mut byte = 0;
         let mut col_abs = 0;
@@ -169,8 +161,7 @@ impl CellScreen {
             let row_start_col = col_abs;
             let m = self.visible_cells_at(r);
             for (i, cell) in m.cells.iter().enumerate() {
-                let cell_byte_len = cell.ch().len_utf8()
-                    + m.combining(i).map_or(0, |c| c.len());
+                let cell_byte_len = cell.ch().len_utf8() + m.combining(i).map_or(0, |c| c.len());
                 if byte_offset < byte + cell_byte_len {
                     return (r, col_abs - row_start_col);
                 }
@@ -184,7 +175,10 @@ impl CellScreen {
     /// Total UTF-8 bytes of all line text.
     #[must_use]
     pub fn text_bytes(&self) -> usize {
-        self.lines.iter().map(|l| l.text(&self.text, self.offset).len()).sum()
+        self.lines
+            .iter()
+            .map(|l| l.text(&self.text, self.offset).len())
+            .sum()
     }
 
     /// Extract the text of a linear selection between two absolute cells
@@ -192,11 +186,7 @@ impl CellScreen {
     /// cell-accurate: a wide char overlapping either edge is included whole,
     /// and combining marks travel with their base char.
     #[must_use]
-    pub fn selection_text(
-        &self,
-        anchor: CellPoint,
-        active: CellPoint,
-    ) -> String {
+    pub fn selection_text(&self, anchor: CellPoint, active: CellPoint) -> String {
         let (s, e) = if anchor.line < active.line
             || (anchor.line == active.line && anchor.col <= active.col)
         {
@@ -212,12 +202,14 @@ impl CellScreen {
             // A row whose predecessor soft-wraps into it is a continuation of
             // the same logical line: copy it without a newline. Explicit rows
             // still separate on `\n`.
-            if abs_line != s.line
-                && (abs_line == 0 || !self.lines[abs_line - 1].wrapped())
-            {
+            if abs_line != s.line && (abs_line == 0 || !self.lines[abs_line - 1].wrapped()) {
                 out.push('\n');
             }
-            let c0 = if abs_line == s.line { s.col as usize } else { 0 };
+            let c0 = if abs_line == s.line {
+                s.col as usize
+            } else {
+                0
+            };
             let c1 = if abs_line == e.line {
                 e.col as usize + 1
             } else {
@@ -232,11 +224,7 @@ impl CellScreen {
     /// absolute cells: each row between the anchor and active rows contributes
     /// its columns `[left..=right]`, newline-joined: column-wise copy.
     #[must_use]
-    pub fn selection_text_rectangle(
-        &self,
-        anchor: CellPoint,
-        active: CellPoint,
-    ) -> String {
+    pub fn selection_text_rectangle(&self, anchor: CellPoint, active: CellPoint) -> String {
         let top = anchor.line.min(active.line);
         let bottom = anchor.line.max(active.line);
         let left = anchor.col.min(active.col) as usize;
@@ -257,11 +245,7 @@ impl CellScreen {
     /// Newline-join the text of `self.lines[start..end]`, or `None` when
     /// `start` is unset or the range is empty (the shared body behind
     /// `command_output_text` and `command_text`).
-    fn command_range_text(
-        &self,
-        start: Option<usize>,
-        end: Option<usize>,
-    ) -> Option<String> {
+    fn command_range_text(&self, start: Option<usize>, end: Option<usize>) -> Option<String> {
         let start = start?;
         let end = end.unwrap_or(self.lines.len());
         if start >= end {
@@ -279,18 +263,21 @@ impl CellScreen {
         Some(out)
     }
 
-    /// The most recent command's output: from the last OSC 133 `C` (output
-    /// start) to the last `A` (prompt start), so a caller can cut one
-    /// command out of the transcript without guessing at the prompt's shape.
-    /// `None` when no command has run or its rows have scrolled off.
+    /// The most recent command's output.
+    ///
+    /// From the last OSC 133 `C` (output start) to the last `A` (prompt
+    /// start), so a caller can cut one command out of the transcript without
+    /// guessing at the prompt's shape. `None` when no command has run or its
+    /// rows have scrolled off.
     #[must_use]
     pub fn command_output_text(&self) -> Option<String> {
         self.command_range_text(self.output_start_row, self.prompt_start_row)
     }
 
-    /// The text of the most recent command the user typed: from the last
-    /// OSC 133 `B` (input start) to the last `C` (output start). `None` when
-    /// no command has run or its rows have scrolled off.
+    /// The text of the most recent command the user typed.
+    ///
+    /// From the last OSC 133 `B` (input start) to the last `C` (output
+    /// start). `None` when no command has run or its rows have scrolled off.
     #[must_use]
     pub fn command_text(&self) -> Option<String> {
         self.command_range_text(self.input_start_row, self.output_start_row)

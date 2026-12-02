@@ -9,7 +9,7 @@
 use jetfish_engine::Rendering;
 
 fn main() {
-    let (mut ct, _tx) = jetfish_cell::bench_term();
+    let (mut ct, _tx) = jetfish_term::bench_term();
 
     // herdr startup: enter the alternate screen, hide the cursor, enable
     // bracketed paste + mouse + synchronized output.

@@ -1,12 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The `JETFISH_LOG` diagnostic logger: PTY and layout tracing, gated by that
-//! variable.
+//! The diagnostic logger, gated by `JETFISH_LOG`, writing PTY trace lines and
+//! layout timings.
 
-#![warn(missing_debug_implementations)]
+#![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(missing_debug_implementations)]
 
 mod log;
 
-pub use log::{Log, Trace, TraceFrame, escape_bytes};
+pub use log::{Log, TraceFrame, escape_bytes};

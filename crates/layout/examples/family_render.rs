@@ -1,16 +1,16 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A ZWJ family against the same emoji written separately: identical ink,
-//! different cell accounting (one unit against two).
+//! A ZWJ family against the same emoji written separately.
 //!
-//! Run: `cargo run -p jetfish_text --example family_render`
+//! Identical ink, different cell accounting (one unit against two).
+//!
+//! Run: `cargo run -p jetfish_layout --example family_render`
 
 mod common;
 
 fn main() {
-    for (label, text) in [("family", "👨\u{200d}👩"), ("separate", "👨👩")]
-    {
+    for (label, text) in [("family", "👨\u{200d}👩"), ("separate", "👨👩")] {
         let primitives = common::render(text, &common::Line::DEFAULT);
         let visible: Vec<_> = primitives
             .iter()

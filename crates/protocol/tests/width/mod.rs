@@ -46,10 +46,15 @@ fn halfwidth_katakana_marks_are_single_cell() {
 
 #[test]
 fn hangul_jamo_vowels_and_finals_are_zero_width() {
-    let ranges =
-        [0x1160..=0x11FF_u32, 0xD7B0..=0xD7C6_u32, 0xD7CB..=0xD7FB_u32];
+    let ranges = [
+        0x1160..=0x11FF_u32,
+        0xD7B0..=0xD7C6_u32,
+        0xD7CB..=0xD7FB_u32,
+    ];
     for cp in ranges.into_iter().flatten() {
-        let Some(c) = char::from_u32(cp) else { continue };
+        let Some(c) = char::from_u32(cp) else {
+            continue;
+        };
         assert_eq!(super::char_cell_width(c), 0, "U+{cp:04X} must be 0-width");
     }
 }

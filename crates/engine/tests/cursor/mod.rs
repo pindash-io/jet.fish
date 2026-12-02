@@ -3,8 +3,9 @@
 
 use glam::{U16Vec2, Vec2};
 
+use jetfish_primitive::{GlyphKind, GlyphPrimitive};
+
 use super::*;
-use jetfish_text::{GlyphKind, GlyphPrimitive};
 
 /// An outline glyph of `size` at `pos`, the shape the cursor inverts.
 fn glyph_at_pos(pos: Vec2, size: Vec2) -> Primitive {
@@ -28,16 +29,7 @@ fn mark() -> Primitive {
 #[test]
 fn cursor_in_keeps_mark_natural_y() {
     let mut glyphs = [mark()];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        4,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    invert_cursor_cell(&mut glyphs, 0, 4, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().pos.y,
         4.0,
@@ -64,16 +56,7 @@ fn cursor_in_keeps_mark_natural_y() {
 #[test]
 fn cursor_out_leaves_mark_untouched() {
     let mut glyphs = [mark()];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        5,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    invert_cursor_cell(&mut glyphs, 0, 5, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(glyphs[0].glyph().unwrap().pos.x, 73.0);
     assert_eq!(glyphs[0].glyph().unwrap().pos.y, 4.0);
     assert_eq!(glyphs[0].glyph().unwrap().color, 0xFFFF_0000);
@@ -83,18 +66,8 @@ fn cursor_out_leaves_mark_untouched() {
 /// as row 0 (the nvim indent-guide `│` vanishing under the cursor).
 #[test]
 fn row_below_overhang_is_not_cursor_row() {
-    let mut glyphs =
-        [glyph_at_pos(Vec2::new(58.0, 33.0), Vec2::new(4.0, 37.0))];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        3,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    let mut glyphs = [glyph_at_pos(Vec2::new(58.0, 33.0), Vec2::new(4.0, 37.0))];
+    invert_cursor_cell(&mut glyphs, 0, 3, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().pos.x,
         58.0,
@@ -108,18 +81,8 @@ fn row_below_overhang_is_not_cursor_row() {
 /// bearing asymmetry.
 #[test]
 fn cursor_does_not_recenter_normal_glyph() {
-    let mut glyphs =
-        [glyph_at_pos(Vec2::new(19.0, 5.0), Vec2::new(14.0, 21.0))];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        1,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    let mut glyphs = [glyph_at_pos(Vec2::new(19.0, 5.0), Vec2::new(14.0, 21.0))];
+    invert_cursor_cell(&mut glyphs, 0, 1, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().pos.x,
         19.0,
@@ -140,16 +103,7 @@ fn wide_cursor_inverts_both_columns() {
     ];
     // Cursor snapped to the family's leading cell (col 1), spanning 2
     // cells (block_w = 2 × 17).
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        1,
-        17.0,
-        34.0,
-        34.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    invert_cursor_cell(&mut glyphs, 0, 1, 17.0, 34.0, 34.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().color,
         0xFFFF_FFFF,
@@ -167,8 +121,10 @@ fn wide_cursor_inverts_both_columns() {
     );
 }
 
-/// A color glyph (emoji) in the cursor cell must not be tinted: a color
-/// glyph samples its own RGBA, so re-coloring flashes it to the cursor bg.
+/// A color glyph (emoji) in the cursor cell must not be tinted.
+///
+/// A color glyph samples its own RGBA, so re-coloring flashes it to the
+/// cursor bg.
 #[test]
 fn color_glyph_is_not_tinted_by_the_cursor() {
     let mut glyphs = [Primitive::Glyph(GlyphPrimitive::new(
@@ -181,16 +137,7 @@ fn color_glyph_is_not_tinted_by_the_cursor() {
         GlyphKind::Color,
         1,
     ))];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        2,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    invert_cursor_cell(&mut glyphs, 0, 2, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().color,
         0x101010FF,
@@ -199,8 +146,10 @@ fn color_glyph_is_not_tinted_by_the_cursor() {
     assert_eq!(glyphs[0].glyph().unwrap().bg_color, 0);
 }
 
-/// A right-column braille dot has a large left bearing: its ink origin sits in
-/// the next cell, so the cursor match must use the pen (`pos.x - bearing_x`).
+/// A right-column braille dot has a large left bearing.
+///
+/// Its ink origin sits in the next cell, so the cursor match must use the pen
+/// (`pos.x - bearing_x`).
 #[test]
 fn right_column_braille_dot_is_not_inverted_by_the_neighbour_cursor() {
     let mut glyphs = [Primitive::Glyph(GlyphPrimitive::new(
@@ -213,16 +162,7 @@ fn right_column_braille_dot_is_not_inverted_by_the_neighbour_cursor() {
         GlyphKind::Outline,
         0,
     ))];
-    invert_cursor_cell(
-        &mut glyphs,
-        0,
-        1,
-        17.0,
-        34.0,
-        17.0,
-        [1.0; 4],
-        [0.0; 4],
-    );
+    invert_cursor_cell(&mut glyphs, 0, 1, 17.0, 34.0, 17.0, [1.0; 4], [0.0; 4]);
     assert_eq!(
         glyphs[0].glyph().unwrap().color,
         0xFFFF_0000,

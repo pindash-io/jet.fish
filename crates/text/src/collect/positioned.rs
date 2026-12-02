@@ -5,10 +5,12 @@
 
 use glam::Vec2;
 
-use crate::glyph::GlyphKind;
+use crate::glyph::GlyphClass;
 
-/// A positioned glyph: id, snapped origin, cell width, rendering kind, and
-/// the fill codepoint (non-zero only for a fill glyph).
+/// A positioned glyph.
+///
+/// Id, snapped origin, cell width, rendering kind, and the fill codepoint
+/// (non-zero only for a fill glyph).
 #[derive(Clone, Copy, Debug)]
 pub struct PositionedGlyph {
     /// The glyph id.
@@ -18,7 +20,7 @@ pub struct PositionedGlyph {
     /// The cell width (0 for a combining mark over its base).
     pub cells: u8,
     /// The cell classification (fill, emoji, icon, mark, wide, text).
-    pub kind: GlyphKind,
+    pub kind: GlyphClass,
     /// The fill codepoint (non-zero only for a fill glyph).
     pub block_char: u32,
 }

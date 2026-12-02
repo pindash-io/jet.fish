@@ -1,23 +1,26 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Rendering state: color resolution, palette, cursor shape/visibility, and
-//! image payloads.
+//! Rendering state.
+//!
+//! Color resolution, palette, cursor shape/visibility, and image payloads.
 
 use glam::USizeVec2;
 
-use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags};
-
+use jetfish_color::Palette;
 use jetfish_command::DefaultColor;
 use jetfish_globals::Bold;
 use jetfish_image::Image;
-use jetfish_log::log;
-use jetfish_protocol::{Attrs, Palette};
+use jetfish_style::Attrs;
+use log::info;
+use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags};
 
 use crate::CellScreen;
 
-/// The kitty `U=1` placeholder character: the fg color encodes the image id
-/// and the underline color encodes the placement id.
+/// The kitty `U=1` placeholder character.
+///
+/// The fg color encodes the image id and the underline color encodes the
+/// placement id.
 const IMAGE_PLACEHOLDER: char = '\u{10EEEE}';
 
 impl CellScreen {
@@ -36,11 +39,14 @@ impl CellScreen {
     /// not O(cells).
     pub fn has_blink(&self) -> bool {
         self.styles.iter().any(|a| {
-            a.flags().intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
+            a.flags()
+                .intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
         })
     }
 
-    /// The DECSCUSR cursor shape: 0 = block, 1 = bar, 2 = underline.
+    /// The DECSCUSR cursor shape.
+    ///
+    /// 0 = block, 1 = bar, 2 = underline.
     #[must_use]
     pub fn cursor_shape(&self) -> CursorStyle {
         self.buf.cursor_shape
@@ -57,8 +63,10 @@ impl CellScreen {
         self.pen.underline_color()
     }
 
-    /// The pen as stored in cells: the packed [`Attrs`] (fg / bg / flags /
-    /// underline style / underline color in one value).
+    /// The pen as stored in cells.
+    ///
+    /// The packed [`Attrs`] (fg / bg / flags / underline style / underline
+    /// color in one value).
     #[must_use]
     pub fn pen_attrs(&self) -> Attrs {
         self.pen
@@ -80,41 +88,28 @@ impl CellScreen {
         self.active_palette().get(ColorId::from(index)).unwrap_or(0)
     }
 
-    /// Resolve a cell's effective foreground: `Default` → the screen's
-    /// default fg, `Indexed` → the palette, then SGR 7 inverse swaps fg/bg
-    /// and SGR 2/8 (faint/invisible) blend toward the background.
+    /// Resolves a cell's effective foreground.
+    ///
+    /// `Default` → the screen's default fg, `Indexed` → the palette, then SGR
+    /// 7 inverse swaps fg/bg and SGR 2/8 (faint/invisible) blend toward the
+    /// background.
     #[must_use]
-    pub fn resolve_fg(
-        &self,
-        a: &Attrs,
-        default_fg: u32,
-        default_bg: u32,
-    ) -> u32 {
+    pub fn resolve_fg(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> u32 {
         self.resolve_pair(a, default_fg, default_bg).0
     }
 
-    /// Resolve a cell's effective background (see [`Self::resolve_fg`]).
+    /// Resolves a cell's effective background (see [`Self::resolve_fg`]).
     #[must_use]
-    pub fn resolve_bg(
-        &self,
-        a: &Attrs,
-        default_fg: u32,
-        default_bg: u32,
-    ) -> u32 {
+    pub fn resolve_bg(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> u32 {
         self.resolve_pair(a, default_fg, default_bg).1
     }
 
-    /// Both effective colors via [`jetfish_protocol::resolve_colors`]: DECSCNM
+    /// Both effective colors via [`jetfish_color::resolve_colors`]: DECSCNM
     /// reverse → bold→bright → palette → faint/invisible/inverse. Use this once,
     /// not `resolve_fg` + `resolve_bg`, which each run the palette lookup.
     #[must_use]
-    pub fn resolve_pair(
-        &self,
-        a: &Attrs,
-        default_fg: u32,
-        default_bg: u32,
-    ) -> (u32, u32) {
-        jetfish_protocol::resolve_colors(
+    pub fn resolve_pair(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> (u32, u32) {
+        jetfish_color::resolve_colors(
             self.active_palette(),
             a.to_style(),
             self.buf.flags.contains(TermFlags::REVERSE_COLORS),
@@ -141,8 +136,7 @@ impl CellScreen {
             let attrs = self.pen_attrs();
             let palette = self.palette_colors();
             let image_id = palette.rgb(attrs.fg());
-            let placement_id =
-                attrs.underline_color().map_or(0, |c| palette.rgb(c));
+            let placement_id = attrs.underline_color().map_or(0, |c| palette.rgb(c));
             (image_id, placement_id)
         };
         if self.buf.images.contains_key(&image_id) {
@@ -162,15 +156,15 @@ impl CellScreen {
             return true;
         }
         let anchor = USizeVec2::new(self.cursor.x, self.cursor.y);
-        let Some(image) = self.shared.image.parsers.materialize_placeholder(
-            image_id,
-            placement_id,
-            anchor,
-        ) else {
+        let Some(image) =
+            self.shared
+                .image
+                .parsers
+                .materialize_placeholder(image_id, placement_id, anchor)
+        else {
             // The image is unknown (e.g. a failed `t=f` conversion). Still
             // consume the cell: the U+10EEEE tofu must never render.
-            log!(
-                "image",
+            info!(target: "image",
                 "placeholder: image_id={image_id} placement_id={placement_id} has no image; blanking",
             );
             return true;

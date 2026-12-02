@@ -24,17 +24,15 @@ fn shape(features: Option<&str>, n: usize) -> f64 {
         let mut b = layout_cx.ranged_builder(font_context, text, 1.0, true);
         b.push_default(ff.clone());
         if let Some(f) = features {
-            b.push_default(StyleProperty::FontFeatures(
-                parley::FontFeatures::Source(std::borrow::Cow::Borrowed(f)),
-            ));
+            b.push_default(StyleProperty::FontFeatures(parley::FontFeatures::Source(
+                std::borrow::Cow::Borrowed(f),
+            )));
         }
-        b.push_default(StyleProperty::FontWeight(parley::FontWeight::new(
-            400.0,
-        )));
+        b.push_default(StyleProperty::FontWeight(parley::FontWeight::new(400.0)));
         b.push_default(StyleProperty::FontSize(14.0));
-        b.push_default(StyleProperty::LineHeight(
-            parley::LineHeight::Absolute(16.0),
-        ));
+        b.push_default(StyleProperty::LineHeight(parley::LineHeight::Absolute(
+            16.0,
+        )));
         b.push_default(StyleProperty::Brush(jetfish_text::ColorBrush::WHITE));
         let mut layout = parley::Layout::default();
         b.build_into(&mut layout, text);
@@ -55,8 +53,7 @@ fn shape(features: Option<&str>, n: usize) -> f64 {
 fn main() {
     let n = 3000;
     let full = shape(None, n);
-    let liga_off =
-        shape(Some("'liga' 0, 'calt' 0, 'clig' 0, 'dlig' 0, 'rlig' 0"), n);
+    let liga_off = shape(Some("'liga' 0, 'calt' 0, 'clig' 0, 'dlig' 0, 'rlig' 0"), n);
     let kern_mark_off = shape(
         Some(
             "'liga' 0, 'calt' 0, 'clig' 0, 'dlig' 0, 'rlig' 0, 'kern' 0, 'mark' 0, 'mkmk' 0, 'ccmp' 0",

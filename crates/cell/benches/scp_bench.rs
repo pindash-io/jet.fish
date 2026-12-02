@@ -6,10 +6,12 @@
 
 use criterion::{Criterion, black_box, criterion_group, criterion_main};
 
-use jetfish_cell::bench_term;
 use jetfish_engine::Rendering;
+use jetfish_term::bench_term;
 
-/// Benchmark the `SCP` progress-bar update: `\r` + text + `CSI K` + layout.
+/// Benchmark the `SCP` progress-bar update.
+///
+/// `\r` + text + `CSI K` + layout.
 fn bench_scp(c: &mut Criterion) {
     let mut group = c.benchmark_group("scp_render");
     group.bench_function("progress_update", |b| {

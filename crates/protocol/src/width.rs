@@ -6,10 +6,9 @@
 // Re-exported from `vtty_width`, the width model's source of truth, so the line
 // and cell screens share one implementation.
 pub use vtty_width::{
-    EmojiTrace, SplitBoundaries, cell_col_byte_ceil_from_widths,
-    cell_col_byte_from_widths, cell_width, cell_width_sum, cell_widths,
-    classify_cell, grapheme_end_from_widths, grapheme_tail_end_from_widths,
-    splice_offset, split_widths, wrap_width,
+    EmojiTrace, SplitBoundaries, cell_col_byte_ceil_from_widths, cell_col_byte_from_widths,
+    cell_width, cell_width_sum, cell_widths, classify_cell, grapheme_end_from_widths,
+    grapheme_tail_end_from_widths, splice_offset, split_widths, wrap_width,
 };
 
 /// The byte offset just past the trailing width-0 marks at `byte`. Widths
@@ -20,11 +19,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
     grapheme_tail_end_from_widths(text, &cell_widths(text), byte)
 }
 
-// The walkers take per-char widths so both width sources (whole-text and
-// split-DSA) share one implementation.
-
 /// Display cell width of a char (wide/CJK = 2, else 1), 0 for control chars.
-/// Delegates to [`crate::width::cell_width`].
 #[must_use]
 #[inline]
 pub fn char_cell_width(c: char) -> usize {
@@ -40,8 +35,9 @@ pub fn line_cell_width(line: &str) -> usize {
     cell_width_sum(line)
 }
 
-/// Byte offset of a cell column, clamped to the line end (floor semantics:
-/// a wide char's second cell maps to its start).
+/// Byte offset of a cell column, clamped to the line end (floor semantics.
+///
+/// A wide char's second cell maps to its start).
 #[must_use]
 #[inline]
 pub fn cell_col_byte(line: &str, cell_col: usize) -> usize {
@@ -64,8 +60,10 @@ pub(crate) fn row_cell_char(text: &str, col: usize) -> Option<char> {
     None
 }
 
-/// DECRQCRA (`CSI … * y`) rectangle checksum: the sum of every cell's codepoint
-/// (blank or past-end = 32), masked to 16 bits, matching xterm's `checksumExtension`.
+/// DECRQCRA (`CSI … * y`) rectangle checksum.
+///
+/// The sum of every cell's codepoint (blank or past-end = 32), masked to 16
+/// bits, matching xterm's `checksumExtension`.
 #[must_use]
 #[inline]
 pub fn decrcra_checksum(

@@ -2,16 +2,18 @@
 
 <!-- cargo-rdme start -->
 
-Text to GPU glyphs: `parley` shapes the line, `skrifa` measures the font,
-`glifo` owns the glyph atlas, and `vello_cpu` rasterizes into it.
+Font, glyph raster, and the glyph atlas.
+
+`parley` shapes the line, `skrifa` measures the font, `glifo` owns the
+glyph atlas, and `vello_cpu` rasterizes into it.
 
 Some key types are:
 
 - `FontManager` is the process-wide parley font database and the metrics.
 - `Raster` is the glyph atlas and the drain that fills it.
-- `collect_glyph_runs` turns a parley line into glyph runs.
-- `Primitive` is what a laid-out line becomes: glyph, image, or shape.
-
+- `GlyphRunInfo` is a positioned run's cell-aware metadata.
+- `jetfish_primitive::Primitive` is what a laid-out line becomes: glyph,
+image, or shape.
 <!-- cargo-rdme end -->
 
 ## License
@@ -23,3 +25,4 @@ Licensed under either of
 - MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
+

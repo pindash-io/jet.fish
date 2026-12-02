@@ -6,12 +6,10 @@
 
 use std::time::Duration;
 
-use criterion::{
-    BatchSize, Criterion, black_box, criterion_group, criterion_main,
-};
+use criterion::{BatchSize, Criterion, black_box, criterion_group, criterion_main};
 
-use jetfish_cell::{CellTerm, bench_term};
 use jetfish_engine::Lifecycle;
+use jetfish_term::{CellTerm, bench_term};
 
 fn poll_until_bump(ct: &mut CellTerm, step: Duration) {
     let target = ct.layout_generation().wrapping_add(1);

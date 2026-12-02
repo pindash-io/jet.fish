@@ -3,22 +3,22 @@
 
 use super::*;
 
-/// The cooked-output newline contract: `OPOST | ONLCR` maps the shell's bare
-/// `\n` to `\r\n` (column 0); raw-mode TUIs clear onlcr themselves.
+/// The cooked-output newline contract.
+///
+/// `OPOST | ONLCR` maps the shell's bare `\n` to `\r\n` (column 0); raw-mode
+/// TUIs clear onlcr themselves.
 #[test]
 fn sane_termios_enables_cooked_output() {
     // Skip (not fail) when the OS has no PTY: sandboxed CI/agents
     // without /dev/ptmx return ENXIO from `openpt`.
     let Ok(master) = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY) else {
-        eprintln!("no pseudo-terminal available; skipping");
+        println!("no pseudo-terminal available; skipping");
         return;
     };
     grantpt(&master).unwrap();
     unlockpt(&master).unwrap();
     let slave_path = ptsname(&master, Vec::new()).unwrap();
-    let slave =
-        open(&slave_path, OFlags::RDWR | OFlags::NOCTTY, Mode::empty())
-            .unwrap();
+    let slave = open(&slave_path, OFlags::RDWR | OFlags::NOCTTY, Mode::empty()).unwrap();
 
     let mut t = tcgetattr(&slave).unwrap();
     apply_sane_termios(&mut t);
@@ -46,7 +46,8 @@ fn sane_termios_enables_cooked_output() {
         "the kernel must echo typed bytes (Linux bash relies on it)"
     );
     assert!(
-        t.control_modes.contains(ControlModes::CREAD | ControlModes::HUPCL),
+        t.control_modes
+            .contains(ControlModes::CREAD | ControlModes::HUPCL),
         "receiver enabled and hangup-on-close set"
     );
 }
@@ -109,10 +110,7 @@ fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     // Reap the shell: `drain_master` returned at its EOF (the shell exited),
     // so this only needs one non-blocking wait to collect the zombie.
     if let Some(pid) = rustix::process::Pid::from_raw(child as i32) {
-        let _ = rustix::process::waitpid(
-            Some(pid),
-            rustix::process::WaitOptions::NOHANG,
-        );
+        let _ = rustix::process::waitpid(Some(pid), rustix::process::WaitOptions::NOHANG);
     }
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -131,11 +129,10 @@ fn resolve_working_directory_keeps_a_live_directory() {
 #[test]
 fn resolve_working_directory_falls_back_to_home_for_missing() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
-        eprintln!("no usable $HOME; skipping");
+        println!("no usable $HOME; skipping");
         return;
     };
-    let missing = std::env::temp_dir()
-        .join(format!("jetfish-missing-{}", std::process::id()));
+    let missing = std::env::temp_dir().join(format!("jetfish-missing-{}", std::process::id()));
     assert_eq!(
         resolve_working_directory(Some(&missing)).as_deref(),
         Some(home.as_path())
@@ -145,7 +142,7 @@ fn resolve_working_directory_falls_back_to_home_for_missing() {
 #[test]
 fn resolve_working_directory_defaults_to_home() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
-        eprintln!("no usable $HOME; skipping");
+        println!("no usable $HOME; skipping");
         return;
     };
     assert_eq!(
@@ -154,15 +151,16 @@ fn resolve_working_directory_defaults_to_home() {
     );
 }
 
-/// OSC 7 cwd support: a child spawned with a directory starts there.
+/// OSC 7 cwd support.
+///
+/// A child spawned with a directory starts there.
 #[test]
 fn spawn_honors_cwd() {
-    let dir = std::env::temp_dir()
-        .join(format!("jetfish-cwd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jetfish-cwd-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let Some(text) = spawn_pwd(Some(&dir)) else {
         let _ = std::fs::remove_dir_all(&dir);
-        eprintln!("no pseudo-terminal available; skipping");
+        println!("no pseudo-terminal available; skipping");
         return;
     };
     let _ = std::fs::remove_dir_all(&dir);
@@ -177,11 +175,11 @@ fn spawn_honors_cwd() {
 #[test]
 fn spawn_defaults_to_home_when_no_cwd() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
-        eprintln!("no usable $HOME; skipping");
+        println!("no usable $HOME; skipping");
         return;
     };
     let Some(text) = spawn_pwd(None) else {
-        eprintln!("no pseudo-terminal available; skipping");
+        println!("no pseudo-terminal available; skipping");
         return;
     };
     assert!(
@@ -194,13 +192,12 @@ fn spawn_defaults_to_home_when_no_cwd() {
 #[test]
 fn spawn_falls_back_to_home_when_cwd_missing() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
-        eprintln!("no usable $HOME; skipping");
+        println!("no usable $HOME; skipping");
         return;
     };
-    let missing = std::env::temp_dir()
-        .join(format!("jetfish-missing-{}", std::process::id()));
+    let missing = std::env::temp_dir().join(format!("jetfish-missing-{}", std::process::id()));
     let Some(text) = spawn_pwd(Some(&missing)) else {
-        eprintln!("no pseudo-terminal available; skipping");
+        println!("no pseudo-terminal available; skipping");
         return;
     };
     assert!(
@@ -241,13 +238,14 @@ fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
         .map(|o| o.stdout)
         .unwrap_or_default();
     let restore = || {
-        let _ = Command::new("pbcopy").stdin(Stdio::piped()).spawn().and_then(
-            |mut c| {
+        let _ = Command::new("pbcopy")
+            .stdin(Stdio::piped())
+            .spawn()
+            .and_then(|mut c| {
                 use std::io::Write;
                 c.stdin.as_mut().unwrap().write_all(&saved)?;
                 c.wait()
-            },
-        );
+            });
     };
 
     // The nerd branch icon U+E0A0, 3 UTF-8 bytes.
@@ -261,7 +259,10 @@ fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
         use std::io::Write;
         child.stdin.as_mut().unwrap().write_all(input).unwrap();
         child.wait().unwrap();
-        Command::new("pbpaste").output().map(|o| o.stdout).unwrap_or_default()
+        Command::new("pbpaste")
+            .output()
+            .map(|o| o.stdout)
+            .unwrap_or_default()
     };
 
     // C locale: the documented mojibake (U+E0A0 → ÓÇ†).

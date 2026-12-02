@@ -1,17 +1,19 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Input protocol state: mouse-tracking and keyboard modes the window reads
-//! to encode events.
+//! Input protocol state.
+//!
+//! Mouse-tracking and keyboard modes the window reads to encode events.
 
+use jetfish_shell::State as _;
 use vtty::{MouseButton, TermFlags};
-
-use jetfish_screen::State as _;
 
 use crate::CellScreen;
 
 impl CellScreen {
-    /// The SCP character path (`CSI Ps sp k`): 0 default, 1 ltr, 2 rtl.
+    /// The SCP character path (`CSI Ps sp k`).
+    ///
+    /// 0 default, 1 ltr, 2 rtl.
     #[must_use]
     pub fn char_path(&self) -> u8 {
         self.char_path

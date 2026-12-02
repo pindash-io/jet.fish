@@ -16,8 +16,7 @@ fn dcs_codec() {
     );
 
     // XTGETTCAP (`DCS + q <hex> st`).
-    let dcs =
-        Dcs::new(SmallVec::new(), 0, vec![b'+'], b'q', b"524742".to_vec());
+    let dcs = Dcs::new(SmallVec::new(), 0, vec![b'+'], b'q', b"524742".to_vec());
     assert_eq!(dcs.clone().encode().as_ref(), b"\x1bP+q524742\x1b\\");
     assert_eq!(
         dcs.decode(),
@@ -29,6 +28,9 @@ fn dcs_codec() {
     assert_eq!(dcs.clone().encode().as_ref(), b"\x1bP=1s\x1b\\");
     assert_eq!(
         dcs.decode(),
-        Some(Command::SetMode { mode: TermFlags::SYNC_OUTPUT, on: true })
+        Some(Command::SetMode {
+            mode: TermFlags::SYNC_OUTPUT,
+            on: true
+        })
     );
 }

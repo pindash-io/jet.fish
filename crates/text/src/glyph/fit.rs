@@ -6,7 +6,7 @@
 use glam::{U16Vec2, Vec2};
 
 use super::fill::FillScale;
-use super::kind::GlyphKind;
+use super::kind::GlyphClass;
 
 /// How a glyph's ink fits its cell box: the CSS `object-fit` analogue.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -34,12 +34,7 @@ impl GlyphFit {
     /// box; `Fill` and `None` are 1.0 (`Fill` offsets instead).
     #[must_use]
     #[inline]
-    pub(crate) const fn scale(
-        self,
-        cells: u8,
-        cell: Vec2,
-        slot: U16Vec2,
-    ) -> f32 {
+    pub(crate) const fn scale(self, cells: u8, cell: Vec2, slot: U16Vec2) -> f32 {
         let w = (cells as f32).max(1.0) * cell.x / (slot.x as f32).max(1.0);
         let h = cell.y / (slot.y as f32).max(1.0);
         match self {
@@ -84,13 +79,17 @@ pub(crate) enum VAlign {
     Baseline,
     /// Pin to the cell top (the shade blocks).
     Block,
-    /// A combining mark: anchored at its natural position, above-marks
-    /// lifted to the base's top.
+    /// A combining mark.
+    ///
+    /// Anchored at its natural position, above-marks lifted to the base's
+    /// top.
     Mark,
 }
 
-/// A rasterized glyph's rendering mode: the fit + the alignment (the CSS
-/// `object-fit` + `object-position` analogue).
+/// A rasterized glyph's rendering mode.
+///
+/// The fit + the alignment (the CSS `object-fit` + `object-position`
+/// analogue).
 #[derive(Clone, Copy)]
 pub(crate) struct GlyphMode {
     pub(crate) fit: GlyphFit,
@@ -99,12 +98,14 @@ pub(crate) struct GlyphMode {
 }
 
 impl GlyphMode {
-    /// The mode for a glyph kind: the fit and the placement are never
-    /// independent, so the three axes are decided here and nowhere else.
+    /// The mode for a glyph kind.
+    ///
+    /// The fit and the placement are never independent, so the three axes are
+    /// decided here and nowhere else.
     #[must_use]
-    pub(crate) const fn new(kind: GlyphKind, cells: u8) -> Self {
+    pub(crate) const fn new(kind: GlyphClass, cells: u8) -> Self {
         match kind {
-            GlyphKind::Emoji => Self {
+            GlyphClass::Emoji => Self {
                 fit: GlyphFit::contain(crate::config::EMOJI_CELL_INSET),
                 h: HAlign::Center {
                     cells: if cells == 0 { 1 } else { cells },
@@ -112,32 +113,38 @@ impl GlyphMode {
                 },
                 v: VAlign::Center,
             },
-            GlyphKind::Fill => Self {
+            GlyphClass::Fill => Self {
                 fit: GlyphFit::Fill,
                 h: HAlign::Block,
                 v: VAlign::Block,
             },
-            GlyphKind::Icon => Self {
+            GlyphClass::Icon => Self {
                 fit: GlyphFit::ScaleDown,
-                h: HAlign::Center { cells: 1, snap: false },
+                h: HAlign::Center {
+                    cells: 1,
+                    snap: false,
+                },
                 v: VAlign::Center,
             },
-            GlyphKind::Powerline => Self {
+            GlyphClass::Powerline => Self {
                 fit: GlyphFit::UniformHeight,
                 h: HAlign::Bearing,
                 v: VAlign::Center,
             },
-            GlyphKind::Mark => Self {
+            GlyphClass::Mark => Self {
                 fit: GlyphFit::None,
-                h: HAlign::Center { cells: 1, snap: true },
+                h: HAlign::Center {
+                    cells: 1,
+                    snap: true,
+                },
                 v: VAlign::Mark,
             },
-            GlyphKind::Wide => Self {
+            GlyphClass::Wide => Self {
                 fit: GlyphFit::None,
                 h: HAlign::Center { cells, snap: false },
                 v: VAlign::Baseline,
             },
-            GlyphKind::Text => Self {
+            GlyphClass::Text => Self {
                 fit: GlyphFit::None,
                 h: HAlign::Bearing,
                 v: VAlign::Baseline,
@@ -148,10 +155,7 @@ impl GlyphMode {
 
 impl GlyphMode {
     /// The fill's scale for the rect-drawn kinds.
-    pub(crate) fn fill(
-        self,
-        query: impl FnOnce() -> Option<FillScale>,
-    ) -> Option<FillScale> {
+    pub(crate) fn fill(self, query: impl FnOnce() -> Option<FillScale>) -> Option<FillScale> {
         match self.fit {
             GlyphFit::Fill => query(),
             _ => None,
@@ -159,12 +163,7 @@ impl GlyphMode {
     }
 
     /// The ink scale, with the powerline fit's ink height from the callback.
-    pub(crate) fn scale(
-        self,
-        cell: Vec2,
-        slot: U16Vec2,
-        ink_height: impl FnOnce() -> f32,
-    ) -> f32 {
+    pub(crate) fn scale(self, cell: Vec2, slot: U16Vec2, ink_height: impl FnOnce() -> f32) -> f32 {
         match self.fit {
             GlyphFit::UniformHeight => cell.y / ink_height().max(1.0),
             fit => fit.scale(self.h.span(), cell, slot),

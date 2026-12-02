@@ -3,12 +3,11 @@
 
 //! SGR: the pen each code sets, and the fg/bg it resolves to.
 
-use vtty::blend_faint;
-use vtty::{ColorId, CursorStyle, Parser, UnderlineStyle};
-
+use jetfish_color::base16::base16_palette;
 use jetfish_command::DefaultColor;
 use jetfish_globals::Bold;
-use jetfish_protocol::base16::base16_palette;
+use vtty::blend_faint;
+use vtty::{ColorId, CursorStyle, Parser, UnderlineStyle};
 
 use super::*;
 
@@ -152,10 +151,7 @@ fn sgr_58_underline_color_is_stored_per_cell() {
     let cells = s.visible_cells_at(0);
     for c in &cells {
         assert_eq!(c.attrs(&s.styles).underline_color(), Some(ColorId(196)));
-        assert_eq!(
-            c.attrs(&s.styles).underline_style(),
-            UnderlineStyle::Single
-        );
+        assert_eq!(c.attrs(&s.styles).underline_style(), UnderlineStyle::Single);
         assert!(c.attrs(&s.styles).underline());
     }
     // Clearing the color (59) keeps the underline but drops the color.
@@ -208,8 +204,7 @@ fn sgr_direct_color_skips_colorspace_param() {
 
 #[test]
 fn chalk_colors_fixture_is_fully_parsed() {
-    let bytes =
-        include_bytes!("../../../../assets/fixtures/cell/chalk/colors.txt");
+    let bytes = include_bytes!("../../../../assets/fixtures/cell/chalk/colors.txt");
     let (mut screen, mut parser) = fresh(80);
     parser.advance(&mut screen, bytes);
     screen.flush();
@@ -273,12 +268,24 @@ fn sgr_underline_styles() {
         let cells = s.visible_cells_at(0);
         cells[0].attrs(&s.styles)
     };
-    assert_eq!(attrs(b"\x1b[4:2mX").underline_style(), UnderlineStyle::Double);
-    assert_eq!(attrs(b"\x1b[4:3mX").underline_style(), UnderlineStyle::Curly);
-    assert_eq!(attrs(b"\x1b[4:5mX").underline_style(), UnderlineStyle::Dashed);
+    assert_eq!(
+        attrs(b"\x1b[4:2mX").underline_style(),
+        UnderlineStyle::Double
+    );
+    assert_eq!(
+        attrs(b"\x1b[4:3mX").underline_style(),
+        UnderlineStyle::Curly
+    );
+    assert_eq!(
+        attrs(b"\x1b[4:5mX").underline_style(),
+        UnderlineStyle::Dashed
+    );
     // Plain `4` is single, `21` is double, `24` clears.
     assert_eq!(attrs(b"\x1b[4mX").underline_style(), UnderlineStyle::Single);
-    assert_eq!(attrs(b"\x1b[21mX").underline_style(), UnderlineStyle::Double);
+    assert_eq!(
+        attrs(b"\x1b[21mX").underline_style(),
+        UnderlineStyle::Double
+    );
     let off = attrs(b"\x1b[24mX");
     assert_eq!(off.underline_style(), UnderlineStyle::None);
     assert!(!off.underline());
@@ -295,7 +302,10 @@ fn color_stack_push_pop() {
 
 #[test]
 fn osc10_11_12_set_default_colors() {
-    let s = parse(b"\x1b]10;rgb:ff/00/00\x1b\\\x1b]11;#00ff00\x1b\\\x1b]12;rgb:00/00/ff\x1b\\", 80);
+    let s = parse(
+        b"\x1b]10;rgb:ff/00/00\x1b\\\x1b]11;#00ff00\x1b\\\x1b]12;rgb:00/00/ff\x1b\\",
+        80,
+    );
     assert_eq!(s.default_color(DefaultColor::Foreground), Some(0xff0000ff));
     assert_eq!(s.default_color(DefaultColor::Background), Some(0x00ff00ff));
     assert_eq!(s.default_color(DefaultColor::Cursor), Some(0x0000ffff));
@@ -331,8 +341,7 @@ fn osc110_117_119_reset_colors() {
 #[test]
 fn osc21_set_query_reset() {
     // Set the foreground + a palette entry, then query them back.
-    let mut s =
-        parse(b"\x1b]21;foreground=rgb:ff/00/00;7=rgb:00/ff/00\x1b\\", 80);
+    let mut s = parse(b"\x1b]21;foreground=rgb:ff/00/00;7=rgb:00/ff/00\x1b\\", 80);
     assert_eq!(s.default_color(DefaultColor::Foreground), Some(0xff0000ff));
     assert_eq!(resolve(&s, ColorId(7)), 0x00ff00ff);
 
@@ -391,7 +400,7 @@ fn sgr_leading_empty_param_means_reset() {
 
 #[test]
 fn osc11_background_query_doubled_hex() {
-    // lipgloss's `BackgroundColor` queries `OSC 11;?` for adaptive colours;
+    // lipgloss's `BackgroundColor` queries `OSC 11;?` for adaptive colors;
     // the reply uses the X11 doubled-hex form (`XParseColor`-compatible).
     let mut s = CellScreen::new(Grid::new(80, 0));
     send(&mut s, b"\x1b]11;#ff0000\x1b\\\x1b]11;?\x07");

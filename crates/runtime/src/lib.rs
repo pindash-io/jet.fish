@@ -1,7 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Terminal runtime: engine shell, PTY reader thread, input encoding.
+//! The terminal runtime, providing a generic term shell, the PTY reader thread
+//! and input encoding.
+
+#![deny(missing_docs)]
+#![expect(
+    clippy::cast_possible_wrap,
+    reason = "Fixed-size coordinate and index casts are bounded by the grid or buffer they address"
+)]
 
 pub mod pty;
 pub mod term;

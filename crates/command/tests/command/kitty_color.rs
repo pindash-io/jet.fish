@@ -23,7 +23,10 @@ fn parse_query_set_reset_dynamic() {
                 rgb: Some(0xff00_00ff)
             },
             KittyColorOp::Reset(KittyColorKey::Background),
-            KittyColorOp::Set { key: KittyColorKey::Cursor, rgb: None },
+            KittyColorOp::Set {
+                key: KittyColorKey::Cursor,
+                rgb: None
+            },
             KittyColorOp::Query(KittyColorKey::Palette(255)),
             KittyColorOp::Unknown("unknown".into()),
         ]
@@ -47,7 +50,10 @@ fn encode_round_trip() {
             rgb: Some(0xff00_00ff),
         },
         KittyColorOp::Reset(KittyColorKey::Background),
-        KittyColorOp::Set { key: KittyColorKey::Cursor, rgb: None },
+        KittyColorOp::Set {
+            key: KittyColorKey::Cursor,
+            rgb: None,
+        },
         KittyColorOp::Query(KittyColorKey::Palette(255)),
         KittyColorOp::Unknown("nonsense".into()),
     ];
@@ -89,7 +95,10 @@ fn resolve_maps_keys() {
         bg: 0x33_44_55_ff,
         cursor: 0x66_77_88_ff,
     };
-    let highlight = Highlight { fg: Some(0x99_aa_bb_ff), bg: None };
+    let highlight = Highlight {
+        fg: Some(0x99_aa_bb_ff),
+        bg: None,
+    };
     let mut palette = Palette::new();
     palette.set_entry(7, 0x12_34_56_ff);
     assert_eq!(

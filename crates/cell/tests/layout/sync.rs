@@ -1,11 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Viewport sync across a TUI exit: raw line counts, blank rows, resize.
-
-use super::*;
+//! Viewport sync across a TUI exit.
+//!
+//! Raw line counts, blank rows, resize.
 
 use jetfish_protocol::HashMap;
+
+use super::*;
 
 /// zi's makeSpace scrolls the prompt up by pushing trailing blank rows; the
 /// exit must not trim them (that re-anchors the shell prompt back to the
@@ -15,7 +17,9 @@ fn view_range_keeps_makespace_blanks_across_tui_exit() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 24));
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -68,7 +72,9 @@ fn resize_keeps_cursor_anchored_across_tui_exit() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 24));
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -112,7 +118,9 @@ fn raw_full_height_counts_csi_j_blanked_rows() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(5);
@@ -143,7 +151,9 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -164,7 +174,7 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -178,10 +188,8 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -191,7 +199,7 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -209,22 +217,24 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
     std::thread::sleep(std::time::Duration::from_millis(20));
     let _ = ct.poll().unwrap(); // debounce elapsed → bumps layout_gen
     let before = layout_glyphs(&mut ct, width);
-    let masks_before: Vec<_> =
-        before.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks_before: Vec<_> = before
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(masks_before.len(), 1, "un-inverted `...` is one ligature");
 
     // pi redraws the line with its in-app selection: two inverted dots,
     // wrapped in DEC 2026 synchronized output + cursor move + erase line.
-    tx.send(
-        b"\x1b[?2026h\x1b[1;1H\x1b[2K\x1b[7m..\x1b[27m.\x1b[?2026l".to_vec(),
-    )
-    .unwrap();
+    tx.send(b"\x1b[?2026h\x1b[1;1H\x1b[2K\x1b[7m..\x1b[27m.\x1b[?2026l".to_vec())
+        .unwrap();
     let _ = ct.poll().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(20));
     let _ = ct.poll().unwrap(); // debounce elapsed → bumps layout_gen
     let after = layout_glyphs(&mut ct, width);
-    let masks_after: Vec<_> =
-        after.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks_after: Vec<_> = after
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks_after.len(),
         2,
@@ -241,7 +251,9 @@ fn sync_end_bumps_layout_immediately() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -265,7 +277,7 @@ fn sync_end_bumps_layout_immediately() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -279,10 +291,8 @@ fn sync_end_bumps_layout_immediately() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -292,7 +302,7 @@ fn sync_end_bumps_layout_immediately() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -325,7 +335,9 @@ fn alt_resize_burst_frames_like_sync() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(24);
@@ -349,7 +361,7 @@ fn alt_resize_burst_frames_like_sync() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -363,10 +375,8 @@ fn alt_resize_burst_frames_like_sync() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -376,7 +386,7 @@ fn alt_resize_burst_frames_like_sync() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -395,7 +405,11 @@ fn alt_resize_burst_frames_like_sync() {
     tx.send(b"\x1b[2J\x1b[2J".to_vec()).unwrap();
     tx.send(vec![b'X'; 128]).unwrap();
     let _ = ct.poll().unwrap();
-    assert_eq!(ct.layout_generation(), 0, "the burst must not bump mid-frame");
+    assert_eq!(
+        ct.layout_generation(),
+        0,
+        "the burst must not bump mid-frame"
+    );
 
     // The quiet gap settles the frame and bumps once.
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -405,7 +419,10 @@ fn alt_resize_burst_frames_like_sync() {
         1,
         "the settle closes the implicit frame"
     );
-    assert!(!ct.framed_output_active(), "the frame ends after the settle");
+    assert!(
+        !ct.framed_output_active(),
+        "the frame ends after the settle"
+    );
 }
 
 /// A `?2026` alt TUI (nvim) redraws on SIGWINCH, but the gap between the
@@ -417,7 +434,9 @@ fn sync_alt_resize_arms_the_implicit_frame() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(24);
@@ -449,7 +468,9 @@ fn alt_sync_status_survives_a_non_sync_banner() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(24);
@@ -475,22 +496,28 @@ fn alt_sync_status_survives_a_non_sync_banner() {
     // btop's "too small" banner: no `?2026`.
     tx.send(b"\x1b[2Jtoo small".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
-    assert!(ct.0.extend.saw_sync, "a non-sync banner must not clear saw_sync");
+    assert!(
+        ct.0.extend.saw_sync,
+        "a non-sync banner must not clear saw_sync"
+    );
 
     // The resize arms the implicit frame, held until the next redraw lands.
     ct.resize(glam::Vec2::new(cw * 11.0, cell_h * 24.0));
     assert!(ct.framed_output_active(), "a sync TUI arms the frame");
 }
 
-/// A MAIN-screen TUI (fzf/zi) emits its erase and draw as two syncs: the
-/// draw's `?2026 l` lands in its own chunk, and that split frame end must
+/// A MAIN-screen TUI (fzf/zi) emits its erase and draw as two syncs.
+///
+/// The draw's `?2026 l` lands in its own chunk, and that split frame end must
 /// bump immediately (the draw is the complete frame).
 #[test]
 fn main_screen_sync_end_bumps_immediately() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -511,7 +538,7 @@ fn main_screen_sync_end_bumps_immediately() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -525,10 +552,8 @@ fn main_screen_sync_end_bumps_immediately() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -538,7 +563,7 @@ fn main_screen_sync_end_bumps_immediately() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -572,7 +597,9 @@ fn main_screen_self_contained_sync_waits_for_settle() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -593,7 +620,7 @@ fn main_screen_self_contained_sync_waits_for_settle() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -605,15 +632,12 @@ fn main_screen_self_contained_sync_waits_for_settle() {
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
             // Point the throttle into the past so it would fire if the sync
             // gate did not suppress it.
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -623,7 +647,7 @@ fn main_screen_self_contained_sync_waits_for_settle() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -652,7 +676,9 @@ fn main_screen_sync_draw_bumps_immediately() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -673,7 +699,7 @@ fn main_screen_sync_draw_bumps_immediately() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -683,15 +709,12 @@ fn main_screen_sync_draw_bumps_immediately() {
             first_call: false,
             pending_raster: false,
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -701,7 +724,7 @@ fn main_screen_sync_draw_bumps_immediately() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -735,7 +758,9 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -756,7 +781,7 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -766,15 +791,12 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
             first_call: false,
             pending_raster: false,
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -784,7 +806,7 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -805,8 +827,8 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
     let _ = ct.poll().unwrap();
     assert_eq!(
         ct.layout_generation(),
-        2,
-        "a self-contained sync after recent data bumps immediately"
+        1,
+        "the alt-enter waits for the settle; the sync bumps immediately"
     );
 }
 
@@ -818,7 +840,9 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -839,7 +863,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -849,15 +873,12 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
             first_call: false,
             pending_raster: false,
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -867,7 +888,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -885,8 +906,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
 
     // The list half arrives after a quiet gap (yazi navigation): the leading
     // clear is `QUIET_BEFORE`, so it settles instead of bumping.
-    ct.0.last_data =
-        std::time::Instant::now() - std::time::Duration::from_millis(100);
+    ct.0.last_data = std::time::Instant::now() - std::time::Duration::from_millis(100);
     let mut clear = b"\x1b[?2026h".to_vec();
     clear.extend(std::iter::repeat_n(b' ', 200));
     clear.extend(b"\x1b[?2026l");
@@ -912,15 +932,18 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     );
 }
 
-/// An OSC 0/2 title chunk changes no cell, no cursor, and no buffer switch:
-/// it must not arm the debounce and re-present the stale frame (the yazi
+/// An OSC 0/2 title chunk changes no cell, no cursor, and no buffer switch.
+///
+/// It must not arm the debounce and re-present the stale frame (the yazi
 /// title flicker). The following content chunk still bumps.
 #[test]
 fn osc_title_does_not_bump_layout() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -941,7 +964,7 @@ fn osc_title_does_not_bump_layout() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -951,15 +974,12 @@ fn osc_title_does_not_bump_layout() {
             first_call: false,
             pending_raster: false,
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -969,7 +989,7 @@ fn osc_title_does_not_bump_layout() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -990,6 +1010,9 @@ fn osc_title_does_not_bump_layout() {
 
     tx.send(b"hello".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
+    // Interactive input coalesces on the settle: sleep it out, then poll.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 1, "content still bumps");
 }
 
@@ -1002,7 +1025,9 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -1023,7 +1048,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -1033,15 +1058,12 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
             first_call: false,
             pending_raster: false,
             last_atlas_gen: jetfish_text::Raster::shared().generation(),
-            last_relayout: std::time::Instant::now()
-                - std::time::Duration::from_millis(100),
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(100),
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -1051,7 +1073,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -1069,8 +1091,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
 
     // A self-contained sync after a quiet gap is `QUIET_BEFORE`: it settles
     // instead of bumping, so the sync gate stays armed.
-    ct.0.last_data =
-        std::time::Instant::now() - std::time::Duration::from_millis(100);
+    ct.0.last_data = std::time::Instant::now() - std::time::Duration::from_millis(100);
     let mut frame = b"\x1b[?2026h".to_vec();
     frame.extend(std::iter::repeat_n(b'X', 100));
     frame.extend(b"\x1b[?2026l");
@@ -1085,8 +1106,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
     // The throttle is armed (the last render is stale), but the following
     // no-data poll must not fire it: the sync gate persists via
     // `extend.saw_sync`.
-    ct.0.extend.last_relayout =
-        std::time::Instant::now() - std::time::Duration::from_millis(100);
+    ct.0.extend.last_relayout = std::time::Instant::now() - std::time::Duration::from_millis(100);
     let _ = ct.poll().unwrap();
     assert_eq!(
         ct.layout_generation(),
@@ -1100,11 +1120,13 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
 /// scroll) must release the hold so a later resize does not keep the bottom
 /// glue (the gap).
 #[test]
-fn post_tui_releases_on_non_sync_shell_output() {
+fn post_tui_holds_until_line_growth() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -1125,7 +1147,7 @@ fn post_tui_releases_on_non_sync_shell_output() {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -1139,10 +1161,8 @@ fn post_tui_releases_on_non_sync_shell_output() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -1152,7 +1172,7 @@ fn post_tui_releases_on_non_sync_shell_output() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -1169,10 +1189,16 @@ fn post_tui_releases_on_non_sync_shell_output() {
     let _ = ct.poll().unwrap();
     assert!(ct.0.extend.post_tui, "the TUI exit holds the anchor");
 
-    // The shell resumes without scrolling (spinner/prompt re-render).
+    // A prompt/spinner re-render in place keeps the hold: the makeSpace
+    // blanks stay so the view doesn't scroll back down.
     tx.send(b"hello".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
-    assert!(!ct.0.extend.post_tui, "non-sync shell output releases the hold");
+    assert!(ct.0.extend.post_tui, "in-place output keeps the hold");
+
+    // A new line scrolls: the hold releases.
+    tx.send(b"\r\n".to_vec()).unwrap();
+    let _ = ct.poll().unwrap();
+    assert!(!ct.0.extend.post_tui, "line growth releases the hold");
 }
 
 /// The MAIN-screen fzf/zi erase (a small self-contained sync) must not bump
@@ -1183,7 +1209,9 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -1199,15 +1227,14 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
         debounce: jetfish_runtime::Cadence::Idle,
         // Point `last_data` into the past so the settle would fire if the
         // `!sync_framed` gate did not suppress it.
-        last_data: std::time::Instant::now()
-            - std::time::Duration::from_millis(100),
+        last_data: std::time::Instant::now() - std::time::Duration::from_millis(100),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
         extend: CellTermExtend {
             font_context: test_font_context(),
             layout_cx: jetfish_text::Raster::shared().layout_context(),
             resources: jetfish_text::Raster::shared().resources(),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 family: Some(TEST_FAMILY.into()),
@@ -1221,10 +1248,8 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
             layout_cache: [None, None, None, None, None, None, None, None],
             line_layouts: HashMap::default(),
             line_glyphs: HashMap::default(),
-            archive: jetfish_cell::ScrollbackArchive {
-                db: Some(
-                    jetfish_scrollback::ScrollbackLog::open_unique().unwrap(),
-                ),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
                 line_count: 0,
                 disk_limit: i64::MAX,
             },
@@ -1234,7 +1259,7 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
             hover_hyperlink: None,
             hover_abs_line: 0,
             hover_col: 0,
-            selection: jetfish_cell::SelectionState::default(),
+            selection: jetfish_term::SelectionState::default(),
             prev_glyph_count: 0,
             last_winsize: None,
             pending_winsize: None,
@@ -1262,7 +1287,9 @@ fn viewport_start_line_matches_the_layout_viewport() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 24));
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -1303,4 +1330,138 @@ fn viewport_start_line_matches_the_layout_viewport() {
     let scroll = cell_h * 2.0;
     let _ = ct.layout(width, scroll, scroll + view_h);
     assert_eq!(ct.viewport_start_line(scroll), ct.0.extend.view_start);
+}
+
+/// A main-screen burst (shell echo + autosuggestion, a few ms apart) must
+/// coalesce into one interactive frame, not render per chunk. The throttle
+/// (frame-rate bound) fired before the settle and rendered the echo before
+/// the suggestion arrived — the input flash at the bottom.
+#[test]
+fn main_screen_interactive_burst_coalesces_on_the_settle() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(12, 0));
+    state.set_rows(24);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let (tx, rx) = mpsc::channel();
+    let mut ct = CellTerm(Term::<_, CellTermExtend> {
+        id: 0,
+        state,
+        parser: vtty::Parser::new(),
+        pty_rx: rx,
+        pty: std::fs::File::open("/dev/null").unwrap().into(),
+        child: 0,
+        debounce: jetfish_runtime::Cadence::Idle,
+        last_data: std::time::Instant::now(),
+        wake: Arc::new(Mutex::new(None)),
+        exited: Arc::new(AtomicBool::new(false)),
+        extend: CellTermExtend {
+            font_context: test_font_context(),
+            layout_cx: jetfish_text::Raster::shared().layout_context(),
+            resources: jetfish_text::Raster::shared().resources(),
+            font: jetfish_geometry::Font {
+                size: 14.0,
+                scale_factor: 2.0,
+                family: Some(TEST_FAMILY.into()),
+                ..Default::default()
+            },
+            layout_gen: 0,
+            first_call: false,
+            pending_raster: false,
+            last_atlas_gen: jetfish_text::Raster::shared().generation(),
+            // Old enough that the old throttle branch would have fired on the
+            // first chunk.
+            last_relayout: std::time::Instant::now() - std::time::Duration::from_millis(50),
+            layout_cache: [None, None, None, None, None, None, None, None],
+            line_layouts: HashMap::default(),
+            line_glyphs: HashMap::default(),
+            archive: jetfish_term::ScrollbackArchive {
+                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
+                line_count: 0,
+                disk_limit: i64::MAX,
+            },
+            scrollback_limit: 5_000,
+            view_start: 0,
+            activated: true,
+            hover_hyperlink: None,
+            hover_abs_line: 0,
+            hover_col: 0,
+            selection: jetfish_term::SelectionState::default(),
+            prev_glyph_count: 0,
+            last_winsize: None,
+            pending_winsize: None,
+            saw_sync: false,
+            signals: PollSignals::empty(),
+            post_tui: false,
+            frame_armed_at: None,
+        },
+    });
+
+    // Echo chunk, then the autosuggestion chunk a few ms later.
+    tx.send(b"echo".to_vec()).unwrap();
+    let _ = ct.poll().unwrap();
+    tx.send(b"suggestion".to_vec()).unwrap();
+    let _ = ct.poll().unwrap();
+    assert_eq!(
+        ct.layout_generation(),
+        0,
+        "the burst must not bump mid-burst"
+    );
+
+    // The interactive settle closes the burst and bumps once.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let _ = ct.poll().unwrap();
+    assert_eq!(
+        ct.layout_generation(),
+        1,
+        "the two-chunk burst must coalesce into one frame"
+    );
+}
+
+/// A cleared wrapped row (Ctrl+U) stays in the view, and its background is
+/// materialized so the bottom glue stays on the grid: Backspace must not
+/// scroll the view back down a row.
+#[test]
+fn cleared_wrapped_row_materializes_to_the_grid_bottom() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(12, 24));
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    for i in 0..30 {
+        parser.advance(&mut state, format!("l{i:03}\r\n").as_bytes());
+    }
+    // Cursor on the last content row, one blank (the cleared wrap) below it.
+    parser.advance(&mut state, b"\x1b[A");
+    state.flush();
+    assert_eq!(state.cursor_row(), 29);
+    assert_eq!(state.content_line_count(), 30);
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(12, 24),
+        glam::Vec2::new(cw, cell_h),
+        false,
+    );
+    let width = cw * 12.0;
+    let glyphs = layout_glyphs(&mut ct, width);
+    let bottom = glyphs
+        .iter()
+        .map(|g| g.pos().y + g.size().y)
+        .fold(0.0_f32, f32::max);
+    assert_eq!(
+        bottom,
+        24.0 * cell_h,
+        "the kept blank row must reach the grid bottom"
+    );
 }

@@ -1,4 +1,11 @@
-//! Cell placement in the layout: clipping on shrink, wide glyphs, cursor snapping.
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+//! Cell placement in the layout.
+//!
+//! Clipping on shrink, wide glyphs, cursor snapping.
+
+use jetfish_text::FontManager;
 
 use super::*;
 
@@ -11,7 +18,9 @@ fn alt_screen_shrink_clips_glyphs_to_the_new_width() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(25);
@@ -31,8 +40,10 @@ fn alt_screen_shrink_clips_glyphs_to_the_new_width() {
     // must not emit glyphs past the 40-cell grid.
     ct.resize(glam::Vec2::new(40.0 * cw, 25.0 * cell_h));
     let glyphs = layout_glyphs(&mut ct, 40.0 * cw);
-    let max_x =
-        glyphs.iter().map(|g| g.pos().x + g.size().x).fold(0.0_f32, f32::max);
+    let max_x = glyphs
+        .iter()
+        .map(|g| g.pos().x + g.size().x)
+        .fold(0.0_f32, f32::max);
     assert!(
         max_x <= 41.0 * cw,
         "alt shrink must clip glyphs to the new width, got max_x={max_x}"
@@ -47,7 +58,9 @@ fn alt_screen_shrink_clips_a_wide_glyph_at_the_boundary() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(25);
@@ -68,24 +81,29 @@ fn alt_screen_shrink_clips_a_wide_glyph_at_the_boundary() {
     );
     ct.resize(glam::Vec2::new(40.0 * cw, 25.0 * cell_h));
     let glyphs = layout_glyphs(&mut ct, 40.0 * cw);
-    let max_x =
-        glyphs.iter().map(|g| g.pos().x + g.size().x).fold(0.0_f32, f32::max);
+    let max_x = glyphs
+        .iter()
+        .map(|g| g.pos().x + g.size().x)
+        .fold(0.0_f32, f32::max);
     assert!(
         max_x <= 40.0 * cw + cw * 0.5,
         "a wide lead at the clipped boundary must not overhang, got max_x={max_x}"
     );
 }
 
-/// The cursor cannot sit on a wide glyph's second cell: a 2-cell ZWJ
-/// family (`x👨‍👩y`) with the cursor moved onto the woman's cell must draw
-/// the block over the whole family from its leading cell, not one cell
-/// right (which shifted the block onto the neighbour `y`).
+/// The cursor cannot sit on a wide glyph's second cell.
+///
+/// A 2-cell ZWJ family (`x👨‍👩y`) with the cursor moved onto the woman's cell
+/// must draw the block over the whole family from its leading cell, not one
+/// cell right (which shifted the block onto the neighbour `y`).
 #[test]
 fn cursor_on_wide_second_cell_snaps_to_glyph_start() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -108,9 +126,9 @@ fn cursor_on_wide_second_cell_snaps_to_glyph_start() {
     let glyphs = layout_glyphs(&mut ct, width);
     // The cursor block is the full-height solid. It must start at the
     // family's leading cell (col 1), spanning 2 cells, not at col 2.
-    let cursor = glyphs.iter().find(|g| {
-        is_solid(g) && g.size().y >= cell_h - 1.0 && g.size().x > cw
-    });
+    let cursor = glyphs
+        .iter()
+        .find(|g| is_solid(g) && g.size().y >= cell_h - 1.0 && g.size().x > cw);
     let Some(cursor) = cursor else {
         panic!("no full-height wide cursor solid found: {glyphs:?}");
     };
@@ -142,7 +160,9 @@ fn nvim_indent_bar_after_cursor_move_survives_focused_cursor() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -168,12 +188,7 @@ fn nvim_indent_bar_after_cursor_move_survives_focused_cursor() {
     // row top, so pos.y ≈ 33 with a 34px cell).
     let bar = glyphs
         .iter()
-        .find(|g| {
-            is_outline(g)
-                && g.pos().y > 20.0
-                && g.pos().y < 40.0
-                && g.size().y > 20.0
-        })
+        .find(|g| is_outline(g) && g.pos().y > 20.0 && g.pos().y < 40.0 && g.size().y > 20.0)
         .expect("indent │ mask glyph on row 1 must exist");
 
     // Gray ink (111;110;105), not the inverted behind/text color.
@@ -207,7 +222,9 @@ fn alt_screen_block_fill_uses_resolved_fg() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(1);
@@ -250,7 +267,9 @@ fn fzf_thumb_block_fill_matches_cell_grid() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(1);
@@ -304,7 +323,9 @@ fn fzf_thumb_pointer_draws_over_background() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(1);
@@ -343,16 +364,19 @@ fn fzf_thumb_pointer_draws_over_background() {
     );
 }
 
-/// Adjacent block-element rows must tile seamlessly: a `▌` on row N and
-/// row N+1 touch (no gap, no overlap). The block fill is anchored to the
-/// cell top, not the glyph's ink top: a fallback glyph's ink top sits
-/// above the line, which left a gap at the cell bottom.
+/// Adjacent block-element rows must tile seamlessly.
+///
+/// A `▌` on row N and row N+1 touch (no gap, no overlap). The block fill is
+/// anchored to the cell top, not the glyph's ink top: a fallback glyph's ink
+/// top sits above the line, which left a gap at the cell bottom.
 #[test]
 fn adjacent_block_fills_tile_seamlessly() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(3);
@@ -399,7 +423,9 @@ fn main_screen_block_fill_over_background() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(1);
@@ -442,8 +468,9 @@ fn main_screen_block_fill_over_background() {
     );
 }
 
-/// The blurred (unfocused) block cursor is a hollow outline: four thin
-/// solid edges, no fill, no text inversion.
+/// The blurred (unfocused) block cursor is a hollow outline.
+///
+/// Four thin solid edges, no fill, no text inversion.
 #[test]
 fn block_cursor_outline_draws_four_edges() {
     let fg = [1.0, 0.0, 0.0, 1.0];
@@ -455,7 +482,11 @@ fn block_cursor_outline_draws_four_edges() {
     );
     let t = jetfish_engine::tuning::CURSOR_HOLLOW_BORDER_WIDTH as f32;
     // top (17,0,17,t)  bottom (17,34-t,17,t)  left (17,0,t,34)  right (34-t,0,t,34)
-    assert_eq!(glyphs[0].pos(), glam::Vec2::new(17.0, 0.0), "top edge origin");
+    assert_eq!(
+        glyphs[0].pos(),
+        glam::Vec2::new(17.0, 0.0),
+        "top edge origin"
+    );
     assert_eq!(glyphs[0].size(), glam::Vec2::new(17.0, t));
     assert_eq!(
         glyphs[1].pos(),
@@ -481,11 +512,10 @@ fn cell_bg_rect_only_for_non_default_bg() {
     p.advance(&mut s, b"a");
     s.flush();
     let cells = s.visible_cells_at(0);
-    let d_fg = jetfish_protocol::base16::DEFAULT_FG;
-    let d_bg = jetfish_protocol::base16::DEFAULT_BG;
+    let d_fg = jetfish_color::base16::DEFAULT_FG;
+    let d_bg = jetfish_color::base16::DEFAULT_BG;
     assert!(
-        cell_bg_rect(&s, &cells[0], &s.styles, 0, 0.0, 10.0, 16.0, d_fg, d_bg)
-            .is_none(),
+        cell_bg_rect(&s, &cells[0], &s.styles, 0, 0.0, 10.0, 16.0, d_fg, d_bg).is_none(),
         "default-bg cell emits no bg rect"
     );
     // A non-default SGR bg returns exactly one rect.
@@ -496,10 +526,7 @@ fn cell_bg_rect_only_for_non_default_bg() {
     s2.flush();
     let cells2 = s2.visible_cells_at(0);
     assert!(
-        cell_bg_rect(
-            &s2, &cells2[0], &s2.styles, 0, 0.0, 10.0, 16.0, d_fg, d_bg,
-        )
-        .is_some(),
+        cell_bg_rect(&s2, &cells2[0], &s2.styles, 0, 0.0, 10.0, 16.0, d_fg, d_bg,).is_some(),
         "non-default-bg cell emits one bg rect"
     );
 }
@@ -560,4 +587,292 @@ fn cell_decoration_quads_draw_underline_and_strike() {
         None,
     );
     assert!(q.is_empty());
+}
+
+#[test]
+fn reverse_video_space_emits_a_background_rect() {
+    // The Pi TUI draws its cursor as `\x1b[7m \x1b[27m` (a reverse-video
+    // space). SGR 7 must resolve the space's bg to the fg color so a solid
+    // block is emitted, not a blank space.
+    let mut s = CellScreen::new(Grid::new(10, 0));
+    s.set_rows(1);
+    let mut p = vtty::Parser::new();
+    p.advance(&mut s, b"\x1b[7m \x1b[27m");
+    s.flush();
+    let cells = s.visible_cells_at(0);
+    let d_fg = jetfish_color::base16::DEFAULT_FG;
+    let d_bg = jetfish_color::base16::DEFAULT_BG;
+    assert!(
+        cell_bg_rect(&s, &cells[0], &s.styles, 0, 0.0, 10.0, 16.0, d_fg, d_bg).is_some(),
+        "reversed space must emit a bg rect (the Pi cursor block)"
+    );
+}
+
+#[test]
+fn reverse_video_space_renders_a_solid_block() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    state.set_rows(1);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"\x1b[7m \x1b[27m");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 1),
+        glam::Vec2::new(cw, cell_h),
+        false,
+    );
+    let glyphs = layout_glyphs(&mut ct, 10.0 * cw);
+    let solids: Vec<_> = glyphs.iter().filter(|g| is_solid(g)).collect();
+    assert!(
+        !solids.is_empty(),
+        "the reversed space must emit a solid bg block"
+    );
+}
+
+#[test]
+fn reverse_video_space_renders_a_solid_block_in_alt() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    state.set_rows(2);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"\x1b[?1049h\x1b[7m \x1b[27m");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 2),
+        glam::Vec2::new(cw, cell_h),
+        false,
+    );
+    let glyphs = layout_glyphs(&mut ct, 10.0 * cw);
+    let solids: Vec<_> = glyphs.iter().filter(|g| is_solid(g)).collect();
+    assert!(
+        !solids.is_empty(),
+        "the alt-screen reversed space must emit a solid bg block"
+    );
+}
+
+#[test]
+fn hidden_cursor_does_not_cover_a_reverse_video_cell() {
+    // A TUI draws its own cursor as a reverse-video char and hides the
+    // hardware cursor. The hidden-cursor placeholder (default-bg) must not
+    // cover that char's background block, or the char reads as a blank space.
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    state.set_rows(1);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"\x1b[7m3\x1b[27m\x1b[H\x1b[?25l");
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 1),
+        glam::Vec2::new(cw, cell_h),
+        false,
+    );
+    let glyphs = layout_glyphs(&mut ct, 10.0 * cw);
+    let solids: Vec<_> = glyphs.iter().filter(|g| is_solid(g)).collect();
+    assert_eq!(
+        solids.len(),
+        1,
+        "exactly one solid: the reversed char's bg block"
+    );
+}
+
+#[test]
+fn box_drawing_border_glyphs_are_not_blank() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    state.set_rows(3);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    // A small box-drawing table.
+    parser.advance(
+        &mut state,
+        "\u{250c}\u{2500}\u{2500}\u{2510}\r\n\
+         \u{2502}a\u{2502}\r\n\
+         \u{2514}\u{2500}\u{2500}\u{2518}\r\n"
+            .as_bytes(),
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(10, 3),
+        glam::Vec2::new(cw, cell_h),
+        false,
+    );
+    let glyphs = layout_glyphs(&mut ct, 10.0 * cw);
+    // Four box-drawing glyphs (┌ ┐ └ ┘) plus the 'a'; ─/│ are also glyphs.
+    let outline = glyphs.iter().filter(|g| is_outline(g)).count();
+    assert!(
+        outline >= 4,
+        "box-drawing border glyphs must be rasterized, got {outline} outlines"
+    );
+}
+
+#[test]
+fn cursor_isolation_does_not_emit_notdef_for_box_drawing() {
+    // The pi TUI's border row: box-drawing with the hardware cursor parked on
+    // one of the glyphs. Cursor isolation must not produce glyph id 0 (.notdef
+    // = the diamond-question-mark tofu).
+    let mut screen = CellScreen::new(Grid::new(20, 0));
+    screen.set_rows(1);
+    let mut parser = vtty::Parser::new();
+    // Every box-drawing char (the pi TUI's mixed-weight table borders).
+    let all: String = (0x2500..=0x257f)
+        .map(|cp| char::from_u32(cp).unwrap())
+        .collect();
+    parser.advance(&mut screen, all.as_bytes());
+    screen.flush();
+    let cells = screen.visible_cells_at(0);
+
+    let font_bytes = TEST_FONT;
+    let font_manager = FontManager::shared();
+    let mut font_context = font_manager.context();
+    font_context
+        .collection
+        .register_fonts(TEST_FONT.to_vec().into(), None);
+    let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
+    let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
+
+    let ncols = all.chars().count();
+    for cursor_col in 0..ncols {
+        let (text, spans, _) = cell_spans(&cells, &screen.styles, Some(cursor_col), None);
+        let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
+            parley::LayoutContext::new();
+        let mut layout = parley::Layout::default();
+        jetfish_layout::build_line_layout(
+            &mut layout,
+            &mut font_context,
+            &mut layout_cx,
+            &text,
+            (0, text.len()),
+            &spans,
+            jetfish_geometry::Font {
+                size: 14.0,
+                scale_factor: 2.0,
+                family: Some(TEST_FAMILY.into()),
+                ..Default::default()
+            },
+            cell_h,
+            [1.0; 4],
+            [0.0; 4],
+            &Palette::default(),
+            None,
+            &[],
+            true,
+        );
+        layout.break_all_lines(Some(400.0));
+        layout.set_alignment(
+            parley::Alignment::Start,
+            parley::AlignmentOptions::default(),
+        );
+        let runs = jetfish_layout::collect_glyph_runs(&layout, f32::MIN, f32::MAX, cell_w, &text)
+            .collect::<Vec<_>>();
+        for run in runs.into_iter().filter_map(Result::ok) {
+            for g in run.glyphs() {
+                assert_ne!(
+                    g.id, 0,
+                    "notdef emitted at cursor col {cursor_col}: {text:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn cursor_move_build_into_reshape_does_not_emit_notdef() {
+    // Rebuild the SAME parley layout via build_into as the cursor moves
+    // across a box-drawing border: the cached-layout reuse must not leak a
+    // stale ligature-off range that shapes a glyph as .notdef.
+    let mut screen = CellScreen::new(Grid::new(20, 0));
+    screen.set_rows(1);
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut screen, "┌─┐".as_bytes());
+    screen.flush();
+    let cells = screen.visible_cells_at(0);
+
+    let font_bytes = TEST_FONT;
+    let font_manager = FontManager::shared();
+    let mut font_context = font_manager.context();
+    font_context
+        .collection
+        .register_fonts(TEST_FONT.to_vec().into(), None);
+    let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
+    let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
+    let font = jetfish_geometry::Font {
+        size: 14.0,
+        scale_factor: 2.0,
+        family: Some(TEST_FAMILY.into()),
+        ..Default::default()
+    };
+
+    let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
+        parley::LayoutContext::new();
+    let mut layout = parley::Layout::default();
+    for cursor_col in 0..3 {
+        let (text, spans, cursor_range) =
+            cell_spans(&cells, &screen.styles, Some(cursor_col), None);
+        jetfish_layout::build_line_layout(
+            &mut layout,
+            &mut font_context,
+            &mut layout_cx,
+            &text,
+            (0, text.len()),
+            &spans,
+            font.clone(),
+            cell_h,
+            [1.0; 4],
+            [0.0; 4],
+            &Palette::default(),
+            cursor_range,
+            &[],
+            true,
+        );
+        layout.break_all_lines(Some(400.0));
+        layout.set_alignment(
+            parley::Alignment::Start,
+            parley::AlignmentOptions::default(),
+        );
+        let runs = jetfish_layout::collect_glyph_runs(&layout, f32::MIN, f32::MAX, cell_w, &text)
+            .collect::<Vec<_>>();
+        for run in runs.into_iter().filter_map(Result::ok) {
+            for g in run.glyphs() {
+                assert_ne!(
+                    g.id, 0,
+                    "notdef after build_into reshape at cursor {cursor_col}"
+                );
+            }
+        }
+    }
 }

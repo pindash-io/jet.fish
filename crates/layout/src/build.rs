@@ -6,25 +6,25 @@
 use core::range::Range;
 
 use parley::setting::Tag;
-use parley::{Alignment, AlignmentOptions};
 use parley::{FontContext, LayoutContext};
 use parley::{FontFamily, FontFeature, FontFeatures, StyleProperty};
 use parley::{FontWeight, LineHeight};
 use parley::{Layout, RangedBuilder};
 
-use vtty::SgrFlags;
-
-use jetfish_log::log;
-use jetfish_protocol::resolve_packed;
-use jetfish_protocol::{Font, Palette, Spans, Style};
+use jetfish_color::Palette;
+use jetfish_color::resolve_packed;
+use jetfish_geometry::Font;
+use jetfish_protocol::Spans;
+use jetfish_style::Style;
 use jetfish_text::ColorBrush;
+use log::info;
+use vtty::SgrFlags;
 
 /// The OpenType feature the vendored Lilex (and Fira Code) use for all
 /// programming ligatures (`->`, `=>`, `||`, `...`, `..`): contextual
 /// alternates. Neither font ships `liga`/`clig`/`dlig`/`rlig`, so turning off
 /// `calt` alone disables the ligatures the terminal must break.
-const LIGATURES_OFF: [FontFeature; 1] =
-    [FontFeature::new(Tag::new(b"calt"), 0)];
+const LIGATURES_OFF: [FontFeature; 1] = [FontFeature::new(Tag::new(b"calt"), 0)];
 
 /// The previous span's trailing state, used to detect same-char boundaries.
 #[derive(Clone, Copy)]
@@ -45,19 +45,19 @@ fn push_span_style(
 ) {
     // SGR 5 blink: when the phase is off the glyph is invisible: paint it
     // with the cell background.
-    let fg_id =
-        if style.flags.intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
-            && !jetfish_globals::Phase::blink_on()
-        {
-            style.bg
-        } else {
-            style.fg
-        };
+    let fg_id = if style
+        .flags
+        .intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
+        && !jetfish_globals::Phase::blink_on()
+    {
+        style.bg
+    } else {
+        style.fg
+    };
     let fg = resolve_packed(palette, fg_id, default_fg, default_bg);
     builder.push(StyleProperty::Brush(ColorBrush::new(fg)), range);
     if style.flags.contains(SgrFlags::BOLD) {
-        log!(
-            "font",
+        info!(target: "font",
             "bold span weight={bold_weight} range={:?} flags={:?}",
             range,
             style.flags,
@@ -69,7 +69,7 @@ fn push_span_style(
     }
 }
 
-/// Push the terminal's default font, weight, size, line height, and brush.
+/// Pushes the terminal's default font, weight, size, line height, and brush.
 fn push_default_styles(
     builder: &mut RangedBuilder<'_, ColorBrush>,
     font: &Font,
@@ -78,8 +78,7 @@ fn push_default_styles(
     ligatures: bool,
 ) {
     let families = jetfish_text::FontManager::font_families(font);
-    log!(
-        "font",
+    info!(target: "font",
         "default weight={} bold_weight={} size={} family={:?}",
         font.weight,
         font.bold_weight,
@@ -103,9 +102,9 @@ fn push_default_styles(
     // border included) down past the fixed cell. `Absolute` pins every row
     // to the grid cell height.
     builder.push_default(LineHeight::Absolute(cell_h / font.scale_factor));
-    builder.push_default(StyleProperty::Brush(ColorBrush::new(
-        vtty::rgba_to_u32(default_fg),
-    )));
+    builder.push_default(StyleProperty::Brush(ColorBrush::new(vtty::rgba_to_u32(
+        default_fg,
+    ))));
 }
 
 /// Whether two adjacent cells can form a multi-cell programming ligature.
@@ -179,7 +178,7 @@ pub fn ligature_pair(a: char, b: char) -> bool {
     )
 }
 
-/// Apply the line's in-memory SGR spans onto `b`, returning the byte ranges
+/// Applies the line's in-memory SGR spans onto `b`, returning the byte ranges
 /// where a same-char style boundary must break a ligature.
 fn push_line_spans(
     builder: &mut RangedBuilder<'_, ColorBrush>,
@@ -230,8 +229,7 @@ fn push_line_spans(
                 // Disable the feature on both `|` spans: a run split alone
                 // still ligates within each same-colored block. Other
                 // same-char style boundaries only need the run split.
-                if fc == '|' && p.style.bg == s.style.bg && p.style != s.style
-                {
+                if fc == '|' && p.style.bg == s.style.bg && p.style != s.style {
                     disable_ligatures.push(p.range);
                     disable_ligatures.push(Range { start: ls, end: le });
                 } else {
@@ -263,11 +261,8 @@ fn push_line_spans(
     (disable_ligatures, shaping_splits)
 }
 
-/// Push the ligature feature off for `range`.
-fn push_ligatures_off(
-    builder: &mut RangedBuilder<'_, ColorBrush>,
-    range: Range<usize>,
-) {
+/// Pushes the ligature feature off for `range`.
+fn push_ligatures_off(builder: &mut RangedBuilder<'_, ColorBrush>, range: Range<usize>) {
     builder.push(FontFeatures::from(&LIGATURES_OFF), range);
 }
 
@@ -286,8 +281,7 @@ fn push_ligature_breaks(
     }
     // Isolate the cursor cell so a ligature cannot form across it.
     if let Some(cr) = cursor_range {
-        let cs =
-            layout_text.floor_char_boundary(cr.start.min(layout_text.len()));
+        let cs = layout_text.floor_char_boundary(cr.start.min(layout_text.len()));
         let ce = layout_text.ceil_char_boundary(cr.end.min(layout_text.len()));
         if cs < ce {
             push_ligatures_off(builder, Range { start: cs, end: ce });
@@ -296,15 +290,14 @@ fn push_ligature_breaks(
     // Same-char style boundaries: a run split breaks the cross-boundary
     // ligature while each side keeps its internal ligatures.
     for &split in shaping_splits {
-        let split =
-            layout_text.floor_char_boundary(split.min(layout_text.len()));
+        let split = layout_text.floor_char_boundary(split.min(layout_text.len()));
         if split > 0 && split < layout_text.len() {
             builder.push_shaping_split(split);
         }
     }
 }
 
-/// Build the parley layout for a single line, applying SGR spans for the
+/// Builds the parley layout for a single line, applying SGR spans for the
 /// line's in-memory portion (bold / italic / foreground color).
 pub fn build_line_layout(
     layout: &mut Layout<ColorBrush>,
@@ -326,12 +319,7 @@ pub fn build_line_layout(
     // (an empty string produces no lines and the row would collapse).
     let layout_text = if line.is_empty() { " " } else { line };
 
-    let mut builder = layout_cx.ranged_builder(
-        font_context,
-        layout_text,
-        font.scale_factor,
-        true,
-    );
+    let mut builder = layout_cx.ranged_builder(font_context, layout_text, font.scale_factor, true);
     push_default_styles(&mut builder, &font, cell_h, default_fg, ligatures);
     let (disable_ligatures, mut shaping_splits) = push_line_spans(
         &mut builder,
@@ -355,114 +343,8 @@ pub fn build_line_layout(
     // so a resize re-flows without re-shaping. `build_into` reuses the
     // caller's `Layout` buffer (the cached per-line layout), avoiding a
     // fresh `Layout` + its internal `Vec` allocations on every re-shape.
-    let _shape_span = fastrace::local::LocalSpan::enter_with_local_parent(
-        "build_into_parley",
-    );
+    let _shape_span = fastrace::local::LocalSpan::enter_with_local_parent("build_into_parley");
     builder.build_into(layout, layout_text);
-}
-
-/// Apply the window's in-memory SGR spans onto `b`, translating state-byte
-/// ranges into combined-text ranges.
-fn push_window_spans(
-    builder: &mut RangedBuilder<'_, ColorBrush>,
-    text: &str,
-    lines: &[crate::line::Line],
-    prefix: usize,
-    spans: &Spans,
-    palette: &Palette,
-    default_fg: [f32; 4],
-    default_bg: [f32; 4],
-    bold_weight: f32,
-) {
-    let mem_offset = lines
-        .iter()
-        .take_while(|l| l.state_byte == usize::MAX)
-        .map(|l| l.text.len() + 1)
-        .sum::<usize>();
-    let Some(first_mem) = lines.iter().find(|l| l.state_byte != usize::MAX)
-    else {
-        return;
-    };
-    let state_base = first_mem.state_byte;
-    let state_end = state_base
-        + lines
-            .iter()
-            .filter(|l| l.state_byte != usize::MAX)
-            .map(|l| l.text.len() + 1)
-            .sum::<usize>();
-    for s in spans {
-        let sr = s.range;
-        if sr.start >= sr.end || sr.end <= state_base || sr.start >= state_end
-        {
-            continue;
-        }
-        // Clamp + translate the span's byte range into layout-text
-        // coordinates (the mem prefix + placeholder offset).
-        let start =
-            (sr.start.max(state_base) - state_base) + mem_offset + prefix;
-        let end = (sr.end.min(state_end) - state_base) + mem_offset + prefix;
-        // Clamp to char boundaries: the span byte offsets can land inside a
-        // multi-byte char (CJK/emoji) when the combined text differs from the
-        // state text by placeholder bytes.
-        let ls = text.floor_char_boundary(start);
-        let le = text.ceil_char_boundary(end);
-        if ls < le {
-            push_span_style(
-                builder,
-                s.style,
-                Range { start: ls, end: le },
-                palette,
-                default_fg,
-                default_bg,
-                bold_weight,
-            );
-        }
-    }
-}
-
-/// Build one parley layout for the whole visible window, applying SGR spans
-/// for the in-memory portion (page layout).
-#[must_use]
-pub fn build_window_layout(
-    font_context: &mut FontContext,
-    layout_cx: &mut LayoutContext<ColorBrush>,
-    text: &str,
-    lines: &[crate::line::Line],
-    prefix: usize,
-    spans: &Spans,
-    font: Font,
-    default_fg: [f32; 4],
-    default_bg: [f32; 4],
-    width: f32,
-    palette: &Palette,
-    primary: Option<&str>,
-) -> Layout<ColorBrush> {
-    let font_blob =
-        jetfish_text::FontManager::mono_font(primary).unwrap().blob;
-    // The fixed cell height from the base font (the grid's cell_h).
-    let cell_h = jetfish_text::FontManager::natural_line_height(
-        font_blob.as_ref(),
-        font.size * font.scale_factor,
-    );
-    let mut builder =
-        layout_cx.ranged_builder(font_context, text, font.scale_factor, true);
-    push_default_styles(&mut builder, &font, cell_h, default_fg, true);
-    push_window_spans(
-        &mut builder,
-        text,
-        lines,
-        prefix,
-        spans,
-        palette,
-        default_fg,
-        default_bg,
-        font.bold_weight,
-    );
-
-    let mut layout = builder.build(text);
-    layout.break_all_lines(Some(width.max(200.0)));
-    layout.set_alignment(Alignment::Start, AlignmentOptions::default());
-    layout
 }
 
 #[cfg(test)]

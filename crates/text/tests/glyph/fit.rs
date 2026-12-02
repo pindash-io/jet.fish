@@ -137,38 +137,62 @@ fn block_element_rects_cover_the_full_range() {
 fn classify_maps_the_class_to_a_mode() {
     let e = GlyphFit::contain(crate::config::EMOJI_CELL_INSET);
     // Emoji: contain + center/center.
-    let m = GlyphMode::new(GlyphKind::Emoji, 1);
+    let m = GlyphMode::new(GlyphClass::Emoji, 1);
     assert_eq!(m.fit, e);
-    assert_eq!(m.h, HAlign::Center { cells: 1, snap: false });
+    assert_eq!(
+        m.h,
+        HAlign::Center {
+            cells: 1,
+            snap: false
+        }
+    );
     assert_eq!(m.v, VAlign::Center);
     // Fill glyph: fill + block/block.
-    let m = GlyphMode::new(GlyphKind::Fill, 1);
+    let m = GlyphMode::new(GlyphClass::Fill, 1);
     assert_eq!(m.fit, GlyphFit::Fill);
     assert_eq!(m.h, HAlign::Block);
     assert_eq!(m.v, VAlign::Block);
     // Icon: scale-down + center/center.
-    let m = GlyphMode::new(GlyphKind::Icon, 1);
+    let m = GlyphMode::new(GlyphClass::Icon, 1);
     assert_eq!(m.fit, GlyphFit::ScaleDown);
-    assert_eq!(m.h, HAlign::Center { cells: 1, snap: false });
+    assert_eq!(
+        m.h,
+        HAlign::Center {
+            cells: 1,
+            snap: false
+        }
+    );
     assert_eq!(m.v, VAlign::Center);
     // Powerline separator: uniform-height + bearing/center (no skew).
-    let m = GlyphMode::new(GlyphKind::Powerline, 1);
+    let m = GlyphMode::new(GlyphClass::Powerline, 1);
     assert_eq!(m.fit, GlyphFit::UniformHeight);
     assert_eq!(m.h, HAlign::Bearing);
     assert_eq!(m.v, VAlign::Center);
     // Combining mark: natural + centered/mark.
-    let m = GlyphMode::new(GlyphKind::Mark, 0);
+    let m = GlyphMode::new(GlyphClass::Mark, 0);
     assert_eq!(m.fit, GlyphFit::None);
-    assert_eq!(m.h, HAlign::Center { cells: 1, snap: true });
+    assert_eq!(
+        m.h,
+        HAlign::Center {
+            cells: 1,
+            snap: true
+        }
+    );
     assert_eq!(m.v, VAlign::Mark);
     // Natural narrow glyph: natural + bearing/baseline.
-    let m = GlyphMode::new(GlyphKind::Text, 1);
+    let m = GlyphMode::new(GlyphClass::Text, 1);
     assert_eq!(m.fit, GlyphFit::None);
     assert_eq!(m.h, HAlign::Bearing);
     assert_eq!(m.v, VAlign::Baseline);
     // Natural wide glyph: natural + centered-2/baseline.
-    let m = GlyphMode::new(GlyphKind::Wide, 2);
-    assert_eq!(m.h, HAlign::Center { cells: 2, snap: false });
+    let m = GlyphMode::new(GlyphClass::Wide, 2);
+    assert_eq!(
+        m.h,
+        HAlign::Center {
+            cells: 2,
+            snap: false
+        }
+    );
     assert_eq!(m.v, VAlign::Baseline);
 }
 
@@ -176,17 +200,9 @@ fn classify_maps_the_class_to_a_mode() {
 fn glyph_fit_scale_down_caps_at_one() {
     // `scale-down` = contain capped at 1.0: a narrow icon never upscales,
     // an over-wide one shrinks to the cell width.
-    let s = GlyphFit::ScaleDown.scale(
-        1,
-        Vec2::new(CELL_W, CELL_H),
-        U16Vec2::new(10, 10),
-    );
+    let s = GlyphFit::ScaleDown.scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(10, 10));
     assert_eq!(s, 1.0, "a narrow icon must not upscale");
-    let s = GlyphFit::ScaleDown.scale(
-        1,
-        Vec2::new(CELL_W, CELL_H),
-        U16Vec2::new(34, 34),
-    );
+    let s = GlyphFit::ScaleDown.scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(34, 34));
     assert!((s - CELL_W / 34.0).abs() < 1e-6, "got {s}");
 }
 
@@ -194,11 +210,7 @@ fn glyph_fit_scale_down_caps_at_one() {
 fn glyph_fit_contain_applies_the_inset() {
     // `contain` shrinks the width fit by the per-side inset so the ink
     // stays off the cell edges (the emoji pad).
-    let s = GlyphFit::contain(0.95).scale(
-        1,
-        Vec2::new(CELL_W, CELL_H),
-        U16Vec2::new(32, 32),
-    );
+    let s = GlyphFit::contain(0.95).scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(32, 32));
     assert!((s - CELL_W * 0.95 / 32.0).abs() < 1e-6, "got {s}");
 }
 
@@ -226,10 +238,22 @@ fn geom(
 #[test]
 fn glyph_origin_centers_and_bears() {
     // Center in a 1-cell span: the scaled ink gets equal side gaps.
-    let x =
-        geom(Vec2::ZERO, I16Vec2::ZERO, 1.0, U16Vec2::new(10, 10), None, 0.0)
-            .place(HAlign::Center { cells: 1, snap: false }, VAlign::Baseline)
-            .x;
+    let x = geom(
+        Vec2::ZERO,
+        I16Vec2::ZERO,
+        1.0,
+        U16Vec2::new(10, 10),
+        None,
+        0.0,
+    )
+    .place(
+        HAlign::Center {
+            cells: 1,
+            snap: false,
+        },
+        VAlign::Baseline,
+    )
+    .x;
     assert!((x - (CELL_W - 10.0) / 2.0).abs() < 1e-6, "got {x}");
     // Bearing: the natural left bearing.
     let x = geom(
@@ -257,7 +281,13 @@ fn glyph_origin_mark_lifts_above_only() {
         None,
         4.0,
     )
-    .place(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .place(
+        HAlign::Center {
+            cells: 1,
+            snap: true,
+        },
+        VAlign::Mark,
+    )
     .y;
     // mark_top = 12 - 8 = 4, mark_bottom = 14, lift = 14 - 4 = 10,
     // y = 4 - 10 = -6 -> round(-6) -> max(0) = 0.
@@ -270,7 +300,13 @@ fn glyph_origin_mark_lifts_above_only() {
         None,
         4.0,
     )
-    .place(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
+    .place(
+        HAlign::Center {
+            cells: 1,
+            snap: true,
+        },
+        VAlign::Mark,
+    )
     .y;
     // mark_top = 12 + 2 = 14, round(14) = 14.
     assert_eq!(below, 14.0);

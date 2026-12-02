@@ -8,8 +8,9 @@ use glam::UVec2;
 
 use super::decode::{decode_kitty_file, decode_kitty_rgba};
 
-/// A parsed kitty graphics control header (`DCS q` / `APC _G`): the `key=value`
-/// pairs before the `;` that separates the payload.
+/// A parsed kitty graphics control header (`DCS q` / `APC _G`).
+///
+/// The `key=value` pairs before the `;` that separates the payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KittyMeta {
     /// Image id (`i=`).
@@ -24,34 +25,47 @@ pub struct KittyMeta {
     pub src: UVec2,
     /// Source-rect size (`w=`/`h=`): 0 means the full image.
     pub src_size: UVec2,
-    /// Pixel format (`f=`): 24 = RGB, 32 = RGBA, 100 = PNG.
+    /// Pixel format (`f=`).
+    ///
+    /// 24 = RGB, 32 = RGBA, 100 = PNG.
     pub format: u8,
-    /// Transmission medium (`t=`): `d` = direct (base64 in the payload),
-    /// `f`/`t`/`s` = file / temp file / shared memory.
+    /// Transmission medium (`t=`).
+    ///
+    /// `d` = direct (base64 in the payload), `f`/`t`/`s` = file / temp file /
+    /// shared memory.
     pub medium: char,
     /// Compression (`o=`): `z` = zlib-compressed payload (rfc 1950).
     pub compression: char,
-    /// Whether more chunks follow (`m=1`): the payload is appended to the
-    /// previous chunk's base64 instead of decoded as a complete image.
+    /// Whether more chunks follow (`m=1`).
+    ///
+    /// The payload is appended to the previous chunk's base64 instead of
+    /// decoded as a complete image.
     pub more: bool,
-    /// Quiet flag (`q=`): 1 suppresses ok responses, 2 suppresses all
-    /// responses. It does not gate display (that is the `t` vs `T` action).
+    /// Quiet flag (`q=`).
+    ///
+    /// 1 suppresses ok responses, 2 suppresses all responses. It does not
+    /// gate display (that is the `t` vs `T` action).
     pub quiet: u8,
     /// Placement id (`p=`), unique per placement for acknowledgements and
     /// move/replace.
     pub placement_id: u32,
-    /// Cursor movement policy (`C=`): `false` (`C=1`) = leave the cursor;
-    /// `true` (default `C=0`) = move right `c` / down `r-1` after placement.
+    /// Cursor movement policy (`C=`).
+    ///
+    /// `false` (`C=1`) = leave the cursor; `true` (default `C=0`) = move
+    /// right `c` / down `r-1` after placement.
     pub cursor_move: bool,
     /// Pixel offset within the starting cell (`X=`/`Y=`, uppercase).
     pub cell_offset: UVec2,
     /// z-index (`z=`): negative draws the image under the text.
     pub z_index: i32,
-    /// Delete specifier (`d=`) for `a=d`: `a`/`A` = all visible, `i`/`I` =
-    /// the image id.
+    /// Delete specifier (`d=`) for `a=d`.
+    ///
+    /// `a`/`A` = all visible, `i`/`I` = the image id.
     pub delete_spec: char,
-    /// Unicode placeholder (`U=1`): the image is placed through the
-    /// U+10EEEE placeholder cells instead of the cursor anchor.
+    /// Unicode placeholder (`U=1`).
+    ///
+    /// The image is placed through the U+10EEEE placeholder cells instead of
+    /// the cursor anchor.
     pub unicode_placeholder: bool,
 }
 
@@ -79,8 +93,10 @@ impl KittyMeta {
         }
     }
 
-    /// Decode the payload by transmission medium: `d` = direct base64 (with
-    /// optional `o=z` zlib), `f`/`t` = a base64-encoded file path.
+    /// Decode the payload by transmission medium.
+    ///
+    /// `d` = direct base64 (with optional `o=z` zlib), `f`/`t` = a
+    /// base64-encoded file path.
     pub fn decode(&self, base64: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
         match self.medium {
             'd' => decode_kitty_rgba(
@@ -90,12 +106,7 @@ impl KittyMeta {
                 self.size.y,
                 self.compression == 'z',
             ),
-            'f' | 't' => decode_kitty_file(
-                base64,
-                self.format,
-                self.size.x,
-                self.size.y,
-            ),
+            'f' | 't' => decode_kitty_file(base64, self.format, self.size.x, self.size.y),
             _ => None,
         }
     }
@@ -107,17 +118,20 @@ impl Default for KittyMeta {
     }
 }
 
-/// A decoded kitty image (`DCS q` / `APC _G`): the control header plus the
-/// base64-decoded payload bytes.
+/// A decoded kitty image (`DCS q` / `APC _G`).
+///
+/// The control header plus the base64-decoded payload bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KittyImage {
     /// Control header (`a=`, `f=`, `s=`, `v=`, `i=`, …).
     pub meta: KittyMeta,
-    /// Decoded payload bytes: raw RGB/RGBA (f=24/32) or PNG (f=100).
+    /// Decoded payload bytes.
+    ///
+    /// Raw RGB/RGBA (f=24/32) or PNG (f=100).
     pub pixels: Vec<u8>,
 }
 
-/// Parse an ASCII DECIMAL integer from bytes.
+/// Parses an ASCII DECIMAL integer from bytes.
 fn parse_num<T: core::str::FromStr>(v: &[u8]) -> Option<T> {
     CompactString::from_utf8(v).ok()?.parse().ok()
 }
@@ -128,7 +142,7 @@ fn first_char(v: &[u8]) -> Option<char> {
     v.first().copied().map(char::from)
 }
 
-/// Parse a kitty graphics header; returns the parsed header plus the raw
+/// Parses a kitty graphics header; returns the parsed header plus the raw
 /// (still-base64) payload.
 #[must_use]
 pub fn parse_kitty_meta(payload: &[u8]) -> Option<(KittyMeta, &[u8])> {
@@ -190,8 +204,7 @@ pub fn parse_kitty_meta(payload: &[u8]) -> Option<(KittyMeta, &[u8])> {
             // Unicode placeholder (`U=1`): place through the U+10EEEE
             // placeholder cells instead of the cursor anchor.
             b"U" => {
-                img.unicode_placeholder =
-                    parse_num::<u8>(v).is_some_and(|n| n != 0);
+                img.unicode_placeholder = parse_num::<u8>(v).is_some_and(|n| n != 0);
             }
             _ => {}
         }

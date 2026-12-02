@@ -5,15 +5,19 @@
 
 use super::*;
 
-/// Re-laying out unchanged content must not re-shape: the per-line shape
-/// cache (`line_layouts`) is content-addressed, so the second pass hits and
-/// `build_into` (parley itemize + shape) is skipped for every line.
+/// Re-laying out unchanged content must not re-shape.
+///
+/// The per-line shape cache (`line_layouts`) is content-addressed, so the
+/// second pass hits and `build_into` (parley itemize + shape) is skipped for
+/// every line.
 #[test]
 fn unchanged_content_reuses_the_shape_cache() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(4);
@@ -54,7 +58,9 @@ fn overwriting_one_line_shapes_only_that_line() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -71,18 +77,18 @@ fn overwriting_one_line_shapes_only_that_line() {
     );
     let width = 80.0 * cw;
     let _ = layout_glyphs(&mut ct, width);
-    let before = ct.0.extend.line_layouts.len();
+    let _ = jetfish_term::take_shape_misses();
 
     // Overwrite row 3 (index 2) with new text; the cursor lands there, so
     // the old cursor line also re-shapes once (cursor isolation removed).
     parser.advance(&mut ct.0.state, b"\x1b[3;1Hxxxxx");
     ct.0.state.flush();
     let _ = layout_glyphs(&mut ct, width);
-    let added = ct.0.extend.line_layouts.len() - before;
+    let misses = jetfish_term::take_shape_misses();
 
     assert!(
-        (1..=2).contains(&added),
-        "overwriting one line must shape it (and at most its cursor-isolation variant), got {added} new shapes"
+        (1..=2).contains(&misses),
+        "overwriting one line must shape it (and at most its cursor-isolation variant), got {misses} new shapes"
     );
 }
 
@@ -91,7 +97,9 @@ fn hover_hyperlink_underlines_the_link() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -138,7 +146,9 @@ fn hover_hyperlink_underlines_plain_url() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -173,7 +183,9 @@ fn wrapped_plain_url_underlines_both_pieces() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(10, 0));
     let mut parser = vtty::Parser::new();
@@ -204,7 +216,9 @@ fn hover_underlines_the_hovered_row_of_identical_rows() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     // Four rows with the *same* content and no cursor among them, like a
     // screen printing one link four times: content alone cannot tell them
@@ -260,7 +274,9 @@ fn hover_underlines_only_the_occurrence_under_the_pointer() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     // Two occurrences of one OSC 8 URI on one logical line.
     let mut state = CellScreen::new(Grid::new(80, 0));
@@ -297,7 +313,9 @@ fn hover_underlines_a_link_on_a_wrapped_line_after_wide_glyphs() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     // Ten columns of wide glyphs wrap the line, so the second physical line's
     // cell offset (10) and char offset (5) disagree; the underline test
@@ -337,7 +355,9 @@ fn hover_underlines_only_the_target_plain_url() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(3);
@@ -370,7 +390,9 @@ fn logical_cells_text_joins_wrapped_plain_url() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(10, 0));
     let mut parser = vtty::Parser::new();
@@ -394,7 +416,9 @@ fn hyperlink_at_maps_through_disk_archive_offset() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -432,7 +456,9 @@ fn clearing_hover_does_not_relayout_when_none_active() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -461,7 +487,11 @@ fn clearing_hover_does_not_relayout_when_none_active() {
 
     let gen_hover = ct.layout_generation();
     assert!(ct.set_hover_link(None, 2, 0));
-    assert_ne!(ct.layout_generation(), gen_hover, "hover clear must relayout");
+    assert_ne!(
+        ct.layout_generation(),
+        gen_hover,
+        "hover clear must relayout"
+    );
 }
 
 /// SCP-style streaming: `\r` rewrite the current line, then `\r\n` scroll.
@@ -473,7 +503,9 @@ fn scp_scroll_only_shapes_new_lines() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -498,16 +530,59 @@ fn scp_scroll_only_shapes_new_lines() {
         feed(&mut ct, i);
     }
     let _ = layout_glyphs(&mut ct, width);
-    let _ = jetfish_cell::take_shape_misses();
+    let _ = jetfish_term::take_shape_misses();
 
     // Scroll one file at a time: each is exactly one new shape.
     for i in 5..15 {
         feed(&mut ct, i);
         let _ = layout_glyphs(&mut ct, width);
-        let misses = jetfish_cell::take_shape_misses();
+        let misses = jetfish_term::take_shape_misses();
         assert_eq!(
             misses, 1,
             "scroll {i} must shape only its new line (no re-shape of old lines), got {misses}"
         );
     }
+}
+
+#[test]
+fn reshape_shorter_line_does_not_leave_stale_glyphs() {
+    let _g = ATLAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(20, 0));
+    state.set_rows(1);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    // A five-glyph border line: ┌───┐
+    parser.advance(
+        &mut state,
+        "\u{250c}\u{2500}\u{2500}\u{2500}\u{2510}".as_bytes(),
+    );
+    state.flush();
+
+    let mut ct = test_term(
+        state,
+        U16Vec2::new(20, 1),
+        glam::Vec2::new(cw, cell_h),
+        true,
+    );
+    let width = 20.0 * cw;
+    let first = layout_glyphs(&mut ct, width);
+    let first_outline = first.iter().filter(|g| is_outline(g)).count();
+    assert_eq!(first_outline, 5, "the five border glyphs render first");
+
+    // Overwrite with a single 'x': the cached layout must not keep the old
+    // four border glyphs (a build_into reuse bug left them behind).
+    parser.advance(&mut ct.0.state, b"\x1b[H\x1b[Kx");
+    ct.0.state.flush();
+    let second = layout_glyphs(&mut ct, width);
+    let second_outline = second.iter().filter(|g| is_outline(g)).count();
+    assert_eq!(
+        second_outline, 1,
+        "reshape must drop the four stale border glyphs"
+    );
 }

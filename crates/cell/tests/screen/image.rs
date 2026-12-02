@@ -64,7 +64,7 @@ fn kitty_image_in_alt_screen_anchors_to_cursor() {
     let seq = format!("\x1b_Ga=T,f=100,s=2,v=2;{}\x1b\\", b64);
     p.advance(&mut s, seq.as_bytes());
     let img = s.image().expect("kitty image not decoded");
-    eprintln!(
+    println!(
         "img=({},{}) cursor=({},{}) viewport_start={}",
         img.anchor.x,
         img.anchor.y,
@@ -370,14 +370,20 @@ fn kitty_u1_latest_placement_wins_on_resize() {
         .as_bytes(),
     );
     // No SGR 58: the placement id is 0 and resolves by image id.
-    p.advance(&mut s, "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes());
+    p.advance(
+        &mut s,
+        "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes(),
+    );
     s.flush();
     assert_eq!(s.buf.images[&1].cell_size, UVec2::new(2, 1));
     // Two more `a=p` frames accumulate placements p=22 (4x2) then p=33 (3x1)
     // without a delete in between.
     p.advance(&mut s, b"\x1b_Ga=p,U=1,p=22,i=1,c=4,r=2,C=1\x1b\\");
     p.advance(&mut s, b"\x1b_Ga=p,U=1,p=33,i=1,c=3,r=1,C=1\x1b\\");
-    p.advance(&mut s, "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes());
+    p.advance(
+        &mut s,
+        "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes(),
+    );
     s.flush();
     assert_eq!(
         s.buf.images[&1].cell_size,
@@ -443,8 +449,7 @@ fn kitty_u1_placeholder_blanks_without_image() {
     // No transmit: the image id 1 is unknown.
     p.advance(
         &mut s,
-        "\x1b[38;2;0;0;1m\x1b[48;2;230;228;217m\u{10EEEE}\u{305}\u{30D}"
-            .as_bytes(),
+        "\x1b[38;2;0;0;1m\x1b[48;2;230;228;217m\u{10EEEE}\u{305}\u{30D}".as_bytes(),
     );
     s.flush();
     let cells = s.visible_cells_at(0);
@@ -458,12 +463,10 @@ fn kitty_u1_placeholder_blanks_without_image() {
 
 #[test]
 fn fixture_kitty_keyboard_push_pop() {
-    let push = include_bytes!(
-        "../../../../assets/fixtures/cell/tui-protocols/kitty-keyboard-push.stdout"
-    );
-    let pop = include_bytes!(
-        "../../../../assets/fixtures/cell/tui-protocols/kitty-keyboard-pop.stdout"
-    );
+    let push =
+        include_bytes!("../../../../assets/fixtures/cell/tui-protocols/kitty-keyboard-push.stdout");
+    let pop =
+        include_bytes!("../../../../assets/fixtures/cell/tui-protocols/kitty-keyboard-pop.stdout");
     let mut s = CellScreen::new(Grid::new(80, 0));
     let mut p = Parser::new();
     p.advance(&mut s, push);
@@ -475,9 +478,8 @@ fn fixture_kitty_keyboard_push_pop() {
 #[test]
 #[cfg(feature = "kitty")]
 fn fixture_gitoui_kitty_upload_decodes() {
-    let bytes = include_bytes!(
-        "../../../../assets/fixtures/cell/tui-protocols/gitoui-kitty-upload.stdout"
-    );
+    let bytes =
+        include_bytes!("../../../../assets/fixtures/cell/tui-protocols/gitoui-kitty-upload.stdout");
     let (mut s, mut p) = fresh(80);
     p.advance(&mut s, bytes);
     let img = s.image().expect("gitoui kitty upload must decode");
@@ -488,9 +490,8 @@ fn fixture_gitoui_kitty_upload_decodes() {
 #[test]
 #[cfg(feature = "kitty")]
 fn fixture_gitoui_kitty_crop_decodes() {
-    let bytes = include_bytes!(
-        "../../../../assets/fixtures/cell/tui-protocols/gitoui-kitty-crop.stdout"
-    );
+    let bytes =
+        include_bytes!("../../../../assets/fixtures/cell/tui-protocols/gitoui-kitty-crop.stdout");
     let (mut s, mut p) = fresh(80);
     p.advance(&mut s, bytes);
     let img = s.image().expect("gitoui kitty crop must decode");

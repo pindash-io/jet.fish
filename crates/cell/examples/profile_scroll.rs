@@ -1,9 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Profile the cell screen against a captured session log: replay the
-//! `pty.out` chunks of a `JETFISH_LOG` capture and time the parse (write)
-//! against the layout (render) per batch.
+//! Profile the cell screen against a captured session log.
+//!
+//! Replay the `pty.out` chunks of a `JETFISH_LOG` capture and time the parse
+//! (write) against the layout (render) per batch.
 //!
 //! Run: `cargo run --release -p jetfish_cell --example profile_scroll -- /tmp/cell_14.log`
 
@@ -11,11 +12,10 @@ use std::time::Instant;
 
 use glam::U16Vec2;
 
-use vtty::CursorStyle;
-
-use jetfish_cell::{CellConfig, CellTerm};
 use jetfish_engine::{Rendering, SpawnConfig};
+use jetfish_term::{CellConfig, CellTerm};
 use jetfish_text::Raster;
+use vtty::CursorStyle;
 
 /// Decode the `escape_bytes` output back into bytes.
 fn unescape(s: &str) -> Vec<u8> {
@@ -60,14 +60,17 @@ fn main() {
     let mut term = CellTerm::new(
         &CellConfig {
             grid: U16Vec2::new(80, 25),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 1.0,
                 ..Default::default()
             },
             cursor_style: CursorStyle::Block,
         },
-        &SpawnConfig { cwd: None, command: None },
+        &SpawnConfig {
+            cwd: None,
+            command: None,
+        },
     )
     .unwrap();
     let width = 80.0 * term.0.cell_size().x;
@@ -80,7 +83,9 @@ fn main() {
     let mut bytes = 0_usize;
 
     for line in log.lines() {
-        let Some(idx) = line.find(" bytes: ") else { continue };
+        let Some(idx) = line.find(" bytes: ") else {
+            continue;
+        };
         let payload = &line[idx + " bytes: ".len()..];
         let data = unescape(payload);
         bytes += data.len();

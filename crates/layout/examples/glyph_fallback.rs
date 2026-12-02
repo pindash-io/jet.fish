@@ -3,7 +3,7 @@
 
 //! Which face in the terminal stack resolves a char, and whether it covers it.
 //!
-//! Run: `cargo run -p jetfish_text --example glyph_fallback -- 𝔹`
+//! Run: `cargo run -p jetfish_layout --example glyph_fallback -- 𝔹`
 
 mod common;
 
@@ -24,16 +24,12 @@ fn main() {
         if !seen.insert(key) {
             continue;
         }
-        let Some((family, subfamily)) =
-            common::face_names(font.data.data(), font.index)
-        else {
+        let Some((family, subfamily)) = common::face_names(font.data.data(), font.index) else {
             println!("(unreadable font data)");
             continue;
         };
         let glyph = run.positioned_glyphs().next().map(|glyph| glyph.id);
         let covered = common::covers(font.data.data(), font.index, char);
-        println!(
-            "face {family} / {subfamily} first_glyph={glyph:?} covers {char:?} = {covered}"
-        );
+        println!("face {family} / {subfamily} first_glyph={glyph:?} covers {char:?} = {covered}");
     }
 }

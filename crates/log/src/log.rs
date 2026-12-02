@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Lightweight PTY / layout logging, gated by `JETFISH_LOG`.
+//! PTY / layout logging, gated by `JETFISH_LOG`, plus the fastrace span
+//! plumbing. Log lines flow through the [`log`] facade; spans through
+//! [`Trace::begin`].
 //!
 //! - `JETFISH_LOG=1`              -> logs to stderr.
 //! - `JETFISH_LOG=/path/to/file`  -> logs to that file (created/truncated).
@@ -34,17 +36,19 @@ impl Log {
             return;
         }
 
+        let _ = log::set_logger(&SinkLogger);
+        log::set_max_level(log::LevelFilter::Trace);
         START.get_or_init(Instant::now);
         let writer: Box<dyn Write + Send> = if raw == "1" {
             Box::new(std::io::stderr())
         } else {
             match std::fs::File::create(&raw) {
                 Ok(f) => {
-                    eprintln!("jetfish log: writing to {raw}");
+                    println!("jetfish log: writing to {raw}");
                     Box::new(std::io::BufWriter::new(f))
                 }
                 Err(e) => {
-                    eprintln!(
+                    println!(
                         "jetfish log: cannot open {raw}: {e}; falling back to \
                          stderr"
                     );
@@ -76,9 +80,9 @@ impl Log {
         }
     }
 
-    /// Write one line; no-op unless logging is on.
+    /// Writes one line; no-op unless logging is on.
     #[inline]
-    pub fn line(scope: &str, msg: &str) {
+    fn line(scope: &str, msg: &str) {
         if Self::enabled()
             && let Some(w) = WRITER.get()
             && let Ok(mut w) = w.lock()
@@ -89,39 +93,22 @@ impl Log {
     }
 }
 
-/// Span-level tracing: frame roots and the events the macros emit.
-#[derive(Debug)]
-pub struct Trace;
+/// The [`log`] facade sink: writes every record as a line, gated by
+/// `JETFISH_LOG`.
+struct SinkLogger;
 
-impl Trace {
-    /// Begin a root span for one frame; no-op when tracing is off.
-    #[must_use]
-    pub fn begin(name: &'static str) -> TraceFrame {
-        if !Log::enabled() {
-            return TraceFrame { _guard: None, _root: None };
-        }
-        let root = fastrace::Span::root(
-            name,
-            fastrace::prelude::SpanContext::random(),
-        );
-        let guard = root.set_local_parent();
-        TraceFrame {
-            // `_guard` is declared first so it drops before `_root` (struct
-            // fields drop in declaration order), popping the local parent
-            // before the root span finishes.
-            _guard: Some(Box::new(guard)),
-            _root: Some(root),
+impl log::Log for SinkLogger {
+    fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
+        Log::enabled()
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if Log::enabled() {
+            Log::line(record.target(), &record.args().to_string());
         }
     }
 
-    /// Record an event on the current span; no-op when logging is off.
-    #[inline]
-    pub fn event(scope: &'static str, msg: String) {
-        fastrace::prelude::LocalSpan::add_event(
-            fastrace::prelude::Event::new(scope)
-                .with_property(|| ("msg", msg)),
-        );
-    }
+    fn flush(&self) {}
 }
 
 /// A root-span guard, reported on drop. Type-erased because
@@ -135,7 +122,31 @@ pub struct TraceFrame {
     _root: Option<fastrace::Span>,
 }
 
-/// The fastrace reporter: spans and their events become log lines.
+impl TraceFrame {
+    /// Begin a root span for one frame; no-op when tracing is off.
+    #[must_use]
+    pub fn new(name: &'static str) -> Self {
+        if !Log::enabled() {
+            return Self {
+                _guard: None,
+                _root: None,
+            };
+        }
+        let root = fastrace::Span::root(name, fastrace::prelude::SpanContext::random());
+        let guard = root.set_local_parent();
+        Self {
+            // `_guard` is declared first so it drops before `_root` (struct
+            // fields drop in declaration order), popping the local parent
+            // before the root span finishes.
+            _guard: Some(Box::new(guard)),
+            _root: Some(root),
+        }
+    }
+}
+
+/// The fastrace reporter.
+///
+/// Spans and their events become log lines.
 struct Reporter;
 
 impl fastrace::collector::Reporter for Reporter {
@@ -187,25 +198,4 @@ pub fn escape_bytes(bytes: &[u8]) -> CompactString {
         }
     }
     s.into()
-}
-
-/// Record a scoped log line when [`Log::enabled`] is on. No-op otherwise.
-#[macro_export]
-macro_rules! log {
-    ($scope:expr, $($arg:tt)*) => {
-        if $crate::Log::enabled() {
-            $crate::Log::line($scope, &format!($($arg)*));
-        }
-    };
-}
-
-/// A [`log!`]-style macro backed by fastrace events; no-op unless logging is
-/// on.
-#[macro_export]
-macro_rules! trace {
-    ($scope:expr, $($arg:tt)*) => {
-        if $crate::Log::enabled() {
-            $crate::Trace::event($scope, format!($($arg)*));
-        }
-    };
 }

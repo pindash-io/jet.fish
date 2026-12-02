@@ -1,14 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Unit tests for the cell-storage screen ([`CellScreen`]): conformance
-//! fixtures, cursor movement, SGR, and scrollback.
+//! Unit tests for the cell-storage screen ([`CellScreen`]).
+//!
+//! Conformance fixtures, cursor movement, SGR, and scrollback.
 
 use glam::UVec2;
 
-use vtty::{ColorId, Parser};
-
 use jetfish_engine::CellPoint;
+use vtty::{ColorId, Parser};
 
 use super::*;
 
@@ -27,7 +27,7 @@ fn parse(input: &[u8], cols: usize) -> CellScreen {
     screen
 }
 
-/// Resolve a palette id to RGB in a test (engine defaults are 0/0).
+/// Resolves a palette id to RGB in a test (engine defaults are 0/0).
 fn resolve(s: &CellScreen, id: ColorId) -> u32 {
     s.active_palette().resolve(id, 0, 0)
 }
@@ -40,8 +40,10 @@ fn send(s: &mut CellScreen, input: &[u8]) {
     s.flush();
 }
 
-/// Feed several byte chunks with one flush at the end: preserves the
-/// parser's cross-chunk buffering (a sequence split across chunks).
+/// Feed several byte chunks with one flush at the end.
+///
+/// Preserves the parser's cross-chunk buffering (a sequence split across
+/// chunks).
 fn send_all(s: &mut CellScreen, chunks: &[&[u8]]) {
     let mut parser = Parser::new();
     for chunk in chunks {
@@ -63,10 +65,12 @@ mod grapheme;
 mod image;
 mod modes;
 mod osc;
+mod prop;
 mod query;
 mod reflow;
 mod region;
 mod scrollback;
 mod selection;
 mod shell;
+mod simd_straddle;
 mod style;

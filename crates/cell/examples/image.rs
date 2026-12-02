@@ -11,24 +11,27 @@
 
 use glam::U16Vec2;
 
-use vtty::CursorStyle;
-
-use jetfish_cell::{CellConfig, CellScreen, CellTerm};
+use jetfish_cell::CellScreen;
 use jetfish_engine::{Rendering, SpawnConfig};
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
+use jetfish_term::{CellConfig, CellTerm};
+use vtty::CursorStyle;
 
 fn main() {
     let mut term = CellTerm::new(
         &CellConfig {
             grid: U16Vec2::new(40, 10),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 1.0,
                 ..Default::default()
             },
             cursor_style: CursorStyle::Block,
         },
-        &SpawnConfig { cwd: None, command: None },
+        &SpawnConfig {
+            cwd: None,
+            command: None,
+        },
     )
     .unwrap();
     let cols = term.0.grid().x as usize;
@@ -36,7 +39,9 @@ fn main() {
     let cell_size = term.0.cell_size();
     term.0.state = CellScreen::new(Grid::new(cols, 0));
     term.0.state.set_rows(rows);
-    term.0.state.set_cell_size(cell_size.x as usize, cell_size.y as usize);
+    term.0
+        .state
+        .set_cell_size(cell_size.x as usize, cell_size.y as usize);
 
     // Switch to the alternate screen (nvim-style fullscreen).
     let mut parser = vtty::Parser::new();

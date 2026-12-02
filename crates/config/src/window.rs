@@ -1,11 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Window settings: the [`Window`] config section.
+//! Window settings.
+//!
+//! The [`Window`] config section.
 
 use serde::Deserialize;
 
-use jetfish_protocol::Padding;
+use jetfish_geometry::Padding;
 
 /// Window settings.
 #[derive(Deserialize, Debug)]
@@ -20,7 +22,10 @@ pub struct Window {
 
 impl Default for Window {
     fn default() -> Self {
-        Self { opacity: 1.0, padding: Padding::default() }
+        Self {
+            opacity: 1.0,
+            padding: Padding::default(),
+        }
     }
 }
 

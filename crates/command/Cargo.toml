@@ -1,6 +1,8 @@
 [package]
 name = "jetfish_command"
-description = "Terminal command model: Command enum, Apply contract, parsers, codec."
+description = "Decoded command model: Command enum, Apply contract, parsers, codec."
+keywords = ["vt", "ansi", "terminal"]
+categories = ["parsing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,9 +14,11 @@ kitty = ["jetfish_image/kitty"]
 iterm2 = ["jetfish_image/iterm2"]
 
 [dependencies]
-jetfish_image.workspace = true
+jetfish_image = { workspace = true, features = ["simple"] }
 jetfish_protocol.workspace = true
-
+jetfish_style.workspace = true
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
 vtty.workspace = true
 
 bases.workspace = true

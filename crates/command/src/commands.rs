@@ -8,20 +8,19 @@
 use glam::USizeVec2;
 use smallvec::SmallVec;
 
+use jetfish_color::Palette;
+use jetfish_geometry::{CursorPos, Grid};
+use jetfish_style::Style;
 use vtty::Perform;
 use vtty::{ColorId, SgrEffect, TermFlags};
 use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
 
-use jetfish_protocol::{CursorPos, Grid, Palette, Style};
-
-use crate::command::{
-    Command, Csi, CsiCtx, Esc, Move, Osc, Osc52, Sgr, resolve_spec,
-};
+use crate::command::{Command, Csi, CsiCtx, Esc, Move, Osc, Osc52, Sgr, resolve_spec};
 
 /// A target that executes a semantic command. `CellScreen` implements
 /// this; the trait exists so [`Commands`] can apply to a grid model.
 pub trait Apply {
-    /// Apply one decoded command.
+    /// Applies one decoded command.
     fn apply(&mut self, cmd: Command);
 
     /// Flush any buffered printable run before a control sequence is
@@ -42,15 +41,19 @@ pub trait Apply {
         self.apply(Command::Sgr(Sgr::new(SmallVec::from(params), sep)));
     }
 
-    /// Direct relative-motion dispatch: takes the 24-byte [`Move`] instead of
-    /// the whole [`Command`], so the cursor-motion family skips the owned
-    /// command. The default wraps it back into `Command`.
+    /// Direct relative-motion dispatch.
+    ///
+    /// Takes the 24-byte [`Move`] instead of the whole [`Command`], so the
+    /// cursor-motion family skips the owned command. The default wraps it
+    /// back into `Command`.
     fn dispatch_move(&mut self, m: Move) {
         self.apply(Command::Move(m));
     }
 
-    /// Direct erase dispatch for `CSI Ps J` / `CSI Ps K`, both forms: takes
-    /// the mode byte and the line/display flag instead of the [`Command`].
+    /// Direct erase dispatch for `CSI Ps J` / `CSI Ps K`, both forms.
+    ///
+    /// Takes the mode byte and the line/display flag instead of the
+    /// [`Command`].
     fn dispatch_erase(&mut self, mode: u8, line: bool, selective: bool) {
         self.apply(match (line, selective) {
             (false, false) => Command::EraseDisplay(mode),
@@ -77,7 +80,7 @@ pub trait Apply {
         self.apply(Command::Move(Move::To(pos)));
     }
 
-    /// Apply one parsed SGR effect to the screen's current style state via a
+    /// Applies one parsed SGR effect to the screen's current style state via a
     /// [`Style`] round-trip instead of re-encoding a `Command` default per
     /// sequence.
     fn apply_effect(&mut self, e: SgrEffect) {
@@ -132,7 +135,9 @@ pub trait Apply {
         self.color_stack_mut().push((style.fg, style.bg));
     }
 
-    /// XTPOPCOLORS (`CSI #Q`): pop fg/bg off the color stack, if any.
+    /// XTPOPCOLORS (`CSI #Q`).
+    ///
+    /// Pop fg/bg off the color stack, if any.
     fn pop_colors(&mut self) {
         let Some((fg, bg)) = self.color_stack_mut().pop() else {
             return;
@@ -182,10 +187,7 @@ impl Commands {
     }
 
     /// Buffer several commands (chainable).
-    pub fn extend(
-        &mut self,
-        cmds: impl IntoIterator<Item = Command>,
-    ) -> &mut Self {
+    pub fn extend(&mut self, cmds: impl IntoIterator<Item = Command>) -> &mut Self {
         self.queue.extend(cmds);
         self
     }
@@ -215,14 +217,16 @@ impl Commands {
         self.queue.drain(..)
     }
 
-    /// Apply every buffered command to `target`, draining the queue.
+    /// Applies every buffered command to `target`, draining the queue.
     pub fn apply_to<T: Apply + ?Sized>(&mut self, target: &mut T) {
         for cmd in self.drain() {
             target.apply(cmd);
         }
     }
 
-    /// CUP / HVP: move the cursor to `row`,`col` (0-based).
+    /// CUP / HVP.
+    ///
+    /// Move the cursor to `row`,`col` (0-based).
     pub fn move_to(&mut self, row: usize, col: usize) -> &mut Self {
         self.push(Command::Move(Move::To(CursorPos::new(col, row))))
     }
@@ -243,11 +247,7 @@ impl Commands {
     }
 
     /// DECSTBM: set the scroll region (0-based, inclusive).
-    pub fn set_scroll_region(
-        &mut self,
-        top: usize,
-        bottom: usize,
-    ) -> &mut Self {
+    pub fn set_scroll_region(&mut self, top: usize, bottom: usize) -> &mut Self {
         self.push(Command::SetScrollRegion { top, bottom })
     }
 
@@ -275,15 +275,8 @@ impl Commands {
 /// `Commands` as a [`Perform`] sink: decodes CSI / ESC / OSC into the buffer
 /// (using its `CsiCtx` / `Osc52`), dropping text and DCS passthrough.
 impl Perform for Commands {
-    fn csi_dispatch(
-        &mut self,
-        params: &[i32],
-        sep: u16,
-        inters: &[u8],
-        action: u8,
-    ) {
-        let Some(cmd) = Csi::parse(params, sep, inters, action, self.ctx)
-        else {
+    fn csi_dispatch(&mut self, params: &[i32], sep: u16, inters: &[u8], action: u8) {
+        let Some(cmd) = Csi::parse(params, sep, inters, action, self.ctx) else {
             return;
         };
         self.queue.push(cmd);

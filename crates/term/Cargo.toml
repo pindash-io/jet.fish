@@ -1,0 +1,58 @@
+[package]
+name = "jetfish_term"
+description = "Render-facing terminal: CellTerm, layout cache, glyph assembly."
+keywords = ["terminal", "render"]
+categories = ["command-line-interface"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+hotpath = ["dep:hotpath"]
+
+[dependencies]
+log.workspace = true
+jetfish_cell.workspace = true
+jetfish_command.workspace = true
+jetfish_engine.workspace = true
+jetfish_globals.workspace = true
+jetfish_layout.workspace = true
+jetfish_line.workspace = true
+jetfish_primitive.workspace = true
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_style.workspace = true
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
+jetfish_runtime.workspace = true
+jetfish_scrollback.workspace = true
+jetfish_shell.workspace = true
+jetfish_text.workspace = true
+vtty.workspace = true
+vtty_width.workspace = true
+
+glam.workspace = true
+parley.workspace = true
+vello_cpu.workspace = true
+
+bitflags.workspace = true
+compact_str.workspace = true
+fastrace.workspace = true
+hotpath = { workspace = true, optional = true }
+rayon.workspace = true
+snafu.workspace = true
+url.workspace = true
+
+rustix = { workspace = true, features = [
+    "termios",
+    "process",
+    "pty",
+    "fs",
+    "stdio",
+    "event",
+    "pipe",
+] }
+
+[lints]
+workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "jetfish_geometry"
+description = "Grid geometry: Grid, margins, padding, tab stops, Font."
+keywords = ["grid", "geometry", "terminal"]
+categories = ["no-std"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+compact_str = { workspace = true, features = ["serde"] }
+glam = { workspace = true, default-features = false, features = ["libm", "size-types", "u32"] }
+serde = { workspace = true, features = ["derive"] }
+smallvec.workspace = true
+
+[lints]
+workspace = true

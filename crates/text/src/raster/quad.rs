@@ -9,16 +9,15 @@ use glam::{I16Vec2, U16Vec2, Vec2};
 use glifo::atlas::GlyphCacheKey;
 use vello_cpu::Resources;
 
+use jetfish_primitive::{GlyphPrimitive, Primitive};
 use jetfish_protocol::Result;
 
+use super::state::Raster;
 use crate::collect::{GlyphRunInfo, PositionedGlyph};
 use crate::font::FontManager;
 use crate::glyph::fill::{GlyphFill, Rect, fill_scale};
 use crate::glyph::fit::GlyphMode;
 use crate::glyph::geom::GlyphGeom;
-use crate::{GlyphPrimitive, Primitive};
-
-use super::state::Raster;
 
 /// Rasterize a layout's glyph runs and build their GPU quads into the shared
 /// atlas, keeping the LRU cache alive.
@@ -32,8 +31,7 @@ pub fn build_runs_into(
     maintain_cache: bool,
     cell: Vec2,
 ) -> Result<bool> {
-    let _span =
-        fastrace::local::LocalSpan::enter_with_local_parent("build_runs_into");
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("build_runs_into");
     let enqueue = {
         let res = &mut *res.lock()?;
         match res.glyph_atlas_mut() {
@@ -104,9 +102,7 @@ fn build_glyph(
     out: &mut Vec<Primitive>,
 ) -> bool {
     // Block fills draw whole-pixel rects instead of the rasterized glyph.
-    if let Some(GlyphFill::Rects(rects)) =
-        char::from_u32(g.block_char).map(GlyphFill::new)
-    {
+    if let Some(GlyphFill::Rects(rects)) = char::from_u32(g.block_char).map(GlyphFill::new) {
         build_fill_rects(info, g, rects, cell, last_base_top, out);
         return false;
     }
@@ -165,15 +161,10 @@ fn build_atlas_glyph(
             info.block_ascent,
         )
     });
-    let scale =
-        mode.scale(cell, U16Vec2::new(slot.width, slot.height), || {
-            FontManager::glyph_ink_bounds(
-                info.font_data.as_ref(),
-                info.font_size,
-                g.id,
-            )
+    let scale = mode.scale(cell, U16Vec2::new(slot.width, slot.height), || {
+        FontManager::glyph_ink_bounds(info.font_data.as_ref(), info.font_size, g.id)
             .map_or(slot.height as f32, |(_, y0, _, y1)| y1 - y0)
-        });
+    });
     let origin = GlyphGeom {
         pos: g.pos,
         baseline: info.baseline,

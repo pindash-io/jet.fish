@@ -7,7 +7,7 @@
 //! Run: `cargo run -p jetfish_cell --example memory`
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 fn feed(s: &mut CellScreen, bytes: &[u8], trim: Option<usize>) {
     let mut p = vtty::Parser::new();
@@ -28,8 +28,7 @@ fn main() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../assets/fixtures/cell/lorem.txt"
     );
-    let bytes =
-        std::fs::read(path).expect("read assets/fixtures/cell/lorem.txt");
+    let bytes = std::fs::read(path).expect("read assets/fixtures/cell/lorem.txt");
 
     let mut s = CellScreen::new(Grid::new(80, 24));
     s.set_rows(24);

@@ -13,7 +13,9 @@ fn selection_breaks_dots_ligature() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -72,7 +74,9 @@ fn main_screen_selection_keeps_two_dots_ligated() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -95,26 +99,35 @@ fn main_screen_selection_keeps_two_dots_ligated() {
         false,
     );
     let glyphs = layout_glyphs(&mut ct, width);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         2,
         "main-screen selection of two dots must shape `..` + `.`"
     );
-    assert!(masks[0].size().x > cw, "first glyph must be the 2-dot ligature");
+    assert!(
+        masks[0].size().x > cw,
+        "first glyph must be the 2-dot ligature"
+    );
     assert!(masks[1].size().x <= cw, "second glyph must be the lone dot");
 }
 
-/// Selecting a middle cell must isolate only that cell: the unselected dots
-/// before and after it keep their own ligatures (`..` + `.` + `..`) instead
-/// of the whole rest of the line being shaped with ligatures disabled.
+/// Selecting a middle cell must isolate only that cell.
+///
+/// The unselected dots before and after it keep their own ligatures (`..` +
+/// `.` + `..`) instead of the whole rest of the line being shaped with
+/// ligatures disabled.
 #[test]
 fn selection_keeps_unselected_ligatures_on_both_sides() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -138,8 +151,10 @@ fn selection_keeps_unselected_ligatures_on_both_sides() {
         false,
     );
     let glyphs = layout_glyphs(&mut ct, width);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         3,
@@ -150,16 +165,19 @@ fn selection_keeps_unselected_ligatures_on_both_sides() {
     assert!(masks[2].size().x > cw, "trailing dots keep their ligature");
 }
 
-/// A partial SGR 7 inverse selection must also split `...`: inverse is
-/// resolved at RGB level, not the shaping span, so the ligature previously
-/// stayed intact and the inverted dots vanished. Two inverted + one normal
-/// dot shape as `..` + a lone period.
+/// A partial SGR 7 inverse selection must also split `...`.
+///
+/// Inverse is resolved at RGB level, not the shaping span, so the ligature
+/// previously stayed intact and the inverted dots vanished. Two inverted +
+/// one normal dot shape as `..` + a lone period.
 #[test]
 fn inverse_selection_breaks_dots_ligature() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -176,14 +194,19 @@ fn inverse_selection_breaks_dots_ligature() {
         true,
     );
     let glyphs = layout_glyphs(&mut ct, 12.0 * cw);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         2,
         "two inverse + one normal dot must shape as `..` + `.`"
     );
-    assert!(masks[0].size().x > cw, "first glyph must be the 2-dot ligature");
+    assert!(
+        masks[0].size().x > cw,
+        "first glyph must be the 2-dot ligature"
+    );
     assert!(masks[1].size().x <= cw, "second glyph must be the lone dot");
 }
 
@@ -195,7 +218,9 @@ fn background_color_selection_keeps_two_dots_ligated() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -215,14 +240,19 @@ fn background_color_selection_keeps_two_dots_ligated() {
         true,
     );
     let glyphs = layout_glyphs(&mut ct, 12.0 * cw);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         2,
         "background-highlighted two dots must shape as `..` + `.`"
     );
-    assert!(masks[0].size().x > cw, "first glyph must be the 2-dot ligature");
+    assert!(
+        masks[0].size().x > cw,
+        "first glyph must be the 2-dot ligature"
+    );
     assert!(masks[1].size().x <= cw, "second glyph must be the lone dot");
 }
 
@@ -234,7 +264,9 @@ fn background_color_selection_splits_arrow_at_boundary() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -254,8 +286,10 @@ fn background_color_selection_splits_arrow_at_boundary() {
         true,
     );
     let glyphs = layout_glyphs(&mut ct, 12.0 * cw);
-    let masks: Vec<_> =
-        glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks: Vec<_> = glyphs
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks.len(),
         2,
@@ -273,15 +307,19 @@ fn background_color_selection_splits_arrow_at_boundary() {
     );
 }
 
-/// The per-line shape cache must also key on inverse: applying SGR 7 to two
-/// of three dots after the un-inverted `...` was already laid out must
-/// invalidate the cached ligature and re-shape into `..` + `.`.
+/// The per-line shape cache must also key on inverse.
+///
+/// Applying SGR 7 to two of three dots after the un-inverted `...` was
+/// already laid out must invalidate the cached ligature and re-shape into
+/// `..` + `.`.
 #[test]
 fn inverse_change_invalidates_the_cached_dots_ligature() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -301,8 +339,10 @@ fn inverse_change_invalidates_the_cached_dots_ligature() {
 
     // Cache the un-inverted ligature.
     let before = layout_glyphs(&mut ct, width);
-    let masks_before: Vec<_> =
-        before.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks_before: Vec<_> = before
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(masks_before.len(), 1, "un-inverted `...` is one ligature");
 
     // Overwrite the first two dots with SGR 7 reverse (`\r` + 2 dots).
@@ -311,8 +351,10 @@ fn inverse_change_invalidates_the_cached_dots_ligature() {
     ct.0.state.flush();
 
     let after = layout_glyphs(&mut ct, width);
-    let masks_after: Vec<_> =
-        after.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
+    let masks_after: Vec<_> = after
+        .iter()
+        .filter(|g| is_outline(g) && g.size().y > 0.0)
+        .collect();
     assert_eq!(
         masks_after.len(),
         2,
@@ -325,7 +367,9 @@ fn selection_does_not_shift_non_ligature_glyphs() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(12, 0));
     state.set_rows(1);
@@ -373,10 +417,8 @@ fn selection_does_not_shift_non_ligature_glyphs() {
 /// `---->` → `---` + `->`. Each range then shapes its own arrow ligature.
 #[test]
 fn selection_splits_arrow_at_the_boundary() {
-    use jetfish_cell::CellSpansBuilder;
-    for (input, expected) in
-        [(&b"--->"[..], &[3][..]), (&b"---->"[..], &[3][..])]
-    {
+    use jetfish_term::CellSpansBuilder;
+    for (input, expected) in [(&b"--->"[..], &[3][..]), (&b"---->"[..], &[3][..])] {
         let screen = type_test_screen(input);
         let cells = screen.visible_cells_at(0);
         let mut b = CellSpansBuilder::default();

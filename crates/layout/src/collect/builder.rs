@@ -9,7 +9,8 @@ use skrifa::instance::NormalizedCoord;
 
 use jetfish_protocol::Result;
 
-use jetfish_text::glyph::GlyphKind;
+use jetfish_primitive::GlyphKind;
+use jetfish_text::glyph::GlyphClass;
 use jetfish_text::{ColorBrush, FontManager, GlyphRunInfo, PositionedGlyph};
 
 use super::positioned::{PositionedGlyphs, RunCursor};
@@ -20,31 +21,24 @@ struct RunGrid {
     /// Start cell of the run (the pre-pass's grid position in whole cells).
     /// A run's cell range is [start, `next_start`).
     start_cell: usize,
-    is_color: bool,
-    is_bitmap: bool,
+    kind: GlyphKind,
     size_bits: u32,
 }
 
 impl RunGrid {
-    /// The pre-pass over a line's runs: start x, start cell, and kind. A
-    /// run's advance comes from the whole-line width model, not the font.
-    fn grids(
-        line: &Line<'_, ColorBrush>,
-        widths: &[usize],
-        cjk_cell_w: f32,
-    ) -> Vec<Self> {
+    /// The pre-pass over a line's runs.
+    ///
+    /// Start x, start cell, and kind. A run's advance comes from the
+    /// whole-line width model, not the font.
+    fn grids(line: &Line<'_, ColorBrush>, widths: &[usize], cjk_cell_w: f32) -> Vec<Self> {
         let mut x = 0.0_f32;
         let mut ci = 0_usize; // char index into `widths`
         glyph_runs(*line)
             .map(|gr| {
                 let run = gr.run();
-                let first_gid =
-                    gr.positioned_glyphs().next().map_or(0, |pg| pg.id);
-                let (is_color, is_bitmap, size_bits) = FontManager::font_info(
-                    run.font(),
-                    run.font_size(),
-                    first_gid,
-                );
+                let first_gid = gr.positioned_glyphs().next().map_or(0, |pg| pg.id);
+                let (kind, size_bits) =
+                    FontManager::font_info(run.font(), run.font_size(), first_gid);
                 let grid = Self {
                     start_x: x,
                     start_cell: if cjk_cell_w > 0.0 {
@@ -52,11 +46,10 @@ impl RunGrid {
                     } else {
                         0
                     },
-                    is_color,
-                    is_bitmap,
+                    kind,
                     size_bits,
                 };
-                if is_color || is_bitmap {
+                if kind != GlyphKind::Outline {
                     // Advance by the glyph count, then consume trailing
                     // 0-width continuation chars (VS16, ZWJ) so the cell
                     // count matches the width model. `run.text_range()` is
@@ -65,14 +58,12 @@ impl RunGrid {
                     while ci + n < widths.len() && widths[ci + n] == 0 {
                         n += 1;
                     }
-                    x += widths[ci..ci + n].iter().sum::<usize>() as f32
-                        * cjk_cell_w;
+                    x += widths[ci..ci + n].iter().sum::<usize>() as f32 * cjk_cell_w;
                     ci += n;
                 } else {
                     // Mask run: 1 glyph ↔ 1 char (ligatures tolerated).
                     for _ in gr.glyphs() {
-                        x += widths.get(ci).copied().unwrap_or(1) as f32
-                            * cjk_cell_w;
+                        x += widths.get(ci).copied().unwrap_or(1) as f32 * cjk_cell_w;
                         ci += 1;
                     }
                 }
@@ -94,11 +85,7 @@ struct GlyphRunBuilder<'a> {
 }
 
 impl<'a> GlyphRunBuilder<'a> {
-    fn new(
-        line: Line<'a, ColorBrush>,
-        text: &'a str,
-        cjk_cell_w: f32,
-    ) -> Self {
+    fn new(line: Line<'a, ColorBrush>, text: &'a str, cjk_cell_w: f32) -> Self {
         // Pre-pass widths: the whole-line width model owns every run's
         // advance (a fallback ᄀ has a ~1-cell font advance but a 2-cell grid
         // width).
@@ -110,8 +97,7 @@ impl<'a> GlyphRunBuilder<'a> {
         // not a base, so zero it.
         let mut prev = chars.clone().next();
         for (i, c) in chars.clone().enumerate().skip(1) {
-            if prev == Some('\u{200B}') && vtty_width::cell_width(c) == Some(0)
-            {
+            if prev == Some('\u{200B}') && vtty_width::cell_width(c) == Some(0) {
                 widths[i] = 0;
             }
             prev = Some(c);
@@ -141,16 +127,12 @@ impl<'a> GlyphRunBuilder<'a> {
         glyph_runs.map(move |glyph_run| self.build_run(glyph_run))
     }
 
-    fn build_run(
-        &mut self,
-        glyph_run: GlyphRun<'_, ColorBrush>,
-    ) -> Result<GlyphRunInfo> {
+    fn build_run(&mut self, glyph_run: GlyphRun<'_, ColorBrush>) -> Result<GlyphRunInfo> {
         let run = glyph_run.run();
         let font = run.font();
         let font_size = run.font_size();
         let g = &self.grids[self.run_idx];
-        let (is_color, is_bitmap, size_bits) =
-            (g.is_color, g.is_bitmap, g.size_bits);
+        let (kind, size_bits) = (g.kind, g.size_bits);
         let coords = run
             .normalized_coords()
             .iter()
@@ -159,8 +141,7 @@ impl<'a> GlyphRunBuilder<'a> {
 
         let run_start = if self.cjk_cell_w > 0.0 {
             if run.is_rtl() {
-                (glyph_run.offset() / self.cjk_cell_w).round()
-                    * self.cjk_cell_w
+                (glyph_run.offset() / self.cjk_cell_w).round() * self.cjk_cell_w
             } else {
                 self.grids[self.run_idx].start_x
             }
@@ -169,15 +150,13 @@ impl<'a> GlyphRunBuilder<'a> {
         };
         self.run_idx += 1;
 
-        let glyphs =
-            self.position_glyphs(&glyph_run, is_color, is_bitmap, run_start);
+        let glyphs = self.position_glyphs(&glyph_run, kind, run_start);
         let metrics = FontManager::block_metrics(font.data.data(), font_size)?;
         Ok(GlyphRunInfo::new(
             font,
             font_size,
             size_bits,
-            is_color,
-            is_bitmap,
+            kind,
             coords,
             glyph_run.style().brush.packed(),
             self.line_baseline,
@@ -189,8 +168,7 @@ impl<'a> GlyphRunBuilder<'a> {
     fn position_glyphs(
         &mut self,
         glyph_run: &GlyphRun<'_, ColorBrush>,
-        is_color: bool,
-        is_bitmap: bool,
+        kind: GlyphKind,
         run_start: f32,
     ) -> Vec<PositionedGlyph> {
         if self.cjk_cell_w <= 0.0 {
@@ -200,7 +178,7 @@ impl<'a> GlyphRunBuilder<'a> {
                     id: pg.id,
                     pos: Vec2::new(pg.x, pg.y),
                     cells: 0,
-                    kind: GlyphKind::Text,
+                    kind: GlyphClass::Text,
                     block_char: 0,
                 })
                 .collect();
@@ -210,9 +188,11 @@ impl<'a> GlyphRunBuilder<'a> {
         // each positive-advance glyph takes the model's per-char width in
         // order (never the font advance).
         let start_cell = self.grids[self.run_idx - 1].start_cell;
-        let total_cells: usize = self.widths.iter().sum();
-        let end_cell =
-            self.grids.get(self.run_idx).map_or(total_cells, |g| g.start_cell);
+        let total_cells = self.widths.iter().sum();
+        let end_cell = self
+            .grids
+            .get(self.run_idx)
+            .map_or(total_cells, |g| g.start_cell);
         // Skip leading 0-width chars (ZWSP breaker + a mark) at the cell
         // boundary: they belong to the previous run's base. A 0-cell run
         // (trailing marks) has no positive char: start at the boundary
@@ -220,17 +200,13 @@ impl<'a> GlyphRunBuilder<'a> {
         let start_char = if end_cell > start_cell {
             vtty_width::cell_col_char_from_widths(&self.widths, start_cell)
         } else {
-            vtty_width::cell_col_char_ceil_from_widths(
-                &self.widths,
-                start_cell,
-            )
+            vtty_width::cell_col_char_ceil_from_widths(&self.widths, start_cell)
         };
-        let end_char =
-            vtty_width::cell_col_char_end_from_widths(&self.widths, end_cell);
+        let end_char = vtty_width::cell_col_char_end_from_widths(&self.widths, end_cell);
         // Slice the whole-line widths by the char range, not `cell_widths`
         // over the run's sub-string, or a mark after an internal ZWSP
         // re-widens without its base.
-        let positive: Vec<usize> = if is_color || is_bitmap {
+        let positive: Vec<usize> = if kind != GlyphKind::Outline {
             self.widths[start_char..end_char]
                 .iter()
                 .filter(|&&w| w > 0)
@@ -241,7 +217,7 @@ impl<'a> GlyphRunBuilder<'a> {
         };
         // Borrow the mask-run widths to spot a width-0 mark whose font
         // advance is a full cell (Lilex's U+0320).
-        let mask_widths: &[usize] = if !is_color && !is_bitmap {
+        let mask_widths: &[usize] = if kind == GlyphKind::Outline {
             &self.widths[start_char..end_char]
         } else {
             &[]
@@ -256,13 +232,11 @@ impl<'a> GlyphRunBuilder<'a> {
         // continuations); counting only positive-advance glyphs would
         // miscount a no-ligature ZWJ family as 1:1 and over-scale it.
         let total_glyphs = glyph_run.glyphs().count();
-        let cursor =
-            RunCursor::new(run_start, positive, mask_widths, run_chars);
+        let cursor = RunCursor::new(run_start, positive, mask_widths, run_chars);
         PositionedGlyphs {
             glyphs: glyph_run.glyphs(),
             cursor,
-            is_color,
-            is_bitmap,
+            kind,
             total_glyphs,
             cjk_cell_w: self.cjk_cell_w,
             baseline,
@@ -299,9 +273,9 @@ pub fn collect_glyph_runs<'a>(
         })
         .collect();
 
-    lines.into_par_iter().flat_map_iter(move |line| {
-        GlyphRunBuilder::new(line, text, cjk_cell_w).into_runs()
-    })
+    lines
+        .into_par_iter()
+        .flat_map_iter(move |line| GlyphRunBuilder::new(line, text, cjk_cell_w).into_runs())
 }
 /// The positioned glyph runs of a line (inline boxes skipped). Mirrors
 /// parley's `Line::runs`, but for the positioned `GlyphRun`.

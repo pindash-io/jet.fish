@@ -1,25 +1,29 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! OSC 21, the Kitty Color Protocol: query/set/reset colors by key
-//! (`foreground`, `background`, `cursor`, `selection_*`, or an ANSI index).
+//! OSC 21, the Kitty Color Protocol.
+//!
+//! Query/set/reset colors by key (`foreground`, `background`, `cursor`,
+//! `selection_*`, or an ANSI index).
 
 use bases::Base64;
 use compact_str::CompactString;
 use compact_str::format_compact;
 use smallvec::SmallVec;
 
+use jetfish_color::{Defaults, Highlight, Palette};
 use vtty::ColorId;
 use vtty::rgb_spec;
 
-use jetfish_protocol::{Defaults, Highlight, Palette};
-
-/// A color key (`Pk` in `Pk = Pv`): the default colors, the cursor, the
-/// selection, or an ANSI palette entry.
+/// A color key (`Pk` in `Pk = Pv`).
+///
+/// The default colors, the cursor, the selection, or an ANSI palette entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KittyColorKey {
-    /// The dynamic/unset color: the empty `Pk=` value (reverse video, a
-    /// cursor that takes the text color, or an unset ANSI entry).
+    /// The dynamic/unset color.
+    ///
+    /// The empty `Pk=` value (reverse video, a cursor that takes the text
+    /// color, or an unset ANSI entry).
     None,
     /// `foreground`: the default foreground text color.
     Foreground,
@@ -102,7 +106,9 @@ impl ReplyEntry {
     }
 }
 
-/// The wire form of a key: the name, or the bare index for a palette entry.
+/// The wire form of a key.
+///
+/// The name, or the bare index for a palette entry.
 fn key_wire(key: KittyColorKey) -> CompactString {
     match key {
         KittyColorKey::Palette(index) => format_compact!("{index}"),
@@ -114,8 +120,7 @@ fn key_wire(key: KittyColorKey) -> CompactString {
 /// [`KittyColorOp::Unknown`] (replied as `unknown=`). `None` when no op
 /// decodes.
 pub(crate) fn parse(pairs: &[&[u8]]) -> Option<Vec<KittyColorOp>> {
-    let ops: Vec<_> =
-        pairs.iter().filter_map(|&pair| parse_pair(pair)).collect();
+    let ops: Vec<_> = pairs.iter().filter_map(|&pair| parse_pair(pair)).collect();
     (!ops.is_empty()).then_some(ops)
 }
 
@@ -127,21 +132,20 @@ fn parse_pair(pair: &[u8]) -> Option<KittyColorOp> {
     let value = iter.next();
     let Some(key) = key_of(key) else {
         // An unrecognized key: keep it (queries reply `unknown=`).
-        return Some(KittyColorOp::Unknown(
-            String::from_utf8_lossy(key).into(),
-        ));
+        return Some(KittyColorOp::Unknown(String::from_utf8_lossy(key).into()));
     };
     Some(match value {
         Some(b"?") => KittyColorOp::Query(key),
         Some(b"") => KittyColorOp::Set { key, rgb: None },
-        Some(v) => {
-            KittyColorOp::Set { key, rgb: Some(vtty::osc_to_rgba_u32(v)?) }
-        }
+        Some(v) => KittyColorOp::Set {
+            key,
+            rgb: Some(vtty::osc_to_rgba_u32(v)?),
+        },
         None => KittyColorOp::Reset(key),
     })
 }
 
-/// Map an OSC 21 key name (or a bare `0..=255` index) to a [`KittyColorKey`].
+/// Maps an OSC 21 key name (or a bare `0..=255` index) to a [`KittyColorKey`].
 fn key_of(bytes: &[u8]) -> Option<KittyColorKey> {
     Some(match bytes {
         b"foreground" => KittyColorKey::Foreground,
@@ -154,7 +158,7 @@ fn key_of(bytes: &[u8]) -> Option<KittyColorKey> {
     })
 }
 
-/// Parse a bare `0..=255` ANSI index (all DECIMAL digits, capped at 255).
+/// Parses a bare `0..=255` ANSI index (all DECIMAL digits, capped at 255).
 fn ansi_index(bytes: &[u8]) -> Option<usize> {
     let mut index = 0_usize;
     for &b in bytes {
@@ -167,8 +171,10 @@ fn ansi_index(bytes: &[u8]) -> Option<usize> {
     Some(index)
 }
 
-/// Apply the full OSC 21 payload to the shared color state: mutate the
-/// set/reset ops, resolve the query ops, and return the reply (if any).
+/// Applies the full OSC 21 payload to the shared color state.
+///
+/// Mutate the set/reset ops, resolve the query ops, and return the reply (if
+/// any).
 #[must_use]
 pub fn apply(
     palette: &mut Palette,
@@ -198,7 +204,10 @@ pub fn apply(
                 // tracked / not allowed to be dynamic.
                 _ => {}
             },
-            KittyColorOp::Set { key, rgb: Some(rgb) } => match key {
+            KittyColorOp::Set {
+                key,
+                rgb: Some(rgb),
+            } => match key {
                 KittyColorKey::Foreground => {
                     palette.set_default_fg(Some(*rgb));
                 }
@@ -233,8 +242,10 @@ pub fn apply(
     reply(&entries)
 }
 
-/// Resolve a queried key to its current value: `Some(rgb)` for a concrete
-/// color, `None` for the dynamic/unset color (replied as the empty `Pk=`).
+/// Resolves a queried key to its current value.
+///
+/// `Some(rgb)` for a concrete color, `None` for the dynamic/unset color
+/// (replied as the empty `Pk=`).
 pub(crate) fn resolve(
     key: KittyColorKey,
     defaults: &Defaults<u32>,
@@ -245,12 +256,8 @@ pub(crate) fn resolve(
         KittyColorKey::None => return None,
         // The effective default: the OSC 10/11 override, else the theme
         // default.
-        KittyColorKey::Foreground => {
-            palette.default_fg().unwrap_or(defaults.fg)
-        }
-        KittyColorKey::Background => {
-            palette.default_bg().unwrap_or(defaults.bg)
-        }
+        KittyColorKey::Foreground => palette.default_fg().unwrap_or(defaults.fg),
+        KittyColorKey::Background => palette.default_bg().unwrap_or(defaults.bg),
         KittyColorKey::Cursor => defaults.cursor,
         // Not tracked: dynamic (takes the text color).
         KittyColorKey::CursorText => return None,

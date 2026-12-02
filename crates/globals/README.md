@@ -2,9 +2,10 @@
 
 <!-- cargo-rdme start -->
 
-Process-wide runtime flags: blink and resize phases, bold-to-bright. A
-`std`-only leaf, so every layer can read them.
+Process-wide runtime flags.
 
+Blink and resize phases, bold-to-bright. A `std`-only leaf, so every layer
+can read them.
 <!-- cargo-rdme end -->
 
 ## License

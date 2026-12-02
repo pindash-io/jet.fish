@@ -83,11 +83,19 @@ fn ri_scrolls_partial_region_down() {
     // ri at the region top → scroll down.
     p.advance(&mut screen, b"\x1bM");
     screen.flush();
-    assert_eq!(screen.line_text(0).trim_end(), "a", "above region untouched");
+    assert_eq!(
+        screen.line_text(0).trim_end(),
+        "a",
+        "above region untouched"
+    );
     assert_eq!(screen.line_text(1).trim_end(), "", "blank at region top");
     assert_eq!(screen.line_text(2).trim_end(), "b");
     assert_eq!(screen.line_text(3).trim_end(), "c");
-    assert_eq!(screen.line_text(4).trim_end(), "e", "below region untouched");
+    assert_eq!(
+        screen.line_text(4).trim_end(),
+        "e",
+        "below region untouched"
+    );
 }
 
 #[test]

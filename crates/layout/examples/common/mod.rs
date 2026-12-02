@@ -1,27 +1,29 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Shared setup for the examples in this directory: shape one line with the
-//! real terminal font stack, rasterize it through the shared atlas, and print
-//! the resulting GPU primitives.
+//! Shared setup for the examples in this directory.
+//!
+//! Shape one line with the real terminal font stack, rasterize it through the
+//! shared atlas, and print the resulting GPU primitives.
 
 // Each example compiles this module whole and calls the helpers it needs.
 #![allow(dead_code, reason = "each example uses a subset of the helpers")]
 
-use parley::{
-    Alignment, AlignmentOptions, FontFamily, LayoutContext, StyleProperty,
-};
+use parley::{Alignment, AlignmentOptions, FontFamily, LayoutContext, StyleProperty};
 use skrifa::raw::FontRef;
 use skrifa::string::StringId;
 use skrifa::{MetadataProvider, instance::Location, instance::Size};
 
 use jetfish_layout::rasterize_and_build_gpu_glyphs;
-use jetfish_text::{ColorBrush, FontManager, Primitive, Raster};
+use jetfish_primitive::Primitive;
+use jetfish_text::{ColorBrush, FontManager, Raster};
 
 /// Font size in points, before the device scale.
 pub(crate) const SIZE: f32 = 14.0;
 
-/// Device scale factor: the terminal lays text out in physical px.
+/// Device scale factor.
+///
+/// The terminal lays text out in physical px.
 pub(crate) const SCALE: f32 = 2.0;
 
 /// Cell advance in device px, the width a wide glyph is fitted into.
@@ -39,29 +41,30 @@ pub(crate) struct Line {
 
 impl Line {
     /// The terminal defaults: auto-discovered family, regular, upright.
-    pub(crate) const DEFAULT: Self =
-        Self { family: None, weight: 400.0, italic: false };
+    pub(crate) const DEFAULT: Self = Self {
+        family: None,
+        weight: 400.0,
+        italic: false,
+    };
 }
 
 /// Shape `text` as one line with `line`'s face.
 pub(crate) fn layout(text: &str, line: &Line) -> parley::Layout<ColorBrush> {
     let mut font_context = FontManager::shared().context();
     let mut layout_cx: LayoutContext<ColorBrush> = LayoutContext::new();
-    let config = jetfish_protocol::Font {
+    let config = jetfish_geometry::Font {
         family: line.family.map(Into::into),
-        ..jetfish_protocol::Font::DEFAULT
+        ..jetfish_geometry::Font::DEFAULT
     };
     let families = FontManager::font_families(&config);
-    let mut builder =
-        layout_cx.ranged_builder(&mut font_context, text, SCALE, true);
+    let mut builder = layout_cx.ranged_builder(&mut font_context, text, SCALE, true);
     builder.push_default(FontFamily::from(families.as_slice()));
     builder.push_default(StyleProperty::FontSize(SIZE));
     builder.push_default(StyleProperty::FontWeight(parley::FontWeight::new(
         line.weight,
     )));
     if line.italic {
-        builder
-            .push_default(StyleProperty::FontStyle(parley::FontStyle::Italic));
+        builder.push_default(StyleProperty::FontStyle(parley::FontStyle::Italic));
     }
     builder.push_default(StyleProperty::LineHeight(
         parley::LineHeight::FontSizeRelative(1.2),
@@ -78,44 +81,24 @@ pub(crate) fn layout(text: &str, line: &Line) -> parley::Layout<ColorBrush> {
 pub(crate) fn render(text: &str, line: &Line) -> Vec<Primitive> {
     let layout = layout(text, line);
     let res = Raster::shared().resources();
-    let _ = rasterize_and_build_gpu_glyphs(
-        &layout,
-        &res,
-        true,
-        f32::MIN,
-        f32::MAX,
-        CELL_W,
-        text,
-    );
+    let _ = rasterize_and_build_gpu_glyphs(&layout, &res, true, f32::MIN, f32::MAX, CELL_W, text);
     let _ = Raster::shared().drain();
-    let (primitives, _) = rasterize_and_build_gpu_glyphs(
-        &layout,
-        &res,
-        false,
-        f32::MIN,
-        f32::MAX,
-        CELL_W,
-        text,
-    )
-    .expect("rasterize a shaped line");
+    let (primitives, _) =
+        rasterize_and_build_gpu_glyphs(&layout, &res, false, f32::MIN, f32::MAX, CELL_W, text)
+            .expect("rasterize a shaped line");
     primitives
 }
 
-/// Print one row per primitive: the quad, then what it draws.
+/// Print one row per primitive.
+///
+/// The quad, then what it draws.
 pub(crate) fn print(primitives: &[Primitive]) {
     for (i, prim) in primitives.iter().enumerate() {
         let (pos, size) = (prim.pos(), prim.size());
         match prim.glyph() {
             Some(g) => println!(
                 "[{i}] glyph pos=({:.2},{:.2}) size=({:.2},{:.2}) atlas=({},{}) page={} kind={:?}",
-                pos.x,
-                pos.y,
-                size.x,
-                size.y,
-                g.atlas_pos.x,
-                g.atlas_pos.y,
-                g.page_index,
-                g.kind,
+                pos.x, pos.y, size.x, size.y, g.atlas_pos.x, g.atlas_pos.y, g.page_index, g.kind,
             ),
             None => match prim.path() {
                 Some(p) => println!(
@@ -149,8 +132,7 @@ pub(crate) fn face_names(data: &[u8], index: u32) -> Option<(String, String)> {
 
 /// Whether the font resource has a cmap entry for `c`.
 pub(crate) fn covers(data: &[u8], index: u32, c: char) -> bool {
-    FontRef::from_index(data, index)
-        .is_ok_and(|font| font.charmap().map(c).is_some())
+    FontRef::from_index(data, index).is_ok_and(|font| font.charmap().map(c).is_some())
 }
 
 /// The font's ascent and descent at `size`, in device px.

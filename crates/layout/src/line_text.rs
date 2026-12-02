@@ -3,8 +3,10 @@
 
 //! Cell-span text mapping.
 
-/// Byte→state mapping for the visible window: each combined-text segment
-/// `[start, end)` maps to a `state.text` byte (`usize::MAX` when archived).
+/// Byte→state mapping for the visible window.
+///
+/// Each combined-text segment `[start, end)` maps to a `state.text` byte
+/// (`usize::MAX` when archived).
 #[derive(Default, Debug)]
 pub struct SpanMap {
     /// (`combined_start`, `combined_end`, `state_base`) segments, sorted.
@@ -15,16 +17,19 @@ impl SpanMap {
     /// An empty map.
     #[must_use]
     pub const fn new() -> Self {
-        Self { segments: Vec::new() }
+        Self {
+            segments: Vec::new(),
+        }
     }
 
-    /// Record one segment: combined text `[start, end)` starts at state byte
-    /// `base`.
+    /// Records one segment.
+    ///
+    /// Combined text `[start, end)` starts at state byte `base`.
     pub fn push(&mut self, start: usize, end: usize, base: usize) {
         self.segments.push((start, end, base));
     }
 
-    /// Map a combined-text byte to a `state.text` byte (or `usize::MAX` for
+    /// Maps a combined-text byte to a `state.text` byte (or `usize::MAX` for
     /// archived content).
     #[must_use]
     pub fn to_state_byte(&self, byte: usize, text_len: usize) -> usize {

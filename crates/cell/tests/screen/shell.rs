@@ -59,7 +59,7 @@ fn osc133_parses_aid_and_exit_code() {
 #[test]
 fn starship_prompt_ed_sgr_and_wide_emoji() {
     // A realistic starship prompt: fish `ESC[J` (ED), bold+faint truecolor
-    // directory emoji, bold 256-colour package emoji, bold truecolor char.
+    // directory emoji, bold 256-color package emoji, bold truecolor char.
     let s = parse(
         b"\x1b[J\
           \x1b[1;2;38;2;64;160;43m\xf0\x9f\x8c\x90\x1b[0m\
@@ -75,11 +75,9 @@ fn starship_prompt_ed_sgr_and_wide_emoji() {
     assert_eq!(cells.len(), 78);
     // 🌐: wide emoji, bold + faint + truecolor green.
     assert_eq!((cells[0].ch(), cells[0].width()), ('\u{1F310}', 2));
-    assert!(
-        cells[0].attrs(&s.styles).bold() && cells[0].attrs(&s.styles).dim()
-    );
+    assert!(cells[0].attrs(&s.styles).bold() && cells[0].attrs(&s.styles).dim());
     assert_eq!(resolve(&s, cells[0].attrs(&s.styles).fg()), 0x40a02bff);
-    // 📦: wide emoji, bold + 256-colour 208.
+    // 📦: wide emoji, bold + 256-color 208.
     assert_eq!((cells[1].ch(), cells[1].width()), ('\u{1F4E6}', 2));
     assert!(cells[1].attrs(&s.styles).bold());
     assert_eq!(cells[1].attrs(&s.styles).fg(), ColorId(208));
@@ -107,7 +105,7 @@ fn bubbletea_v2_frame_lifecycle() {
           \x1b[2;1H\x1b[1;38;5;208mhello\x1b[0m",
     );
     s.flush();
-    // Alt screen content is at row 1 (0-based); 256-colour bold orange.
+    // Alt screen content is at row 1 (0-based); 256-color bold orange.
     assert_eq!(s.line_text(1), "hello");
     let cells = s.visible_cells_at(1);
     let cell = &cells[0];
@@ -178,7 +176,10 @@ fn osc133_tracks_prompt_and_output_rows() {
     screen.flush();
     assert_eq!(screen.prompt_start_row(), Some(3));
     assert_eq!(screen.output_start_row(), Some(1));
-    assert_eq!(screen.command_output_text().as_deref(), Some("hello\nworld"));
+    assert_eq!(
+        screen.command_output_text().as_deref(),
+        Some("hello\nworld")
+    );
 }
 
 #[test]
@@ -227,10 +228,7 @@ fn spinner_selection_copy_paste_roundtrip() {
         send(&mut s, format!("{frame} Working").as_bytes());
         // Select just the spinner cell (0,0), copy it (selection_text +
         // the window shell's trim_copy), and paste it back.
-        let text = s.selection_text(
-            CellPoint { col: 0, line: 0 },
-            CellPoint { col: 0, line: 0 },
-        );
+        let text = s.selection_text(CellPoint { col: 0, line: 0 }, CellPoint { col: 0, line: 0 });
         let trimmed = {
             let mut lines: Vec<&str> = text.lines().collect();
             while lines.last().is_some_and(|l| l.trim().is_empty()) {
@@ -258,9 +256,31 @@ fn spinner_selection_copy_paste_roundtrip() {
 fn spinner_copy_is_isolated_from_the_neighbour_cursor() {
     let mut s = screen(20, 2);
     send(&mut s, "⠸ Working".as_bytes());
-    let text = s.selection_text(
-        CellPoint { col: 0, line: 0 },
-        CellPoint { col: 0, line: 0 },
-    );
+    let text = s.selection_text(CellPoint { col: 0, line: 0 }, CellPoint { col: 0, line: 0 });
     assert_eq!(text, "⠸", "spinner cell must copy exactly the frame");
+}
+
+/// LF at the viewport bottom must append a line (scrollback growth), not
+/// clamp the cursor or drop the top line.
+#[test]
+fn line_feed_at_bottom_appends_a_line() {
+    let mut screen = CellScreen::new(Grid::new(48, 0));
+    screen.set_rows(5);
+    // Fill the last line to the right margin.
+    let mut parser = vtty::Parser::new();
+    for _ in 0..5 {
+        parser.advance(
+            &mut screen,
+            b"123456789012345678901234567890123456789012345678",
+        );
+    }
+    screen.flush();
+    let before = screen.line_count();
+    let cursor = screen.cursor_row();
+
+    // LF at the bottom: grows the buffer and moves to the new line.
+    parser.advance(&mut screen, b"\n");
+    screen.flush();
+    assert_eq!(screen.line_count(), before + 1, "LF must append a line");
+    assert_eq!(screen.cursor_row(), cursor + 1, "cursor moves down");
 }

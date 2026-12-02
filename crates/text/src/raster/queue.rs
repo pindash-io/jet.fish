@@ -5,8 +5,8 @@
 
 use vello_cpu::{Glyph, RenderContext, RenderMode, Resources};
 
-use jetfish_log::log;
 use jetfish_protocol::Result;
+use log::info;
 
 use crate::collect::GlyphRunInfo;
 
@@ -20,14 +20,13 @@ pub(super) fn drain() -> Result<bool> {
     if queued.is_empty() {
         return Ok(false);
     }
-    log!("raster", "drain {} runs", queued.len());
+    info!(target: "raster", "drain {} runs", queued.len());
     let mut ctx = shared_render_context().lock()?;
     let res = Raster::shared().resources();
     let mut res = res.lock()?;
     let dirty = rasterize_batch(&mut ctx, &mut res, &queued);
     let pc = res.pixmaps().map_or(0, |p| p.len());
-    log!(
-        "raster",
+    info!(target: "raster",
         "drain done runs={} pixmaps={pc} dirty={dirty:?}",
         queued.len()
     );
@@ -47,9 +46,7 @@ fn rasterize_batch(
 ) -> Vec<u32> {
     fill_glyphs(ctx, res, queued);
     {
-        let _span = fastrace::local::LocalSpan::enter_with_local_parent(
-            "prepare_glyph_cache",
-        );
+        let _span = fastrace::local::LocalSpan::enter_with_local_parent("prepare_glyph_cache");
         // OptimizeSpeed (u8) matches the reference renderer's bold glyphs.
         res.prepare_glyph_cache(RenderMode::OptimizeSpeed);
     }
@@ -57,23 +54,16 @@ fn rasterize_batch(
     // image registry's `Arc<Pixmap>` clones so `prepare_glyph_cache` can
     // `Arc::get_mut` a page: skip a drain and the replay panics.
     {
-        let _span = fastrace::local::LocalSpan::enter_with_local_parent(
-            "maintain_glyph_cache",
-        );
+        let _span = fastrace::local::LocalSpan::enter_with_local_parent("maintain_glyph_cache");
         res.maintain_glyph_cache();
     }
     collect_dirty_pages(res, queued).unwrap_or_default()
 }
 
-/// Fill the shared `RenderContext`'s measurement scene with the queued runs,
+/// Fills the shared `RenderContext`'s measurement scene with the queued runs,
 /// then reset it: outlines must not accumulate, the atlas replays its own.
-fn fill_glyphs(
-    ctx: &mut RenderContext,
-    res: &mut Resources,
-    queued: &[GlyphRunInfo],
-) {
-    let _span =
-        fastrace::local::LocalSpan::enter_with_local_parent("fill_glyphs");
+fn fill_glyphs(ctx: &mut RenderContext, res: &mut Resources, queued: &[GlyphRunInfo]) {
+    let _span = fastrace::local::LocalSpan::enter_with_local_parent("fill_glyphs");
     for info in queued {
         // `glyph_run` already builds a `CpuGlyphRunBackend` and glifo defaults
         // hinting on, so only the atlas cache and the run's own facts are set.
@@ -93,10 +83,7 @@ fn fill_glyphs(
 
 /// The atlas pages the newly-rasterized glyphs landed in (a miss became a hit),
 /// or `None` when the atlas does not exist (never rasterized).
-fn collect_dirty_pages(
-    res: &mut Resources,
-    queued: &[GlyphRunInfo],
-) -> Option<Vec<u32>> {
+fn collect_dirty_pages(res: &mut Resources, queued: &[GlyphRunInfo]) -> Option<Vec<u32>> {
     let atlas = res.glyph_atlas_mut()?;
     let mut dirty = Vec::new();
     for info in queued {

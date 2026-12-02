@@ -157,15 +157,9 @@ fn xtgettcap_multi_cap_splits() {
     let expected: Vec<u8> = caps
         .iter()
         .flat_map(|cap| {
-            Reply::termcap(
-                cap,
-                80,
-                5,
-                b"jetfish",
-                std::env::consts::OS.as_bytes(),
-            )
-            .as_bytes()
-            .to_vec()
+            Reply::termcap(cap, 80, 5, b"jetfish", std::env::consts::OS.as_bytes())
+                .as_bytes()
+                .to_vec()
         })
         .collect();
     assert_eq!(reply, expected);
@@ -259,7 +253,9 @@ fn in_band_resize_report_format() {
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b[?2048h");
     assert_eq!(
-        s.in_band_resize_report(720, 432).as_ref().map(|s| s.as_bytes()),
+        s.in_band_resize_report(720, 432)
+            .as_ref()
+            .map(|s| s.as_bytes()),
         Some(&b"\x1b[48;24;80;432;720t"[..]) // rows=24 cols=80, 720x432 px
     );
 }
@@ -314,4 +310,243 @@ fn cpr_under_decom_reports_scroll_region_relative() {
         Some(b"\x1b[2;2R".as_slice()),
         "CPR under DECOM is scroll-region relative"
     );
+}
+
+#[test]
+fn device_attributes_answer_their_own_query() {
+    // DA1 (`CSI c`) and DA2 (`CSI > c`) are separate questions with separate
+    // answers: tmux sends both at startup and treats a DA2 answered in DA1
+    // form as the shell printing the leftovers.
+    let mut s = parse(b"\x1b[c", 80);
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[?1;2;4c".as_slice()),
+        "plain CSI c is DA1"
+    );
+
+    let mut s = parse(b"\x1b[>c", 80);
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[>0;136;0c".as_slice()),
+        "CSI > c is DA2, not DA1"
+    );
+
+    // DA3 is its own DCS-sided reply.
+    let mut s = parse(b"\x1b[=c", 80);
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1bP!|00000000\x1b\\".as_slice()),
+        "CSI = c is DA3"
+    );
+}
+
+#[test]
+fn device_attributes_with_a_marker_or_parameter_stay_unanswered() {
+    // DA2 is defined for `Ps = 0`. Probing forms carry a marker or a
+    // parameter and must produce no reply at all -- a reply here is read by
+    // the shell as typed input.
+    for seq in [
+        &b"\x1b[>1c"[..],
+        &b"\x1b[>999c"[..],
+        &b"\x1b[?c"[..],
+        &b"\x1b[?1;2c"[..],
+    ] {
+        let mut s = parse(seq, 80);
+        assert_eq!(s.take_pending_reply(), None, "{seq:?} must not be answered");
+    }
+
+    // The unanswered forms paint nothing either.
+    let s = parse(b"\x1b[>1c\x1b[?c", 80);
+    assert_eq!(s.line_text(0).trim_end(), "");
+}
+
+#[test]
+fn device_attribute_replies_carry_no_nul() {
+    // `sizeof` instead of `sizeof - 1` once appended the string's terminator,
+    // and the child read that 0x00 as Ctrl-Space.
+    for seq in [&b"\x1b[c"[..], b"\x1b[>c", b"\x1b[=c"] {
+        let mut s = parse(seq, 80);
+        let reply = s.take_pending_reply().expect("a DA reply");
+        assert!(
+            !reply.contains(&0),
+            "{seq:?} reply {reply:?} must not carry a NUL"
+        );
+    }
+}
+
+/// The parameters of a DECRQSS `m` reply, as emitted.
+fn sgr_reply_params(reply: &str) -> Vec<&str> {
+    reply
+        .trim_start_matches("\x1bP1$r")
+        .trim_end_matches("m\x1b\\")
+        .split(';')
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
+#[test]
+fn decrqss_sgr_reports_every_attribute_it_stores() {
+    // `DCS $ q m` is how an application saves the pen (nvim probes it before
+    // setting undercurl). An attribute the terminal stores but does not
+    // report is silently lost when the reply is played back.
+    for (set, code) in [
+        (&b"\x1b[1m"[..], "1"),
+        (b"\x1b[2m", "2"),
+        (b"\x1b[3m", "3"),
+        (b"\x1b[4m", "4"),
+        (b"\x1b[4:3m", "4:3"),
+        (b"\x1b[5m", "5"),
+        (b"\x1b[7m", "7"),
+        (b"\x1b[8m", "8"),
+        (b"\x1b[9m", "9"),
+        (b"\x1b[53m", "53"),
+        (b"\x1b[38;5;196m", "38;5;196"),
+        (b"\x1b[48;2;1;2;3m", "48;2;1;2;3"),
+        (b"\x1b[58;5;21m", "58;5;21"),
+    ] {
+        let mut s = parse(b"", 80);
+        send(&mut s, set);
+        send(&mut s, b"\x1bP$qm\x1b\\");
+        let reply = s.take_pending_reply().expect("a DECRQSS reply");
+        let reply = String::from_utf8_lossy(&reply).into_owned();
+        let params = sgr_reply_params(&reply);
+        let want: Vec<&str> = code.split(';').collect();
+        assert!(
+            params.windows(want.len()).any(|w| w == want.as_slice()),
+            "{code} is stored but the reply {params:?} does not carry it"
+        );
+    }
+}
+
+#[test]
+fn operating_status_reports_ok() {
+    // `CSI 5 n` asks "are you there": a terminal answers `CSI 0 n`. vim and
+    // tmux send it at startup, and an unanswered probe stalls them.
+    let mut s = parse(b"\x1b[5n", 80);
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[0n".as_slice()),
+        "operating status is 0 (ready)"
+    );
+
+    // The cursor-position report is the other status query, and it must not
+    // be confused with it.
+    let mut s = parse(b"\x1b[6n", 80);
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[1;1R".as_slice())
+    );
+
+    // An unknown status code is not answered at all.
+    let mut s = parse(b"\x1b[99n", 80);
+    assert_eq!(s.take_pending_reply(), None);
+}
+
+#[test]
+fn queries_do_not_change_the_screen() {
+    // A query is a read: it must answer and leave the screen, the cursor and
+    // the pen exactly as they were. Anything else corrupts a program that
+    // probes mid-frame.
+    // Ends with a non-default pen still active: a query that resets it shows
+    // up in the comparison below.
+    let seed = b"ab\xe4\xb8\xadc\r\n\x1b[1;31;44mde\x1b[0m fg\r\nhijk\x1b[1;35m";
+    let queries: &[&[u8]] = &[
+        b"\x1b[c",              // DA1
+        b"\x1b[>c",             // DA2
+        b"\x1b[=c",             // DA3
+        b"\x1b[5n",             // operating status
+        b"\x1b[6n",             // CPR
+        b"\x1b[?6n",            // DECXCPR
+        b"\x1b[>0q",            // XTVERSION
+        b"\x1bP$qm\x1b\\",      // SGR
+        b"\x1bP$qr\x1b\\",      // scroll region
+        b"\x1bP$q q\x1b\\",     // cursor style
+        b"\x1b[?25$p",          // DECRQM
+        b"\x1b[4$p",            // DECRQM, ANSI namespace
+        b"\x1bP+q524742\x1b\\", // XTGETTCAP
+        b"\x1b[16t",            // cell size in pixels
+    ];
+
+    for query in queries {
+        let mut s = parse(seed, 80);
+        let before: Vec<String> = (0..6).map(|row| s.line_text(row)).collect();
+        let (row, col) = (s.cursor_row(), s.cursor_col());
+        let pen = s.pen;
+        let flags = s.buf.flags;
+
+        send(&mut s, query);
+
+        let reply = s.take_pending_reply();
+        let Some(reply) = reply else {
+            unreachable!("{query:?} was not answered")
+        };
+        // A reply is CSI/DCS plus printable ASCII: a stray NUL is read by the
+        // child as Ctrl-Space.
+        assert!(
+            reply
+                .iter()
+                .all(|&b| (0x20..=0x7e).contains(&b) || b == 0x1b),
+            "{query:?} replied with a non-printable byte: {reply:?}"
+        );
+        assert!(
+            !reply.contains(&0),
+            "{query:?} replied with a NUL: {reply:?}"
+        );
+        let after: Vec<String> = (0..6).map(|row| s.line_text(row)).collect();
+        assert_eq!(after, before, "{query:?} changed the screen");
+        assert_eq!(
+            (s.cursor_row(), s.cursor_col()),
+            (row, col),
+            "{query:?} moved the cursor"
+        );
+        assert_eq!(s.pen, pen, "{query:?} changed the pen");
+        assert_eq!(s.buf.flags, flags, "{query:?} changed the modes");
+    }
+}
+
+#[test]
+fn the_decrqss_sgr_reply_reproduces_the_pen() {
+    // Setting SGR, asking for it and applying the answer must land on the same
+    // pen: the reply is a complete encoding of the state, not a summary. This
+    // catches an attribute that is reported in the wrong form as well as one
+    // that is missing.
+    let cases: &[&[u8]] = &[
+        b"\x1b[1m",
+        b"\x1b[2m",
+        b"\x1b[3m",
+        b"\x1b[4m",
+        b"\x1b[4:2m",
+        b"\x1b[4:3m",
+        b"\x1b[5m",
+        b"\x1b[7m",
+        b"\x1b[8m",
+        b"\x1b[9m",
+        b"\x1b[53m",
+        b"\x1b[1;3;4:3;7m",
+        b"\x1b[38;5;196m",
+        b"\x1b[48;2;1;2;3m",
+        b"\x1b[58;5;21m",
+        b"\x1b[1;38;2;255;0;0;48;5;17;58;2;9;9;9m",
+        b"\x1b[0m",
+    ];
+
+    for set in cases {
+        let mut want = parse(b"", 80);
+        send(&mut want, set);
+
+        let mut got = parse(b"", 80);
+        send(&mut got, set);
+        send(&mut got, b"\x1bP$qm\x1b\\");
+        let reply = got.take_pending_reply().expect("a DECRQSS reply");
+        let text = String::from_utf8_lossy(&reply).into_owned();
+        let body = text
+            .trim_start_matches("\x1bP1$r")
+            .trim_end_matches("\x1b\\")
+            .to_owned();
+
+        // Clear the pen, then apply the reply the way a program would.
+        send(&mut got, b"\x1b[0m");
+        send(&mut got, format!("\x1b[{body}").as_bytes());
+        assert_eq!(got.pen, want.pen, "{set:?} came back as {body:?}");
+    }
 }

@@ -7,9 +7,8 @@ use std::path::Path;
 
 use compact_str::CompactString;
 
-use vtty::{Key, Modifiers};
-
 use jetfish_protocol::Result;
+use vtty::{Key, Modifiers};
 
 use crate::engine::TextEngine;
 
@@ -25,8 +24,9 @@ pub struct SpawnConfig<'a> {
     pub command: Option<&'a [CompactString]>,
 }
 
-/// The runtime-pluggable screen backend factory: builds an engine from the
-/// shared spawn config.
+/// The runtime-pluggable screen backend factory.
+///
+/// Builds an engine from the shared spawn config.
 pub trait ScreenBackend: Sync {
     /// Spawn an engine for the surface.
     fn spawn(&self, config: &SpawnConfig<'_>) -> Result<Engine>;

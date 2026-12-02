@@ -2,13 +2,10 @@
 
 <!-- cargo-rdme start -->
 
-Parley layout builders, cell render passes, and the page-based scrollback
-cache.
+Text layout integration: parley layout builders and cell render passes.
 
-Builds the whole-window and per-line parley layouts, produces the cell
-backgrounds, glyph colors, and SGR DECORATIONS, and caches the scrollback
-line layouts by page.
-
+Builds the per-line parley layouts and produces the cell backgrounds, glyph
+colors, and SGR decorations.
 <!-- cargo-rdme end -->
 
 ## License

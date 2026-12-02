@@ -2,17 +2,23 @@
 
 <!-- cargo-rdme start -->
 
-Screen-agnostic primitives: SGR attributes and spans, the cell-width
-model, text helpers, geometry, tab stops, and the dynamic palette. The
-command model lives in `jetfish_command`; the screen models implement it.
+Screen-agnostic primitives: the span and cell-width model, text
+helpers, hashing, and shared runtime knobs. SGR attrs live in
+`jetfish_style`, colors in `jetfish_color`, and grid geometry in
+`jetfish_geometry`.
 
 Some key types are:
 
-- `Attrs` is a cell's packed SGR attributes, `Style` their projection.
-- `Spans` is a line's sorted color spans.
-- `Palette` interns every color a screen can name into one id space.
-- `Grid` and the `geometry` helpers are the viewport arithmetic.
+- `Span`/`Spans` are a line's sorted color spans.
+- `Hyperlink` is an OSC 8 link target.
+- `Debounce` is the input/layout quiet-gap tuning.
+- `Activity` and `Progress` drive title/spinner updates.
 
+# Features
+
+The following crate [feature flags](https://doc.rust-lang.org/cargo/reference/features.html#dependency-features) are available:
+
+- `simd` (enabled by default): SIMD parser and width dispatch.
 <!-- cargo-rdme end -->
 
 ## License
@@ -24,3 +30,4 @@ Licensed under either of
 - MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
+

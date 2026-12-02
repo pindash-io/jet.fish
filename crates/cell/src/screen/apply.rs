@@ -5,26 +5,26 @@
 
 use glam::{IVec2, USizeVec2};
 
+use jetfish_color::Palette;
+use jetfish_command::{
+    Apply, Command, CsiCtx, Move, Osc52, OscCommand, Query, ShellPrompt, WindowCommand,
+    resolve_color,
+};
+use jetfish_geometry::{CursorPos, TabStops};
+use jetfish_line::is_wide_trailer;
+use jetfish_log::escape_bytes;
+use jetfish_style::{Attrs, Style};
+use log::info;
 use vtty::Perform as _;
 use vtty::{ColorId, ColorSpec, CursorStyle, Effects, SgrEffect, TermFlags};
 use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
 
-use jetfish_command::{
-    Apply, Command, CsiCtx, Move, Osc52, OscCommand, Query, ShellPrompt,
-    WindowCommand, resolve_color,
-};
-use jetfish_log::{escape_bytes, log};
-use jetfish_protocol::{Attrs, CursorPos, Palette, Style, TabStops};
-
 use super::edit::Rect;
 use super::{Cell, CellScreen, CellState, Flags, SavedFlags};
-use crate::line::is_wide_trailer;
-use crate::screen::{
-    blank_cell, clamp_col, clamp_row, coerce_cells, erase_full,
-};
+use crate::screen::{blank_cell, clamp_col, clamp_row, coerce_cells, erase_full};
 
 impl CellScreen {
-    /// Apply a [`Move`] command (cursor / line movement).
+    /// Applies a [`Move`] command (cursor / line movement).
     fn apply_move(&mut self, m: Move) {
         match m {
             Move::To(pos) => self.move_to(pos),
@@ -34,11 +34,8 @@ impl CellScreen {
                 // CUF/HPR stop at the DECSLRM right margin when the cursor
                 // is inside the region; outside the region they run to the
                 // screen edge.
-                let limit = jetfish_protocol::high_limit(
-                    self.cursor.x,
-                    self.buf.margin.y,
-                    self.last_col(),
-                );
+                let limit =
+                    jetfish_geometry::high_limit(self.cursor.x, self.buf.margin.y, self.last_col());
                 let new_x = (self.cursor.x + n).min(limit);
                 // CUF pads the gap with blank cells: the cell grid's fixed
                 // rows carry those blanks, so a later mark on them drops.
@@ -75,7 +72,7 @@ impl CellScreen {
         }
     }
 
-    /// Apply a [`Query`] command (produces a `pending_reply`).
+    /// Applies a [`Query`] command (produces a `pending_reply`).
     fn apply_query(&mut self, q: Query) {
         // Payload-carrying queries decoded with screen state stay here.
         match q {
@@ -91,7 +88,13 @@ impl CellScreen {
             Query::Clipboard(selector) => {
                 self.set_clipboard_query(selector);
             }
-            Query::ChecksumRect { id, top, left, bottom, right } => {
+            Query::ChecksumRect {
+                id,
+                top,
+                left,
+                bottom,
+                right,
+            } => {
                 let reply = jetfish_command::decrcra_reply_for(
                     self.shared.grid,
                     id,
@@ -110,17 +113,11 @@ impl CellScreen {
                 self.push_reply(reply.as_bytes());
             }
             q => {
-                let ctx = self.query_context(
-                    self.cursor_report_position(),
-                    self.keyboard.flags.bits(),
-                );
+                let ctx =
+                    self.query_context(self.cursor_report_position(), self.keyboard.flags.bits());
                 if let Some(b) = ctx.query_reply(&q, self.active_palette()) {
                     if matches!(q, Query::Version) {
-                        log!(
-                            "query",
-                            "xtversion reply: {}",
-                            escape_bytes(b.as_bytes())
-                        );
+                        info!(target: "query", "xtversion reply: {}", escape_bytes(b.as_bytes()));
                     }
                     self.push_reply(b.as_bytes());
                 }
@@ -128,7 +125,9 @@ impl CellScreen {
         }
     }
 
-    /// ED (`CSI Ps J`): 0 below, 1 above, 2 all, 3 scrollback.
+    /// ED (`CSI Ps J`).
+    ///
+    /// 0 below, 1 above, 2 all, 3 scrollback.
     fn apply_erase_display(&mut self, mode: u8, selective: bool) {
         // Any ED removes the decoded terminal image (Sixel / kitty / iTerm2)
         // so a subsequent redraw repaints a clean background.
@@ -148,7 +147,9 @@ impl CellScreen {
         }
     }
 
-    /// EL (`CSI Ps K`): 0 right, 1 left, 2 all.
+    /// EL (`CSI Ps K`).
+    ///
+    /// 0 right, 1 left, 2 all.
     fn apply_erase_line(&mut self, mode: u8, selective: bool) {
         self.commit_pending_wrap();
         match mode {
@@ -186,12 +187,16 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, old_wrap);
     }
 
-    /// SU (`CSI Ps S`): scroll the region up `n` lines.
+    /// SU (`CSI Ps S`).
+    ///
+    /// Scroll the region up `n` lines.
     fn scroll_up(&mut self, n: usize) {
         self.scroll_region(n, true);
     }
 
-    /// SD (`CSI Ps T`): scroll the region down `n` lines.
+    /// SD (`CSI Ps T`).
+    ///
+    /// Scroll the region down `n` lines.
     fn scroll_down(&mut self, n: usize) {
         self.scroll_region(n, false);
     }
@@ -201,9 +206,7 @@ impl CellScreen {
         // The scroll region is defined against the screen size, not the
         // current grid height (the main screen grid grows). DECSTBM with
         // top >= bottom is a no-op (xterm keeps the previous region).
-        let Some(r) =
-            jetfish_protocol::clamp_pair(top, bottom, self.last_row())
-        else {
+        let Some(r) = jetfish_geometry::clamp_pair(top, bottom, self.last_row()) else {
             return;
         };
         self.scroll = r;
@@ -217,17 +220,20 @@ impl CellScreen {
         self.set_zwj_open(false);
     }
 
-    /// DECSLRM (`CSI Pl;Pr s`): set the left/right margins (0-based), gated
-    /// by DECLRMM (`?69h`).
+    /// DECSLRM (`CSI Pl;Pr s`).
+    ///
+    /// Sets the left/right margins (0-based), gated by DECLRMM (`?69h`).
     fn set_lr_margins(&mut self, left: usize, right: usize) {
-        if !self.buf.flags.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN) {
+        if !self
+            .buf
+            .flags
+            .contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
+        {
             return;
         }
         // Clamp to the last column and reject a degenerate region
         // (left >= right): vte keeps the previous margins.
-        let Some(m) =
-            jetfish_protocol::clamp_pair(left, right, self.last_col())
-        else {
+        let Some(m) = jetfish_geometry::clamp_pair(left, right, self.last_col()) else {
             return;
         };
         self.buf.margin = m;
@@ -236,25 +242,29 @@ impl CellScreen {
         self.home_cursor(self.buf.margin.x);
     }
 
-    /// TBC (`CSI Ps g`): 0 clears the tab at the cursor, 3 clears all.
+    /// TBC (`CSI Ps g`).
+    ///
+    /// 0 clears the tab at the cursor, 3 clears all.
     fn tab_clear(&mut self, mode: u8) {
         let x = self.cursor.x;
         self.tabs.tab_clear(mode, x);
     }
 
-    /// CTC (`CSI Ps W`): 0/1 set, 2/3 clear current, 4 clear right, 5 all.
+    /// CTC (`CSI Ps W`).
+    ///
+    /// 0/1 set, 2/3 clear current, 4 clear right, 5 all.
     fn tab_control(&mut self, mode: u8) {
         let x = self.cursor.x;
         self.tabs.tab_control(mode, x);
     }
 
-    /// CHT (`CSI Ps I`): cursor forward to the next tab stop.
+    /// CHT (`CSI Ps I`).
+    ///
+    /// Cursor forward to the next tab stop.
     fn forward_tab(&mut self, n: usize) {
         for _ in 0..n {
             // At or right of the DECSLRM right margin, CHT does nothing.
-            let Some(next) =
-                self.tabs.next_clamped(self.cursor.x, self.buf.margin.y)
-            else {
+            let Some(next) = self.tabs.next_clamped(self.cursor.x, self.buf.margin.y) else {
                 break;
             };
             // CHT pads the gap: the fixed grid carries those blanks.
@@ -265,9 +275,10 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, false);
     }
 
-    /// CBT (`CSI Ps Z`): cursor backward to the previous tab stop.
-    /// The leftmost limit is the DECSLRM left margin under origin mode, else
-    /// column 0.
+    /// CBT (`CSI Ps Z`).
+    ///
+    /// Cursor backward to the previous tab stop. The leftmost limit is the
+    /// DECSLRM left margin under origin mode, else column 0.
     fn backward_tab(&mut self, n: usize) {
         for _ in 0..n {
             let left_limit = if self.buf.flags.contains(TermFlags::ORIGIN) {
@@ -276,8 +287,7 @@ impl CellScreen {
                 0
             };
             // At or left of the limit, CBT does nothing.
-            let Some(prev) = self.tabs.prev_clamped(self.cursor.x, left_limit)
-            else {
+            let Some(prev) = self.tabs.prev_clamped(self.cursor.x, left_limit) else {
                 break;
             };
             self.cursor.x = prev;
@@ -286,7 +296,9 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, false);
     }
 
-    /// ECH (`CSI Ps X`): erase `n` chars at the cursor.
+    /// ECH (`CSI Ps X`).
+    ///
+    /// Erase `n` chars at the cursor.
     pub(crate) fn erase_chars(&mut self, n: usize, selective: bool) {
         self.bump_content();
         self.commit_pending_wrap();
@@ -295,8 +307,7 @@ impl CellScreen {
         let pen_attrs = self.pen_attrs();
         let state = self.state_mut();
         let y = state.cursor.y;
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, y);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
         // ECH erasing at the right edge breaks the row's soft-wrap.
         cells.wrapped = false;
         let blank = blank_cell(&mut state.styles, pen_attrs, true);
@@ -307,13 +318,12 @@ impl CellScreen {
         erase_full(cells, x, end, selective, &blank);
     }
 
-    /// The common ICH/DCH prologue: commit the pending wrap, no-op outside
-    /// the DECSLRM margins, clamp `n` to the cells left of the right margin,
-    /// and return `(x, right, n, y)` for the caller's per-cell edit.
-    fn ich_dch_bounds(
-        &mut self,
-        n: usize,
-    ) -> Option<(usize, usize, usize, usize)> {
+    /// The common ICH/DCH prologue.
+    ///
+    /// Commit the pending wrap, no-op outside the DECSLRM margins, clamp `n`
+    /// to the cells left of the right margin, and return `(x, right, n, y)`
+    /// for the caller's per-cell edit.
+    fn ich_dch_bounds(&mut self, n: usize) -> Option<(usize, usize, usize, usize)> {
         self.bump_content();
         self.commit_pending_wrap();
         let x = self.cursor.x;
@@ -327,7 +337,9 @@ impl CellScreen {
         Some((x, right, n, self.cursor.y))
     }
 
-    /// ICH (`CSI Ps @`): insert `n` blank chars at the cursor.
+    /// ICH (`CSI Ps @`).
+    ///
+    /// Insert `n` blank chars at the cursor.
     fn insert_chars(&mut self, n: usize) {
         let Some((x, right, n, y)) = self.ich_dch_bounds(n) else {
             return;
@@ -336,10 +348,8 @@ impl CellScreen {
         // blanks carry the SGR bg, not fg/bold/etc.
         let state = self.state_mut();
         let bg = state.pen.bg();
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, y);
-        let blank =
-            blank_cell(&mut state.styles, Attrs::DEFAULT.with_bg(bg), true);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
+        let blank = blank_cell(&mut state.styles, Attrs::DEFAULT.with_bg(bg), true);
         // A cursor past the content materializes the implicit blanks up to it
         // first, then inserts at the cursor column: the blank must land at `x`,
         // not collapse to the line length (the 36 B seed-3 case).
@@ -370,15 +380,16 @@ impl CellScreen {
         }
     }
 
-    /// DCH (`CSI Ps P`): delete `n` chars at the cursor.
+    /// DCH (`CSI Ps P`).
+    ///
+    /// Delete `n` chars at the cursor.
     fn delete_chars(&mut self, n: usize) {
         let Some((x, right, n, y)) = self.ich_dch_bounds(n) else {
             return;
         };
 
         let state = self.state_mut();
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, y);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
         // A line longer than the margin (autowrap-off overflow) shifts its
         // overflow into the margin on delete, so the fill goes after it, not at
         // the margin's last cell, which would orphan it (the `…104 9` case).
@@ -399,15 +410,20 @@ impl CellScreen {
         // Fill blanks at the right edge of the margin region, preserving the
         // cells after the right margin.
         for _ in 0..n {
-            let at =
-                if overflow { right + 1 } else { right.saturating_sub(n) + 1 };
+            let at = if overflow {
+                right + 1
+            } else {
+                right.saturating_sub(n) + 1
+            };
             if at <= cells.len() {
                 cells.insert(at, Cell::null());
             }
         }
     }
 
-    /// REP (`CSI Ps b`): repeat the last graphic character `n` times.
+    /// REP (`CSI Ps b`).
+    ///
+    /// Repeat the last graphic character `n` times.
     fn repeat_char(&mut self, n: usize) {
         let Some(ch) = self.last_char else {
             return;
@@ -427,8 +443,9 @@ impl CellScreen {
         self.open_grapheme();
     }
 
-    /// DECSC (`ESC 7`): save the cursor + SGR + charset + DECSCA + wrap,
-    /// per DEC STD 070.
+    /// DECSC (`ESC 7`).
+    ///
+    /// Save the cursor + SGR + charset + DECSCA + wrap, per DEC STD 070.
     fn save_cursor(&mut self) {
         self.save_decsc();
         // Mark the save as DECSC (a bare DECRC restores to viewport home).
@@ -590,12 +607,16 @@ impl Apply for CellScreen {
                     }
                     let on = self.mode_state(mode);
                     self.saved_modes.set(mode, on);
+                    self.saved_mask.insert(mode);
                 }
             }
             Command::RestoreModes(codes) => {
                 for code in codes {
                     let mode = TermFlags::from_any_mode_code(code);
                     if mode == TermFlags::NONE {
+                        continue;
+                    }
+                    if !self.saved_mask.contains(mode) {
                         continue;
                     }
                     let on = self.saved_modes.contains(mode);
@@ -647,11 +668,38 @@ impl Apply for CellScreen {
             }
             // Rectangular ops (DECSERA / DECFRA). CopyRect stays a no-op
             // (single-page copy).
-            Command::EraseRect { top, left, bottom, right } => {
-                self.fill_rect(' ', Rect { top, left, bottom, right });
+            Command::EraseRect {
+                top,
+                left,
+                bottom,
+                right,
+            } => {
+                self.fill_rect(
+                    ' ',
+                    Rect {
+                        top,
+                        left,
+                        bottom,
+                        right,
+                    },
+                );
             }
-            Command::FillRect { ch, top, left, bottom, right } => {
-                self.fill_rect(ch, Rect { top, left, bottom, right });
+            Command::FillRect {
+                ch,
+                top,
+                left,
+                bottom,
+                right,
+            } => {
+                self.fill_rect(
+                    ch,
+                    Rect {
+                        top,
+                        left,
+                        bottom,
+                        right,
+                    },
+                );
             }
             Command::CopyRect { .. } => {}
             Command::ChangeRectAttrs {
@@ -664,7 +712,12 @@ impl Apply for CellScreen {
                 value,
             } => {
                 self.apply_rect_attrs(
-                    Rect { top, left, bottom, right },
+                    Rect {
+                        top,
+                        left,
+                        bottom,
+                        right,
+                    },
                     set,
                     mask,
                     value,
@@ -680,8 +733,8 @@ impl Apply for CellScreen {
                     .flags
                     .contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
                 {
-                    self.buf.margin = USizeVec2::ZERO
-                        .with_y(self.shared.grid.x.max(1).saturating_sub(1));
+                    self.buf.margin =
+                        USizeVec2::ZERO.with_y(self.shared.grid.x.max(1).saturating_sub(1));
                     self.home_cursor(0);
                 } else {
                     self.save_cursor();
@@ -776,8 +829,10 @@ impl Apply for CellScreen {
     }
 }
 
-/// The pen after applying `e`: the packed `Attrs` carries the style, so no
-/// `Style` round-trip is needed. Colours resolve against `s`'s palette.
+/// The pen after applying `e`.
+///
+/// The packed `Attrs` carries the style, so no `Style` round-trip is needed.
+/// Colours resolve against `s`'s palette.
 #[inline]
 fn pen_after(s: &mut CellScreen, pen: Attrs, e: SgrEffect) -> Attrs {
     match e {
@@ -801,14 +856,11 @@ fn pen_after(s: &mut CellScreen, pen: Attrs, e: SgrEffect) -> Attrs {
     }
 }
 
-/// Resolve a color spec for the pen: ANSI/256-color never touch the palette
-/// (skip the `palette_mut()` materialize + `Arc` clone); only truecolor
-/// mutates it.
-fn resolve_pen_color(
-    s: &mut CellScreen,
-    spec: ColorSpec,
-    default: ColorId,
-) -> ColorId {
+/// Resolves a color spec for the pen.
+///
+/// ANSI/256-color never touch the palette (skip the `palette_mut()`
+/// materialize + `Arc` clone); only truecolor mutates it.
+fn resolve_pen_color(s: &mut CellScreen, spec: ColorSpec, default: ColorId) -> ColorId {
     match spec {
         ColorSpec::Rgb(rgb) => s.palette_mut().insert_rgb(rgb),
         _ => resolve_color(spec, default),

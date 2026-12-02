@@ -2,9 +2,8 @@
 
 <!-- cargo-rdme start -->
 
-The `JETFISH_LOG` diagnostic logger: PTY and layout tracing, gated by that
+Diagnostic logger: the `JETFISH_LOG` PTY and layout tracing, gated by that
 variable.
-
 <!-- cargo-rdme end -->
 
 ## License

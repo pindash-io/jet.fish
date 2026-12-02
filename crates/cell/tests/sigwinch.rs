@@ -18,27 +18,29 @@ struct ChildGuard {
 
 impl AsFd for ChildGuard {
     fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
-        self.master.as_ref().expect("master is open during the test").as_fd()
+        self.master
+            .as_ref()
+            .expect("master is open during the test")
+            .as_fd()
     }
 }
 
 impl Drop for ChildGuard {
     fn drop(&mut self) {
-        use rustix::process::{
-            Pid, Signal, WaitOptions, kill_process, waitpid,
-        };
+        use rustix::process::{Pid, Signal, WaitOptions, kill_process, waitpid};
 
         // Close the master: the slave hits EOF and the child exits itself.
         self.master.take();
 
         // Reap the child, giving it a moment to exit before SIGKILL.
-        let Some(pid) = Pid::from_raw(self.pid as i32) else {
+        let Ok(raw) = i32::try_from(self.pid) else {
+            panic!("pid {} does not fit in i32", self.pid);
+        };
+        let Some(pid) = Pid::from_raw(raw) else {
             return;
         };
         for _ in 0..100 {
-            if waitpid(Some(pid), WaitOptions::NOHANG)
-                .is_ok_and(|r| r.is_some())
-            {
+            if waitpid(Some(pid), WaitOptions::NOHANG).is_ok_and(|r| r.is_some()) {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -62,20 +64,19 @@ fn spawn_child(cmd: std::process::Command) -> Option<ChildGuard> {
         command: None,
     };
     match jetfish_runtime::pty::spawn(&config, cmd) {
-        Ok((master, pid)) => Some(ChildGuard { master: Some(master), pid }),
+        Ok((master, pid)) => Some(ChildGuard {
+            master: Some(master),
+            pid,
+        }),
         Err(e) if e.raw_os_error() == Some(libc::ENXIO) => {
-            eprintln!("no pseudo-terminal available; skipping: {e}");
+            println!("no pseudo-terminal available; skipping: {e}");
             None
         }
         Err(e) => panic!("spawn child: {e}"),
     }
 }
 
-fn read_until(
-    fd: &impl AsFd,
-    marker: &str,
-    timeout: std::time::Duration,
-) -> Option<String> {
+fn read_until(fd: &impl AsFd, marker: &str, timeout: std::time::Duration) -> Option<String> {
     let start = std::time::Instant::now();
     let mut buf = Vec::new();
     let mut chunk = [0_u8; 256];
@@ -112,8 +113,7 @@ fn read_until(
 fn resize_sends_sigwinch_with_new_size() {
     // Child traps winch and reports its size; stays alive so the signal can
     // land on its foreground process group.
-    let child_cmd =
-        "trap 'stty size' WINCH; echo READY; while read line; do :; done";
+    let child_cmd = "trap 'stty size' WINCH; echo READY; while read line; do :; done";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
@@ -121,8 +121,7 @@ fn resize_sends_sigwinch_with_new_size() {
     };
 
     // Wait for the child to signal readiness.
-    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "child ready: {ready:?}");
 
     // Simulate `term::resize`'s SIGWINCH: a new winsize on the master.
@@ -135,8 +134,7 @@ fn resize_sends_sigwinch_with_new_size() {
     rustix::termios::tcsetwinsize(&child, ws).expect("tcsetwinsize");
 
     // The child's winch trap prints `stty size` → "40 120".
-    let out = read_until(&child, "120", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let out = read_until(&child, "120", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("40 120") || out.contains("120 40"),
         "child received SIGWINCH with the new size: {out:?}"
@@ -145,22 +143,21 @@ fn resize_sends_sigwinch_with_new_size() {
 
 #[test]
 fn resize_with_in_band_resize_still_updates_kernel_winsize() {
-    use jetfish_cell::{CellScreen, CellTerm, CellTermExtend};
+    use jetfish_cell::CellScreen;
     use jetfish_engine::Geometry;
-    use jetfish_protocol::{Font, Grid};
+    use jetfish_geometry::{Font, Grid};
+    use jetfish_term::{CellTerm, CellTermExtend};
 
     // Child traps winch and reports its size, so the test observes the
     // kernel winsize (`tcsetwinsize`) landing on the foreground group.
-    let child_cmd =
-        "trap 'stty size' WINCH; echo READY; while read line; do :; done";
+    let child_cmd = "trap 'stty size' WINCH; echo READY; while read line; do :; done";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;
     };
 
-    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "child ready: {ready:?}");
 
     // Drive the engine's `resize` over the same master, with the alt screen
@@ -192,7 +189,9 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     let _ = tx; // keep the channel alive (no reader writes in this test)
 
     // Enter the alt screen and enable DEC 2048 in-band resize.
-    term.0.parser.advance(&mut term.0.state, b"\x1b[?1049h\x1b[?2048h");
+    term.0
+        .parser
+        .advance(&mut term.0.state, b"\x1b[?1049h\x1b[?2048h");
 
     // Resize to 120×40 cells (cell = 17×36 physical px at scale 2).
     term.resize(glam::Vec2::new(120.0 * 17.0, 40.0 * 36.0));
@@ -200,8 +199,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     // The child's winch trap prints `stty size` → "40 120". Search for the
     // space-separated form: the in-band report (`48;40;120;…t`) also contains
     // "120" but with semicolons.
-    let out = read_until(&child, "40 120", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let out = read_until(&child, "40 120", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("40 120") || out.contains("120 40"),
         "child received SIGWINCH with the new size: {out:?}"
@@ -221,8 +219,7 @@ fn child_stdio_is_the_controlling_terminal() {
         return;
     };
 
-    let out = read_until(&child, "READY", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let out = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         !out.contains("not a tty"),
         "child has a controlling terminal: {out:?}"
@@ -236,15 +233,15 @@ fn foreground_job_receives_sigwinch() {
     // group and makes that group the slave's foreground group via job
     // control (`set -m`). Master-side SIGWINCH must land on the job, not the
     // shell's own group.
-    let child_cmd = "set -m; bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
+    let child_cmd =
+        "set -m; bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;
     };
 
-    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "job ready: {ready:?}");
 
     let ws = rustix::termios::Winsize {
@@ -256,8 +253,7 @@ fn foreground_job_receives_sigwinch() {
     rustix::termios::tcsetwinsize(&child, ws).expect("tcsetwinsize");
 
     let out =
-        read_until(&child, "JOB_WINCH", std::time::Duration::from_secs(5))
-            .unwrap_or_default();
+        read_until(&child, "JOB_WINCH", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("JOB_WINCH"),
         "foreground job process group received SIGWINCH: {out:?}"
@@ -268,15 +264,15 @@ fn foreground_job_receives_sigwinch() {
 fn fish_foreground_job_receives_sigwinch() {
     // The user's `$SHELL` is fish. Verify fish also runs a foreground job
     // (nvim) in its own process group and delivers master-side SIGWINCH to it.
-    let child_cmd = "bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
+    let child_cmd =
+        "bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
     let mut cmd = std::process::Command::new("/opt/homebrew/bin/fish");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;
     };
 
-    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5))
-        .unwrap_or_default();
+    let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "job ready: {ready:?}");
 
     let ws = rustix::termios::Winsize {
@@ -288,8 +284,7 @@ fn fish_foreground_job_receives_sigwinch() {
     rustix::termios::tcsetwinsize(&child, ws).expect("tcsetwinsize");
 
     let out =
-        read_until(&child, "JOB_WINCH", std::time::Duration::from_secs(5))
-            .unwrap_or_default();
+        read_until(&child, "JOB_WINCH", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("JOB_WINCH"),
         "fish foreground job received SIGWINCH: {out:?}"
@@ -316,26 +311,25 @@ fn child_exits_when_the_master_closes() {
         cwd: None,
         command: None,
     };
-    let Ok((master, child_pid)) = jetfish_runtime::pty::spawn(&config, cmd)
-    else {
-        eprintln!("no pseudo-terminal available; skipping");
+    let Ok((master, child_pid)) = jetfish_runtime::pty::spawn(&config, cmd) else {
+        println!("no pseudo-terminal available; skipping");
         return;
     };
 
-    let ready =
-        read_until(&master, "READY", std::time::Duration::from_secs(5))
-            .unwrap_or_default();
+    let ready = read_until(&master, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "child ready: {ready:?}");
 
     // Close the master: the slave hits EOF and the child's read loop exits.
     drop(master);
 
     // Reap the child and assert a normal (signal-free) exit.
-    let Some(pid) = Pid::from_raw(child_pid as i32) else {
+    let Ok(raw) = i32::try_from(child_pid) else {
+        panic!("pid {child_pid} does not fit in i32");
+    };
+    let Some(pid) = Pid::from_raw(raw) else {
         panic!("invalid child pid");
     };
-    let deadline =
-        std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         match waitpid(Some(pid), WaitOptions::NOHANG) {
             Ok(Some((_, status))) => {

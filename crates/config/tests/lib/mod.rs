@@ -57,10 +57,9 @@ fn from_toml_tolerates_invalid_keys_and_applies_valid_ones() {
 
 #[test]
 fn negative_padding_is_clamped_to_zero() {
-    let cfg: Config = toml_edit::de::from_str(
-        "[window.padding]\ntop = -10\nleft = -5\nright = 3\nbottom = 0\n",
-    )
-    .unwrap();
+    let cfg: Config =
+        toml_edit::de::from_str("[window.padding]\ntop = -10\nleft = -5\nright = 3\nbottom = 0\n")
+            .unwrap();
     let p = cfg.window.padding.clamped();
     assert_eq!((p.top, p.left, p.right, p.bottom), (0.0, 0.0, 3.0, 0.0));
 }

@@ -6,12 +6,13 @@ use std::sync::Mutex;
 
 use parley::LayoutContext;
 
-use jetfish_protocol::{Palette, Spans};
-use jetfish_text::{ColorBrush, Raster};
+use jetfish_color::Palette;
+use jetfish_protocol::Spans;
 use jetfish_text::FontManager;
+use jetfish_text::{ColorBrush, Raster};
 
-use crate::rasterize_and_build_gpu_glyphs;
 use super::build_line_layout;
+use crate::rasterize_and_build_gpu_glyphs;
 
 /// Serializes tests that touch the process-wide raster queue + atlas.
 static QUEUE_LOCK: Mutex<()> = Mutex::new(());
@@ -26,7 +27,7 @@ fn cursor_breaks_dots_ligature() {
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
     let Some(font_blob) = FontManager::mono_font(None).map(|f| f.blob) else {
-        eprintln!("Lilex not installed; skipping");
+        println!("Lilex not installed; skipping");
         return;
     };
     let mut layout_cx: LayoutContext<ColorBrush> = LayoutContext::new();
@@ -42,7 +43,7 @@ fn cursor_breaks_dots_ligature() {
         "...",
         (0, 3),
         &spans,
-        jetfish_protocol::Font {
+        jetfish_geometry::Font {
             size: 14.0,
             scale_factor: 2.0,
             ..Default::default()
@@ -61,30 +62,14 @@ fn cursor_breaks_dots_ligature() {
         parley::AlignmentOptions::default(),
     );
 
-    let cell_w =
-        FontManager::monospace_advance(font_blob.as_ref(), 14.0 * 2.0).ceil();
+    let cell_w = FontManager::monospace_advance(font_blob.as_ref(), 14.0 * 2.0).ceil();
     let res = Raster::shared().resources();
-    let _ = rasterize_and_build_gpu_glyphs(
-        &layout,
-        &res,
-        true,
-        f32::MIN,
-        f32::MAX,
-        cell_w,
-        "...",
-    )
-    .unwrap();
+    let _ = rasterize_and_build_gpu_glyphs(&layout, &res, true, f32::MIN, f32::MAX, cell_w, "...")
+        .unwrap();
     Raster::shared().drain().unwrap();
-    let (glyphs, _) = rasterize_and_build_gpu_glyphs(
-        &layout,
-        &res,
-        false,
-        f32::MIN,
-        f32::MAX,
-        cell_w,
-        "...",
-    )
-    .unwrap();
+    let (glyphs, _) =
+        rasterize_and_build_gpu_glyphs(&layout, &res, false, f32::MIN, f32::MAX, cell_w, "...")
+            .unwrap();
 
     let masks: Vec<_> = glyphs
         .iter()

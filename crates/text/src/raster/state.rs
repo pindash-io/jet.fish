@@ -14,7 +14,9 @@ use jetfish_protocol::Result;
 use crate::collect::{ColorBrush, GlyphRunInfo};
 use crate::config::ATLAS_SIZE;
 
-/// The process-wide glyph raster state: one instance shared by every engine.
+/// The process-wide glyph raster state.
+///
+/// One instance shared by every engine.
 #[allow(missing_debug_implementations, reason = "LayoutContext is not Debug")]
 pub struct Raster {
     resources: Arc<Mutex<Resources>>,
@@ -112,15 +114,13 @@ pub(crate) fn shared_render_context() -> &'static Mutex<RenderContext> {
     RC.get_or_init(|| {
         // Leave one core for the UI and cap at 4: every rasterizer thread
         // barrier-syncs, so extra E-cores only slow each barrier.
-        let num_threads =
-            jetfish_protocol::env_usize("JETFISH_RASTER_THREADS").map_or_else(
-                || {
-                    std::thread::available_parallelism().map_or(1, |n| {
-                        n.get().saturating_sub(1).clamp(1, 4) as u16
-                    })
-                },
-                |n| n.min(jetfish_protocol::MAX_THREAD_OVERRIDE) as u16,
-            );
+        let num_threads = jetfish_protocol::env_usize("JETFISH_RASTER_THREADS").map_or_else(
+            || {
+                std::thread::available_parallelism()
+                    .map_or(1, |n| n.get().saturating_sub(1).clamp(1, 4) as u16)
+            },
+            |n| n.min(jetfish_protocol::MAX_THREAD_OVERRIDE) as u16,
+        );
         Mutex::new(RenderContext::new_with(
             ATLAS_SIZE,
             ATLAS_SIZE,

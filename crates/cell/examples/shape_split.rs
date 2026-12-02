@@ -1,24 +1,28 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Split `build_line_layout`'s per-line cost: font-metric measurement vs
-//! parley `build_into` (itemize + shape) vs the builder setup.
+//! Split `build_line_layout`'s per-line cost.
+//!
+//! Font-metric measurement vs parley `build_into` (itemize + shape) vs the
+//! builder setup.
 //!
 //! Run: `cargo run --release -p jetfish_cell --example shape_split`
 
-use jetfish_text::Raster;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use fastrace::collector::{Config, Reporter, SpanRecord};
 
+use jetfish_color::Palette;
 use jetfish_layout::build_line_layout;
-use jetfish_protocol::{HashMap, Palette, Spans};
+use jetfish_protocol::{HashMap, Spans};
+use jetfish_text::Raster;
 
 #[derive(Default, Clone)]
 struct Agg {
     map: Arc<Mutex<HashMap<String, (u64, u128)>>>,
 }
+
 impl Reporter for Agg {
     fn report(&mut self, spans: Vec<SpanRecord>) {
         let mut m = self.map.lock().unwrap();
@@ -49,10 +53,7 @@ fn main() {
 
     // Warm.
     let mut layout = parley::Layout::default();
-    let cell_h = jetfish_text::FontManager::measure_natural_line_height(
-        None,
-        14.0 * 1.0,
-    );
+    let cell_h = jetfish_text::FontManager::measure_natural_line_height(None, 14.0 * 1.0);
     build_line_layout(
         &mut layout,
         &mut font_context,
@@ -60,7 +61,7 @@ fn main() {
         text,
         (0, text.len()),
         &spans,
-        jetfish_protocol::Font {
+        jetfish_geometry::Font {
             size: 14.0,
             scale_factor: 1.0,
             ..Default::default()
@@ -75,21 +76,14 @@ fn main() {
     );
 
     let n = 5000;
-    let root = fastrace::Span::root(
-        "shape_split",
-        fastrace::prelude::SpanContext::random(),
-    );
+    let root = fastrace::Span::root("shape_split", fastrace::prelude::SpanContext::random());
     let guard = root.set_local_parent();
     let t = Instant::now();
     for i in 0..n {
         // Vary the filename each iteration like a real stream (cold cache).
-        let line =
-            format!("src/cell_term/layout_{i:04}.rs 100% 12345 3.3MB/s 00:00");
+        let line = format!("src/cell_term/layout_{i:04}.rs 100% 12345 3.3MB/s 00:00");
         let mut layout = parley::Layout::default();
-        let cell_h = jetfish_text::FontManager::measure_natural_line_height(
-            None,
-            14.0 * 1.0,
-        );
+        let cell_h = jetfish_text::FontManager::measure_natural_line_height(None, 14.0 * 1.0);
         build_line_layout(
             &mut layout,
             &mut font_context,
@@ -97,7 +91,7 @@ fn main() {
             &line,
             (0, line.len()),
             &spans,
-            jetfish_protocol::Font {
+            jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 1.0,
                 ..Default::default()

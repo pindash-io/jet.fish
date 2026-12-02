@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The alternate screen: swap/restore, its fixed grid, and scroll regions.
+//! The alternate screen.
+//!
+//! Swap/restore, its fixed grid, and scroll regions.
 
 use vtty::Parser;
 

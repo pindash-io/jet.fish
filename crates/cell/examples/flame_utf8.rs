@@ -1,13 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Plain flamegraph/samply target: parse a generated `utf8_mixed` corpus
-//! through the cell screen `N` times, no hotpath instrumentation.
+//! Plain flamegraph/samply target.
+//!
+//! Parse a generated `utf8_mixed` corpus through the cell screen `N` times,
+//! no hotpath instrumentation.
 //!
 //! Run: `samply record ./target/release/examples/flame_utf8`
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 fn utf8_mixed(total: usize) -> Vec<u8> {
     let mut line = String::new();

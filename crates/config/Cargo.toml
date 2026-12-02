@@ -1,6 +1,8 @@
 [package]
 name = "jetfish_config"
-description = "App configuration: the ~/.config/jetfish/config.toml format."
+description = "App configuration: compiled constants + config.toml loading."
+keywords = ["config", "toml"]
+categories = ["config"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +10,8 @@ license.workspace = true
 
 [dependencies]
 jetfish_protocol.workspace = true
-
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
 vtty.workspace = true
 
 compact_str = { workspace = true, features = ["serde"] }

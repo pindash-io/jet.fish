@@ -3,7 +3,6 @@
 <!-- cargo-rdme start -->
 
 Disk-backed scrollback: an append-only mmap'd log of `(seq, content)`.
-
 <!-- cargo-rdme end -->
 
 ## License

@@ -4,16 +4,14 @@
 //! A ligature rasterized with parley, glifo, and `vello_cpu` alone, to isolate
 //! an atlas bug from the screen. Writes `/tmp/repro_*.png`.
 //!
-//! Run: `cargo run -p jetfish_text --example repro_parley_glifo_vello -- 14 2`
+//! Run: `cargo run -p jetfish_layout --example repro_parley_glifo_vello -- 14 2`
 #![allow(clippy::cast_possible_truncation, reason = "diagnostic")]
 
 use parley::layout::PositionedLayoutItem;
 use parley::{FontFamily, FontFamilyName, LayoutContext, StyleProperty};
 use vello_cpu::color::AlphaColor;
 use vello_cpu::color::palette::css::BLACK;
-use vello_cpu::{
-    Glyph, Level, Pixmap, RenderContext, RenderMode, RenderSettings, Resources,
-};
+use vello_cpu::{Glyph, Level, Pixmap, RenderContext, RenderMode, RenderSettings, Resources};
 
 use jetfish_text::FontManager;
 
@@ -25,12 +23,12 @@ impl Default for ColorBrush {
         Self(BLACK)
     }
 }
+
 type Brush = ColorBrush;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let font_size: f32 =
-        args.get(1).and_then(|s| s.parse().ok()).unwrap_or(14.0);
+    let font_size: f32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(14.0);
     let scale: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(2.0);
 
     // Fonts (default: Nerd Fonts; JETFISH_FONT_DIR overrides the base font dir)
@@ -62,13 +60,12 @@ fn main() {
     ] {
         let mut layout = parley::Layout::<Brush>::new();
         {
-            let mut b =
-                lcx.ranged_builder(&mut font_context, text, scale, true);
+            let mut b = lcx.ranged_builder(&mut font_context, text, scale, true);
             let families = [FontFamilyName::Named("Lilex Nerd Font".into())];
             b.push_default(FontFamily::from(families.as_slice()));
-            b.push_default(StyleProperty::FontWeight(
-                parley::FontWeight::new(if bold { 700.0 } else { 400.0 }),
-            ));
+            b.push_default(StyleProperty::FontWeight(parley::FontWeight::new(
+                if bold { 700.0 } else { 400.0 },
+            )));
             b.push_default(StyleProperty::FontSize(font_size));
             b.push_default(StyleProperty::Brush(ColorBrush(BLACK)));
             b.build_into(&mut layout, text);
@@ -89,7 +86,10 @@ fn main() {
         let mut ctx = RenderContext::new_with(
             w,
             h,
-            RenderSettings { level: Level::new(), num_threads: 0 },
+            RenderSettings {
+                level: Level::new(),
+                num_threads: 0,
+            },
         );
 
         for item in line.items() {
@@ -99,11 +99,18 @@ fn main() {
             let run = gr.run();
             let font = run.font();
             let fsz = run.font_size();
-            let coords: Vec<i16> =
-                run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+            let coords: Vec<i16> = run
+                .normalized_coords()
+                .iter()
+                .map(|c| c.to_bits())
+                .collect();
             let glyphs: Vec<Glyph> = gr
                 .positioned_glyphs()
-                .map(|pg| Glyph { id: pg.id, x: pg.x, y: pg.y })
+                .map(|pg| Glyph {
+                    id: pg.id,
+                    x: pg.x,
+                    y: pg.y,
+                })
                 .collect();
             let _ = ctx
                 .glyph_run(&mut resources, font)

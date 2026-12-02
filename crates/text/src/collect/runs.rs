@@ -12,6 +12,7 @@ use smallvec::SmallVec;
 use vello_cpu::peniko::FontData;
 
 use super::positioned::PositionedGlyph;
+use jetfish_primitive::GlyphKind;
 
 /// Metadata for one glyph run (one contiguous style span).
 #[derive(Debug, Clone)]
@@ -20,8 +21,7 @@ pub struct GlyphRunInfo {
     pub(crate) font_index: u32,
     pub(crate) font_size: f32,
     pub(crate) size_bits: u32,
-    pub(crate) is_color: bool,
-    pub(crate) is_bitmap: bool,
+    pub(crate) kind: GlyphKind,
     pub(crate) coords: Vec<NormalizedCoord>,
     pub(crate) brush_color: u32,
     /// The run's baseline (the ascent offset from the line top).
@@ -36,13 +36,12 @@ pub struct GlyphRunInfo {
 }
 
 impl GlyphRunInfo {
-    /// Build a run's info from the font, the resolved kind, and the glyphs.
+    /// Builds a run's info from the font, the resolved kind, and the glyphs.
     pub fn new(
         font: &FontData,
         font_size: f32,
         size_bits: u32,
-        is_color: bool,
-        is_bitmap: bool,
+        kind: GlyphKind,
         coords: Vec<NormalizedCoord>,
         brush_color: u32,
         baseline: f32,
@@ -54,8 +53,7 @@ impl GlyphRunInfo {
             font_index: font.index,
             font_size,
             size_bits,
-            is_color,
-            is_bitmap,
+            kind,
             coords,
             brush_color,
             baseline,
@@ -80,19 +78,19 @@ impl GlyphRunInfo {
             size_bits: self.size_bits,
             ..GlyphCacheKey::DEFAULT
         };
-        match (self.is_color, self.is_bitmap) {
+        match self.kind {
             // Color: fixed subpixel discriminator, keeps variation coords.
-            (true, false) => GlyphCacheKey {
+            GlyphKind::Color => GlyphCacheKey {
                 var_coords: SmallVec::from_slice(&self.coords),
                 ..key
             }
             .to_colr(),
             // Bitmap: fixed subpixel discriminator, no variation coords.
-            (_, true) => key.to_bitmap(),
+            GlyphKind::Bitmap => key.to_bitmap(),
             // Outline: subpixel-positioned; the glyph x is frozen (rounded)
             // at enqueue time during a resize, so reflow doesn't re-raster
             // every frame.
-            _ => GlyphCacheKey {
+            GlyphKind::Outline => GlyphCacheKey {
                 hinted: true,
                 subpixel_x: 0,
                 var_coords: SmallVec::from_slice(&self.coords),
@@ -101,8 +99,9 @@ impl GlyphRunInfo {
         }
     }
 
-    /// The full cache key for one glyph: fills the glyph id and, for outline
-    /// glyphs, the subpixel-x bucket.
+    /// The full cache key for one glyph.
+    ///
+    /// Fills the glyph id and, for outline glyphs, the subpixel-x bucket.
     pub(crate) fn glyph_key(
         &self,
         template: &GlyphCacheKey,
@@ -119,18 +118,12 @@ impl GlyphRunInfo {
     /// True for outline glyphs (subpixel-positioned), false for color/bitmap.
     #[inline]
     pub const fn is_outline(&self) -> bool {
-        !self.is_color && !self.is_bitmap
+        matches!(self.kind, GlyphKind::Outline)
     }
 
     /// The glyph kind this run rasterizes as.
     #[must_use]
-    pub const fn glyph_kind(&self) -> crate::GlyphKind {
-        if self.is_outline() {
-            crate::GlyphKind::Outline
-        } else if self.is_bitmap {
-            crate::GlyphKind::Bitmap
-        } else {
-            crate::GlyphKind::Color
-        }
+    pub const fn glyph_kind(&self) -> GlyphKind {
+        self.kind
     }
 }

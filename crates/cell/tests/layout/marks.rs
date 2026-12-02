@@ -55,8 +55,9 @@ fn zwsp_split_mark_stays_over_its_base() {
     );
 }
 
-/// Mark on the space: the mark's glyph is 0 cells, centered over the
-/// space's cell (cell 3).
+/// Mark on the space.
+///
+/// The mark's glyph is 0 cells, centered over the space's cell (cell 3).
 #[test]
 fn mark_on_space_glyph_centered() {
     let _g = ATLAS_TEST_LOCK
@@ -75,8 +76,9 @@ fn mark_on_space_glyph_centered() {
     );
 }
 
-/// Mark on the letter 'e': the mark's glyph is 0 cells, centered over
-/// the e's cell (cell 2).
+/// Mark on the letter 'e'.
+///
+/// The mark's glyph is 0 cells, centered over the e's cell (cell 2).
 #[test]
 fn mark_on_e_glyph_centered() {
     let _g = ATLAS_TEST_LOCK
@@ -127,8 +129,7 @@ fn mark_quad_centering_matches_cursor_recenter() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let screen = type_test_screen("\u{25cc}\u{301}".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
     // The mark is the small (h < 10) mask glyph; the ◌ is tall (h > 10).
@@ -156,8 +157,7 @@ fn mark_lifted_above_non_anchor_base() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let screen = type_test_screen("(\u{301}".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
     // The paren is the tall (h > 10) glyph; the mark is the small one.
@@ -188,23 +188,22 @@ fn zwsp_grapheme_breaker_paints_nothing() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let screen = type_test_screen("the\u{301}".as_bytes());
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
     // No Mask glyph may be 0-height: the ZWSP blank-space glyph is
     // skipped (a real combining mark has ink, so its height is > 0).
     assert!(
-        glyphs.iter().all(|g| {
-            !g.glyph().is_some_and(GlyphPrimitive::is_outline)
-                || g.size().y > 0.0
-        }),
+        glyphs
+            .iter()
+            .all(|g| { !g.glyph().is_some_and(GlyphPrimitive::is_outline) || g.size().y > 0.0 }),
         "ZWSP must not paint a 0-height glyph: {glyphs:#?}"
     );
 }
 
-/// Moving the cursor left of the mark must not re-anchor it: the
-/// cursor-isolation split used to make the mark read the wrong width from
+/// Moving the cursor left of the mark must not re-anchor it.
+///
+/// The cursor-isolation split used to make the mark read the wrong width from
 /// the whole-line table and drift onto the previous cell.
 #[test]
 fn mark_stays_over_base_when_cursor_moves_left() {
@@ -318,8 +317,7 @@ fn mark_on_e_arrow_space_survives_cursor_into_base() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     // "the" + U+0301 + " " + U+2192 + cha 3 (cursor onto the `e`).
-    let (cell_w, glyphs) =
-        collect_mark_glyphs(b"the\xcc\x81 \xe2\x86\x92\x1b[3G");
+    let (cell_w, glyphs) = collect_mark_glyphs(b"the\xcc\x81 \xe2\x86\x92\x1b[3G");
     let mark = glyphs
         .iter()
         .find(|(id, _, c)| *c == 0 && *id != 3)
@@ -345,9 +343,10 @@ fn mark_on_e_arrow_space_survives_cursor_into_base() {
     );
 }
 
-/// A mark typed with a different SGR color must still be 0 cells: each run's
-/// glyph index must be offset by the whole-line count, or the mark reads the
-/// wrong width and becomes a 1-cell standalone at the next cell.
+/// A mark typed with a different SGR color must still be 0 cells.
+///
+/// Each run's glyph index must be offset by the whole-line count, or the mark
+/// reads the wrong width and becomes a 1-cell standalone at the next cell.
 #[test]
 fn colored_mark_stays_zero_cell_over_the_space() {
     let _g = ATLAS_TEST_LOCK
@@ -356,24 +355,21 @@ fn colored_mark_stays_zero_cell_over_the_space() {
     let mut screen = CellScreen::new(Grid::new(20, 0));
     screen.set_rows(1);
     let mut parser = vtty::Parser::new();
-    parser
-        .advance(&mut screen, b"\x1b[91mthe\x1b[39m \x1b[36m\xcc\x81\x1b[39m");
+    parser.advance(&mut screen, b"\x1b[91mthe\x1b[39m \x1b[36m\xcc\x81\x1b[39m");
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    let (text, spans, _cursor) =
-        cell_spans(&cells, &screen.styles, None, None);
+    let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    font_context
+        .collection
+        .register_fonts(TEST_FONT.to_vec().into(), None);
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();
-    let cell_h = FontManager::measure_natural_line_height(
-        Some(TEST_FAMILY),
-        14.0 * 2.0,
-    );
+    let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
     jetfish_layout::build_line_layout(
         &mut layout,
         &mut font_context,
@@ -381,7 +377,7 @@ fn colored_mark_stays_zero_cell_over_the_space() {
         &text,
         (0, text.len()),
         &spans,
-        jetfish_protocol::Font {
+        jetfish_geometry::Font {
             size: 14.0,
             scale_factor: 2.0,
             family: Some(TEST_FAMILY.into()),
@@ -401,17 +397,11 @@ fn colored_mark_stays_zero_cell_over_the_space() {
         parley::AlignmentOptions::default(),
     );
     let cell_w = FontManager::monospace_advance(bytes, 14.0 * 2.0).ceil();
-    let runs = jetfish_layout::collect_glyph_runs(
-        &layout,
-        f32::MIN,
-        f32::MAX,
-        cell_w,
-        &text,
-    )
-    .collect::<Vec<_>>()
-    .into_iter()
-    .filter_map(Result::ok)
-    .collect::<Vec<_>>();
+    let runs = jetfish_layout::collect_glyph_runs(&layout, f32::MIN, f32::MAX, cell_w, &text)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .filter_map(Result::ok)
+        .collect::<Vec<_>>();
     // The mark (gid 368) must be 0 cells, anchored at the space's cell
     // (x = 3 * cell_w), not the next cell (4 * cell_w).
     for r in &runs {

@@ -1,12 +1,15 @@
 [package]
 name = "jetfish_scrollback"
-description = "Disk-backed overflow scrollback."
+description = "Disk-backed append-only mmap'd scrollback archive."
+keywords = ["terminal", "scrollback"]
+categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+log.workspace = true
 jetfish_protocol.workspace = true
 
 rustix = { workspace = true, features = ["process"] }

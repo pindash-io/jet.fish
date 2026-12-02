@@ -2,10 +2,9 @@
 
 <!-- cargo-rdme start -->
 
-The rendering contract between the screens and the window: the
-`TextEngine` trait and its facets, the shared glyph and image types, the
-`ScreenBackend` factory, and `tuning`. A leaf crate.
-
+Rendering contract: the `TextEngine` trait and its facets, the shared
+glyph and image types, the `ScreenBackend` factory, and `tuning`. A
+leaf crate.
 <!-- cargo-rdme end -->
 
 ## License

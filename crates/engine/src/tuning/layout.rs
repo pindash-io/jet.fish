@@ -16,6 +16,5 @@ pub fn set_line_height(v: f32) {
 /// The active cell-grid line height (defaults to the compiled `LINE_HEIGHT`).
 #[must_use]
 pub fn line_height() -> f32 {
-    *LINE_HEIGHT_OVERRIDE
-        .get_or_init(|| jetfish_protocol::Font::DEFAULT.line_height)
+    *LINE_HEIGHT_OVERRIDE.get_or_init(|| jetfish_geometry::Font::DEFAULT.line_height)
 }

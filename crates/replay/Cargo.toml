@@ -1,0 +1,38 @@
+[package]
+name = "jetfish_replay"
+description = "Replay JETFISH_LOG files and drive synthetic PTY streams + conformance corpora."
+keywords = ["terminal", "replay"]
+categories = ["command-line-interface"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+jetfish_cell.workspace = true
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_style.workspace = true
+jetfish_geometry.workspace = true
+jetfish_runtime.workspace = true
+jetfish_shell.workspace = true
+vtty.workspace = true
+
+compact_str.workspace = true
+glam.workspace = true
+
+rustix = { workspace = true, features = ["pty", "fs", "termios", "event"] }
+
+[[bin]]
+name = "replay"
+path = "src/main.rs"
+
+[dev-dependencies]
+alacritty_terminal = "0.26"
+serde.workspace = true
+serde_json.workspace = true
+vt100.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true

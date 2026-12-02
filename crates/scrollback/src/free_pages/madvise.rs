@@ -1,8 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The `madvise` advice per target: `DONTNEED`, never `FREE` (which would
-//! zero-fill and lose the file's data).
+//! The `madvise` advice per target.
+//!
+//! `DONTNEED`, never `FREE` (which would zero-fill and lose the file's data).
 
 use memmap2::MmapMut;
 use rustix::mm::{Advice, madvise};

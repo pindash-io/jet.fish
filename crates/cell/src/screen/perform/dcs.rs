@@ -1,13 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DCS/APC dispatch: Sixel, kitty graphics, DECRQSS, XTGETTCAP, iTerm2 sync.
-
-use vtty::TermFlags;
+//! DCS/APC dispatch.
+//!
+//! Sixel, kitty graphics, DECRQSS, XTGETTCAP, iTerm2 sync.
 
 use jetfish_command::Apply;
 use jetfish_command::Command;
 use jetfish_command::{Handler, apply_dcs_query};
+use vtty::TermFlags;
 
 use crate::screen::CellScreen;
 
@@ -15,13 +16,7 @@ use crate::screen::CellScreen;
 pub(crate) struct Dcs;
 
 impl Handler<CellScreen> for Dcs {
-    fn dcs_hook(
-        &mut self,
-        s: &mut CellScreen,
-        params: &[i32],
-        ints: &[u8],
-        final_byte: u8,
-    ) {
+    fn dcs_hook(&mut self, s: &mut CellScreen, params: &[i32], ints: &[u8], final_byte: u8) {
         s.flush();
         // Legacy iTerm2 synchronized updates (`DCS = 1 s` begin, `DCS = 2 s`
         // end): the pre-2026 form of `CSI ?2026h/l`.
@@ -57,9 +52,7 @@ impl Handler<CellScreen> for Dcs {
             cursor_row: s.cursor.y.saturating_sub(s.viewport_start()) + 1,
             screen_start: s.viewport_start(),
         };
-        let jetfish_image::ParseOutcome::Handled(parsed) =
-            s.shared.image.finish_image(ctx)
-        else {
+        let jetfish_image::ParseOutcome::Handled(parsed) = s.shared.image.finish_image(ctx) else {
             return;
         };
         let image_changed = parsed.clear_image
@@ -76,8 +69,7 @@ impl Handler<CellScreen> for Dcs {
             s.buf.delete_image(delete_image_id);
         }
         if let Some(image) = parsed.image {
-            let advance = parsed.advance_cursor
-                && (image.cell_size.x > 0 || image.cell_size.y > 0);
+            let advance = parsed.advance_cursor && (image.cell_size.x > 0 || image.cell_size.y > 0);
             let (cols, rows) = (image.cell_size.x, image.cell_size.y);
             s.buf.place_image(image);
             if advance {

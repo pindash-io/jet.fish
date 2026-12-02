@@ -1,0 +1,15 @@
+[package]
+name = "jetfish_primitive"
+description = "GPU draw primitives: glyph, image, and shape quads."
+keywords = ["gpu", "draw", "quad"]
+categories = ["graphics", "no-std"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+glam = { version = "0.34", default-features = false, features = ["libm", "u16"] }
+
+[lints]
+workspace = true

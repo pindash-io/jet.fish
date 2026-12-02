@@ -19,12 +19,10 @@ bitflags::bitflags! {
     }
 }
 
-/// Select the press encoding: kitty flags first, then DECCKM (`?1h`, `SS3 A`),
-/// else the legacy CSI form.
-pub const fn select_press_encoding(
-    keyboard_flags: u8,
-    application_cursor: bool,
-) -> KeyEncoding {
+/// Select the press encoding.
+///
+/// Kitty flags first, then DECCKM (`?1h`, `SS3 A`), else the legacy CSI form.
+pub const fn select_press_encoding(keyboard_flags: u8, application_cursor: bool) -> KeyEncoding {
     if keyboard_flags != 0 {
         return KeyEncoding::Kitty(keyboard_flags);
     }
@@ -57,10 +55,7 @@ pub fn encode_mouse_report(
 /// Decode an alt-screen toggle (`CSI ?47/1047/1049 h/l`) into the flags the
 /// screens pass to enter/leave; `None` when `mode` is not one of them.
 #[must_use]
-pub fn alt_screen_action(
-    mode: TermFlags,
-    on: bool,
-) -> Option<AltScreenSwitch> {
+pub fn alt_screen_action(mode: TermFlags, on: bool) -> Option<AltScreenSwitch> {
     if mode.contains(TermFlags::ALT_SCREEN) {
         // 47: persistent grid, never saves the cursor or clears.
         return Some(AltScreenSwitch::empty());

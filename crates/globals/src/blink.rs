@@ -21,7 +21,9 @@ static PHASE: AtomicU8 = AtomicU8::new(TEXT_BLINK | CURSOR_BLINK);
 pub struct Phase;
 
 impl Phase {
-    /// Set the resize flag: `true` on a resize event, `false` once it settles.
+    /// Sets the resize flag.
+    ///
+    /// `true` on a resize event, `false` once it settles.
     #[inline]
     pub fn set_resizing(resizing: bool) {
         if resizing {
@@ -64,7 +66,7 @@ impl Phase {
         (PHASE.fetch_xor(CURSOR_BLINK, Ordering::Relaxed) & CURSOR_BLINK) == 0
     }
 
-    /// Reset the cursor-blink phase to on (the cursor is shown). Called on key
+    /// Resets the cursor-blink phase to on (the cursor is shown). Called on key
     /// input so typing cancels the blink and the cursor stays visible.
     #[inline]
     pub fn reset_cursor_blink() {

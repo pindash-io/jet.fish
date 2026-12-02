@@ -3,8 +3,9 @@
 
 //! Viewport anchoring: sub-cell scroll, margins, and short prompts.
 
-use super::*;
 use jetfish_text::Raster;
+
+use super::*;
 
 /// Regression: a 2-line prompt (short content + blank padding below) must stay
 /// top-anchored. The padding's space cells emitted empty-ink glyph quads,
@@ -15,7 +16,9 @@ fn short_prompt_stays_top_anchored_across_heights() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(25);
@@ -77,7 +80,9 @@ fn sub_cell_scroll_keeps_the_previous_line_hidden() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -147,7 +152,9 @@ fn bottom_margin_keeps_the_next_line_hidden() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -180,12 +187,14 @@ fn bottom_margin_keeps_the_next_line_hidden() {
     // Whole-cell viewport (bottom margin = 0): the next line is not
     // rendered: text stays within the 5-row grid.
     ct.0.extend.layout_gen = ct.0.extend.layout_gen.wrapping_add(1);
-    let _ =
-        ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.0 * cell_h).unwrap();
+    let _ = ct
+        .layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.0 * cell_h)
+        .unwrap();
     let _ = Raster::shared().drain();
     ct.0.extend.layout_gen = ct.0.extend.layout_gen.wrapping_add(1);
-    let (glyphs, _) =
-        ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.0 * cell_h).unwrap();
+    let (glyphs, _) = ct
+        .layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.0 * cell_h)
+        .unwrap();
     assert!(
         text_max_bottom(&glyphs) <= 5.0 * cell_h + 0.5,
         "whole-cell viewport must not render the next line below the grid"
@@ -194,12 +203,14 @@ fn bottom_margin_keeps_the_next_line_hidden() {
     // Half-cell bottom margin: the next line is not rendered, the margin stays
     // empty.
     ct.0.extend.layout_gen = ct.0.extend.layout_gen.wrapping_add(1);
-    let _ =
-        ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.5 * cell_h).unwrap();
+    let _ = ct
+        .layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.5 * cell_h)
+        .unwrap();
     let _ = Raster::shared().drain();
     ct.0.extend.layout_gen = ct.0.extend.layout_gen.wrapping_add(1);
-    let (glyphs, _) =
-        ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.5 * cell_h).unwrap();
+    let (glyphs, _) = ct
+        .layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.5 * cell_h)
+        .unwrap();
     let max_bottom = text_max_bottom(&glyphs);
     assert!(
         max_bottom <= 5.0 * cell_h + 0.5,
@@ -215,7 +226,9 @@ fn bottom_anchor_margin_keeps_the_previous_line_hidden() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);

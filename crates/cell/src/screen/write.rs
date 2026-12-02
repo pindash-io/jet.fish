@@ -1,22 +1,23 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The streaming write path: printable text → cell runs. The `cat` hot path;
-//! stays clustered until a mid-line edit forces materialization.
+//! The streaming write path.
+//!
+//! Printable text → cell runs. The `cat` hot path; stays clustered until a
+//! mid-line edit forces materialization.
 
 use std::sync::Arc;
 
 use compact_str::CompactString;
 
+use jetfish_line::{Cell, CellWrite, Line, StyleSet};
+use jetfish_line::{prefix_fitting, prefix_fitting_from_widths};
+use jetfish_protocol::Hyperlink;
+use jetfish_style::Attrs;
 use vtty::TermFlags;
-
-use jetfish_command::Hyperlink;
-use jetfish_protocol::Attrs;
 
 use super::{CellScreen, CellState, Flags};
 use super::{coerce_cells, cur_line_at};
-use crate::line::{Cell, CellWrite, Line, StyleSet};
-use crate::line::{prefix_fitting, prefix_fitting_from_widths};
 
 impl CellScreen {
     #[inline]
@@ -34,7 +35,7 @@ impl CellScreen {
         &mut self.lines[y]
     }
 
-    /// Flush the buffered print run to the current line as one cluster.
+    /// Flushes the buffered print run to the current line as one cluster.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn flush(&mut self) {
         // Empty-pending must not pay the take/replace round-trip, and must not
@@ -70,15 +71,12 @@ impl CellScreen {
                     text_widths.push(w as u8);
                     width += w;
                     last_base = Some(c);
-                } else if vtty_width::cell_width(c).is_some()
-                    && !text.is_empty()
-                {
+                } else if vtty_width::cell_width(c).is_some() && !text.is_empty() {
                     // Zero-width combining mark (U+0301) or ZWJ: attach to the
                     // preceding base (UAX #29 GB9). A ZWJ/VS after a non-emoji
                     // base is a stray (the DFA rejects it).
                     // onto a later base in the same run.
-                    let stray = last_base
-                        .is_some_and(|b| vtty_width::mark_is_stray(c, b));
+                    let stray = last_base.is_some_and(|b| vtty_width::mark_is_stray(c, b));
                     if !stray {
                         text.push(c);
                         text_widths.push(0);
@@ -90,9 +88,7 @@ impl CellScreen {
                 // Trailing 0-width marks after a space need per-char processing
                 // only from the second mark (the space + mark + mark promotion);
                 // a single mark folds in through the bulk `put_run` (seed-30).
-                let trimmed = text.trim_end_matches(|c| {
-                    vtty_width::cell_width(c) == Some(0)
-                });
+                let trimmed = text.trim_end_matches(|c| vtty_width::cell_width(c) == Some(0));
                 let marks = &text[trimmed.len()..];
                 if trimmed.len() < text.len()
                     && trimmed.ends_with(' ')
@@ -100,12 +96,7 @@ impl CellScreen {
                 {
                     let trimmed_chars = trimmed.chars().count();
                     let marks = marks.to_string();
-                    self.put_run(
-                        trimmed,
-                        width,
-                        Some(&text_widths[..trimmed_chars]),
-                        true,
-                    );
+                    self.put_run(trimmed, width, Some(&text_widths[..trimmed_chars]), true);
                     for m in marks.chars() {
                         vtty::Perform::print(self, m);
                     }
@@ -139,8 +130,10 @@ impl CellScreen {
         self.pending = run;
     }
 
-    /// The exclusive wrap column: the DECSLRM right margin + 1 when `col` is
-    /// at or left of it, else the screen edge.
+    /// The exclusive wrap column.
+    ///
+    /// The DECSLRM right margin + 1 when `col` is at or left of it, else the
+    /// screen edge.
     #[inline]
     fn right_limit(&self, col: usize) -> usize {
         if col <= self.buf.margin.y {
@@ -162,7 +155,8 @@ impl CellScreen {
                 .is_none_or(|p| row != p && row != p.saturating_add(1))
     }
 
-    /// Advance the cursor `written` cells and apply the right-margin rule:
+    /// Advances the cursor `written` cells and apply the right-margin rule.
+    ///
     /// DECAWM keeps the cursor on the last column and sets the pending-wrap
     /// flag; without DECAWM (or on a prompt row) the cursor clamps there and
     /// the flag stays clear.
@@ -198,11 +192,7 @@ impl CellScreen {
     #[inline]
     fn zwj_merge_cells(&self, text: &str, x: usize) -> usize {
         if !self.zwj_open()
-            || !self.lines[self.cursor.y].ends_with_zwj_at(
-                &self.text,
-                self.offset,
-                x,
-            )
+            || !self.lines[self.cursor.y].ends_with_zwj_at(&self.text, self.offset, x)
         {
             return 0;
         }
@@ -219,13 +209,7 @@ impl CellScreen {
     }
 
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
-    pub(crate) fn put_run(
-        &mut self,
-        text: &str,
-        width: usize,
-        widths: Option<&[u8]>,
-        dfa: bool,
-    ) {
+    pub(crate) fn put_run(&mut self, text: &str, width: usize, widths: Option<&[u8]>, dfa: bool) {
         if self.materialize_placeholder_if(text) {
             // The U=1 grid is consumed by the image: write blanks that keep
             // the background (a transparent image blends against it) but clear
@@ -237,8 +221,7 @@ impl CellScreen {
                 .with_fg(Attrs::DEFAULT.fg())
                 .with_underline_color(None);
             let right_limit = self.right_limit(self.cursor.x);
-            let written =
-                self.write_at_cursor(&blanks, width, attrs, false, None, dfa);
+            let written = self.write_at_cursor(&blanks, width, attrs, false, None, dfa);
             self.advance_cursor(written, right_limit);
             return;
         }
@@ -259,9 +242,7 @@ impl CellScreen {
         let mut merge_cells = self.zwj_merge_cells(text, merge_x);
 
         while rest_width > 0 {
-            if self.scratch.contains(Flags::WRAP_PENDING)
-                && self.autowrap_at(self.cursor.y)
-            {
+            if self.scratch.contains(Flags::WRAP_PENDING) && self.autowrap_at(self.cursor.y) {
                 self.wrap_newline();
             }
             let right_limit = self.right_limit(self.cursor.x);
@@ -280,9 +261,7 @@ impl CellScreen {
                         Some(&w[char_off..]),
                         dfa,
                     ),
-                    None => self.write_at_cursor(
-                        rest, rest_width, attrs, false, None, dfa,
-                    ),
+                    None => self.write_at_cursor(rest, rest_width, attrs, false, None, dfa),
                 };
                 self.advance_cursor(written, right_limit);
                 return;
@@ -311,9 +290,7 @@ impl CellScreen {
                         break;
                     }
                 }
-                if self.buf.flags.contains(TermFlags::WRAPAROUND)
-                    && merge_cells > avail
-                {
+                if self.buf.flags.contains(TermFlags::WRAPAROUND) && merge_cells > avail {
                     // Autowrap on: the continuation's DFA width alone overflows, so
                     // `wrap_width(cell, dfa_w)` makes it a fresh base and the marks
                     // follow on the new line, as in the line screen.
@@ -355,21 +332,14 @@ impl CellScreen {
                 // into the family (0 cells): it never wraps. The cursor
                 // still clamps to the right margin (DECAWM reset), like the
                 // `eff <= avail` path.
-                let written = self.write_at_cursor(
-                    rest,
-                    merge_cells,
-                    attrs,
-                    true,
-                    None,
-                    dfa,
-                );
-                self.cursor.x =
-                    self.cursor.x.saturating_add(written).min(right_limit - 1);
+                let written = self.write_at_cursor(rest, merge_cells, attrs, true, None, dfa);
+                self.cursor.x = self.cursor.x.saturating_add(written).min(right_limit - 1);
                 break;
             }
-            if self.prompt_start_row.is_some_and(|p| {
-                self.cursor.y == p || self.cursor.y == p.saturating_add(1)
-            }) {
+            if self
+                .prompt_start_row
+                .is_some_and(|p| self.cursor.y == p || self.cursor.y == p.saturating_add(1))
+            {
                 // The OSC 133 prompt title (the cwd) clips at the right edge: write
                 // the fitting prefix and drop the overflow, so the cwd is cut where
                 // the shell re-prints its truncated version.
@@ -381,8 +351,7 @@ impl CellScreen {
             if !self.autowrap_at(self.cursor.y) {
                 // DECAWM reset: chars past the last column overwrite it, so
                 // only the final char of the overflow sticks.
-                let bytes =
-                    self.write_overflow_prefix(rest, rest_width, avail, attrs);
+                let bytes = self.write_overflow_prefix(rest, rest_width, avail, attrs);
                 if bytes < rest.len() {
                     // The last single-cell char of the overflow (the run past
                     // the fitting prefix) overwrites the rightmost column;
@@ -390,9 +359,7 @@ impl CellScreen {
                     // trailing ZWJ/combining mark still attaches.
                     if let Some(last) = overflow_last_cell(&rest[bytes..]) {
                         self.cursor.x = right_limit - 1;
-                        self.write_at_cursor(
-                            &last, 1, attrs, false, None, dfa,
-                        );
+                        self.write_at_cursor(&last, 1, attrs, false, None, dfa);
                     }
                 }
                 self.cursor.x = right_limit - 1;
@@ -404,14 +371,7 @@ impl CellScreen {
             // char is one cell: split on bytes, no per-char width lookup.
             if rest.len() == rest_width {
                 let bytes = avail.min(rest.len());
-                self.write_at_cursor(
-                    &rest[..bytes],
-                    bytes,
-                    attrs,
-                    false,
-                    None,
-                    dfa,
-                );
+                self.write_at_cursor(&rest[..bytes], bytes, attrs, false, None, dfa);
                 self.wrap_newline();
                 rest = &rest[bytes..];
                 rest_width -= bytes;
@@ -426,8 +386,7 @@ impl CellScreen {
                         .collect()
                 }),
             };
-            let (bytes, cells, n) =
-                prefix_fitting_from_widths(rest, &cached[char_off..], avail);
+            let (bytes, cells, n) = prefix_fitting_from_widths(rest, &cached[char_off..], avail);
             if bytes == 0 {
                 // A single char is wider than the remaining cells (wide char
                 // at the last column): move to a fresh line.
@@ -471,8 +430,7 @@ impl CellScreen {
         if x >= right_limit {
             return false;
         }
-        let cell =
-            (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
 
         let state = self.state_mut();
         let y = state.cursor.y;
@@ -480,8 +438,7 @@ impl CellScreen {
         let tail_clean = line.tail_clean_for_ascii();
         // A Cells line is a fixed grid: any `x < len` is a clean overwrite
         // (no trailing blanks to truncate).
-        let clean_overwrite =
-            (tail_clean || matches!(line, Line::Cells(_))) && x < line.len();
+        let clean_overwrite = (tail_clean || matches!(line, Line::Cells(_))) && x < line.len();
         if clean_overwrite {
             line.set_ascii_cell(
                 &state.text,
@@ -545,8 +502,7 @@ impl CellScreen {
         }
         let attrs = self.pen_attrs();
         let hyperlink = self.pen_hyperlink.clone();
-        let cell =
-            (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
 
         let state = self.state_mut();
         let y = state.cursor.y;
@@ -574,10 +530,12 @@ impl CellScreen {
         true
     }
 
-    /// Pure-ASCII bulk append: one cell per byte, no ZWJ/VS/combining, so the
-    /// emoji machinery in [`Self::put_run`] is pure overhead. A mid-line
-    /// overwrite, IRM, protected cells, DECAWM off, or an open/trailing ZWJ
-    /// falls back to [`Self::put_run`].
+    /// Pure-ASCII bulk append.
+    ///
+    /// One cell per byte, no ZWJ/VS/combining, so the emoji machinery in
+    /// [`Self::put_run`] is pure overhead. A mid-line overwrite, IRM,
+    /// protected cells, DECAWM off, or an open/trailing ZWJ falls back to
+    /// [`Self::put_run`].
     #[inline]
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub(crate) fn put_ascii_run(&mut self, bytes: &[u8]) {
@@ -588,8 +546,7 @@ impl CellScreen {
         let attrs = self.pen_attrs();
         let hyperlink = self.pen_hyperlink.clone();
         let x = self.cursor.x;
-        let cell =
-            (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
         let zwj_open = self.zwj_open();
         let insert_mode = self.buf.flags.contains(TermFlags::INSERT);
         let protected = self.decsdca > 0;
@@ -637,8 +594,7 @@ impl CellScreen {
                 x >= line.len()
             } else {
                 line.truncate_trailing_blanks();
-                x >= line.len()
-                    && !line.ends_with_zwj(&state.text, state.offset)
+                x >= line.len() && !line.ends_with_zwj(&state.text, state.offset)
             };
             if appendable {
                 line.pad_to(x);
@@ -704,21 +660,14 @@ impl CellScreen {
             let right_limit = self.right_limit(self.cursor.x);
             let avail = right_limit.saturating_sub(self.cursor.x);
             if rest_width <= avail {
-                let written = self.append_ascii_at_cursor(
-                    rest, rest_width, attrs, hyperlink,
-                );
+                let written = self.append_ascii_at_cursor(rest, rest_width, attrs, hyperlink);
                 self.advance_cursor(written, right_limit);
                 return;
             }
             // Overflow: ASCII is one cell per byte, so split on bytes (the
             // general path's `rest.len() == rest_width` branch).
             let n = avail.min(rest.len());
-            self.append_ascii_at_cursor(
-                &rest[..n],
-                n,
-                attrs,
-                hyperlink.clone(),
-            );
+            self.append_ascii_at_cursor(&rest[..n], n, attrs, hyperlink.clone());
             self.wrap_newline();
             rest = &rest[n..];
             rest_width -= n;
@@ -781,7 +730,7 @@ impl CellScreen {
         written
     }
 
-    /// Write a run at the cursor. The write path has exactly two modes: at
+    /// Writes a run at the cursor. The write path has exactly two modes: at
     /// or past the end of the line the append hot path stays clustered, and
     /// mid-line the write coerces to the cell grid once and sets each
     /// grapheme.
@@ -838,7 +787,9 @@ impl CellScreen {
         ) as usize;
         let text_grew = state.text.len() > text_before;
         let spilled = line.clusters_spilled();
-        state.scratch.set(Flags::ZWJ_OPEN, text.ends_with('\u{200D}'));
+        state
+            .scratch
+            .set(Flags::ZWJ_OPEN, text.ends_with('\u{200D}'));
         // A direct mark reopens the grapheme only when it was written and is a
         // selector or a mark past the content: a plain mark has DFA width 1, and
         // a dropped selector does not reopen. A buffered run sets its own flag in
@@ -867,8 +818,7 @@ impl CellScreen {
         // Zero-width attachment: with a pending wrap the cursor is still on the
         // rightmost char, else the mark attaches to the cell before it.
         // `grapheme_open` takes the left cell only when the cursor is not pinned.
-        let prefer_before = self.grapheme_open()
-            && !self.scratch.contains(Flags::WRAP_PENDING);
+        let prefer_before = self.grapheme_open() && !self.scratch.contains(Flags::WRAP_PENDING);
         let zwj_open = self.zwj_open();
         let state = self.state_mut();
         let y = state.cursor.y;
@@ -933,9 +883,10 @@ impl CellScreen {
         }
     }
 
-    /// Whether a direct VS16 on the rightmost column must be dropped: a
-    /// width-1 VS target with autowrap off would widen past the right margin.
-    /// An already-wide base (width 2) attaches normally.
+    /// Whether a direct VS16 on the rightmost column must be dropped.
+    ///
+    /// A width-1 VS target with autowrap off would widen past the right
+    /// margin. An already-wide base (width 2) attaches normally.
     pub(crate) fn vs16_drops_at_rightmost(&mut self) -> bool {
         if self.buf.flags.contains(TermFlags::WRAPAROUND) {
             return false;
@@ -946,15 +897,16 @@ impl CellScreen {
         }
         let state = self.state_mut();
         let y = state.cursor.y;
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, y);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
         cells.get(x).is_some_and(vs16_widenable)
     }
 
-    /// VS16 on a base at the rightmost column: the widened grapheme no longer
-    /// fits, so rewrap it as the buffered `put_run` does (remove the base, move
-    /// to the next line, re-write it), and the VS16 write that follows attaches
-    /// there. Returns whether it rewrapped.
+    /// VS16 on a base at the rightmost column.
+    ///
+    /// The widened grapheme no longer fits, so rewrap it as the buffered
+    /// `put_run` does (remove the base, move to the next line, re-write it),
+    /// and the VS16 write that follows attaches there. Returns whether it
+    /// rewrapped.
     pub(crate) fn rewrap_vs16_base(&mut self) -> bool {
         let x = self.cursor.x;
         if x != self.last_col() {
@@ -963,8 +915,7 @@ impl CellScreen {
         let (base_ch, base_attrs) = {
             let state = self.state_mut();
             let y = state.cursor.y;
-            let cells =
-                coerce_cells(&mut state.lines, &state.text, state.offset, y);
+            let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
             let Some(cell) = cells.get(x) else {
                 return false;
             };
@@ -987,7 +938,7 @@ impl CellScreen {
         true
     }
 
-    /// Write the fitting prefix of an overflowing run (up to `avail` cells)
+    /// Writes the fitting prefix of an overflowing run (up to `avail` cells)
     /// and return the bytes written. ASCII splits on bytes (one cell each);
     /// a non-ASCII run measures the prefix by display width.
     fn write_overflow_prefix(
@@ -1040,7 +991,7 @@ fn overflow_last_cell(overflow: &str) -> Option<String> {
     let mut prev_zwj = false;
     for c in overflow[start + base.len_utf8()..].chars() {
         if vtty_width::cell_width(c) == Some(0) {
-            if !crate::line::is_vs_selector(c) {
+            if !jetfish_line::is_vs_selector(c) {
                 text.push(c);
             }
             // VS16/VS15 widen at the right margin: drop the selector, keep
@@ -1064,7 +1015,7 @@ fn overflow_last_cell(overflow: &str) -> Option<String> {
 /// images are deleted explicitly (`a=d`), not by overwrites.
 #[inline]
 fn erase_sixel_overlap(
-    buf: &mut jetfish_screen::BufferState,
+    buf: &mut jetfish_shell::BufferState,
     cell: glam::Vec2,
     col: usize,
     row: usize,
@@ -1101,7 +1052,7 @@ fn vs16_widenable(c: &Cell) -> bool {
 }
 
 impl CellState {
-    /// Advance the cursor after an in-place ASCII write and apply the wrap
+    /// Advances the cursor after an in-place ASCII write and apply the wrap
     /// rule (autowrap is always true on the fast path) plus the
     /// sixel-overlap erase.
     #[inline]
@@ -1124,7 +1075,7 @@ impl CellState {
         }
     }
 
-    /// Write an ASCII run over the cells at the cursor (a true mid-line edit)
+    /// Writes an ASCII run over the cells at the cursor (a true mid-line edit)
     /// and advance.
     #[inline]
     fn put_ascii_midline_fast(
@@ -1158,13 +1109,7 @@ impl CellState {
     /// written selector or a plain mark past the content reopens; a dropped plain
     /// mark or VS16 does not. A dropped ZWJ at the line end does (seed-311), so a
     /// following mark attaches to the blank at the cursor.
-    fn reopen_after_mark(
-        &mut self,
-        text: &str,
-        width: usize,
-        text_grew: bool,
-        past_content: bool,
-    ) {
+    fn reopen_after_mark(&mut self, text: &str, width: usize, text_grew: bool, past_content: bool) {
         if width != 0 {
             return;
         }
@@ -1207,15 +1152,15 @@ fn write_mid_line_run(
     } else {
         None
     };
-    let mut skip_first = skip_lead.is_some()
-        && run.chars().next().is_some_and(vtty_width::is_zwj_target);
+    let mut skip_first =
+        skip_lead.is_some() && run.chars().next().is_some_and(vtty_width::is_zwj_target);
     let mut dropped_zwj = false;
     while let Some((c, &w0)) = iter.next() {
         let w = w0.max(1) as u8;
         // Group the following zero-width marks (combining / VS16 /
         // ZWJ-sequence continuations) into this cell.
         let mut combining = CompactString::default();
-        crate::line::collect_combining(&mut iter, &mut combining);
+        jetfish_line::collect_combining(&mut iter, &mut combining);
         if skip_first {
             // The first char is a 0-cell continuation: append it (and its
             // marks) to the base's combining. On the base's continuation,
@@ -1255,11 +1200,7 @@ fn write_mid_line_run(
         // DFA width is 1); only a selector (VS16/VS15/ZWJ) or an append-path
         // gap mark does (the 16 B seed-606 `cha k ◌́ CSI-r ◌́` case:
         // the cell reopened on the plain mark while the line closed).
-        if w0 == 0
-            && !vtty_width::Selector::from_char(c).is_none()
-            && written != 0
-            && mark_before
-        {
+        if w0 == 0 && !vtty_width::Selector::from_char(c).is_none() && written != 0 && mark_before {
             scratch.set(Flags::GRAPHEME_OPEN, true);
         }
         if written == 0 && c == '\u{200D}' {
@@ -1281,9 +1222,10 @@ fn write_mid_line_run(
     col.saturating_sub(x)
 }
 
-/// Mid-line ASCII overwrite: every byte is one cell. Takes the already-
-/// fetched line + pen fields so the hot path avoids a second `cur_line_at`
-/// and the redundant pen re-reads.
+/// Mid-line ASCII overwrite.
+///
+/// Every byte is one cell. Takes the already- fetched line + pen fields so
+/// the hot path avoids a second `cur_line_at` and the redundant pen re-reads.
 #[inline]
 fn write_mid_line_ascii(
     line: &mut Line,

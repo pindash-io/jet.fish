@@ -18,8 +18,8 @@ use rustix::process::setsid;
 use rustix::pty::OpenptFlags;
 use rustix::pty::{grantpt, openpt, ptsname, unlockpt};
 use rustix::termios::{
-    ControlModes, InputModes, LocalModes, OptionalActions, OutputModes,
-    SpecialCodeIndex, Termios, Winsize,
+    ControlModes, InputModes, LocalModes, OptionalActions, OutputModes, SpecialCodeIndex, Termios,
+    Winsize,
 };
 use rustix::termios::{tcgetattr, tcsetattr, tcsetwinsize};
 
@@ -58,7 +58,8 @@ fn apply_sane_termios(t: &mut Termios) {
     t.input_modes
         .insert(InputModes::BRKINT | InputModes::ICRNL | InputModes::IXON);
     apply_utf8_input(t);
-    t.output_modes.insert(OutputModes::OPOST | OutputModes::ONLCR);
+    t.output_modes
+        .insert(OutputModes::OPOST | OutputModes::ONLCR);
     t.local_modes.insert(
         LocalModes::ICANON
             | LocalModes::ECHO
@@ -67,7 +68,8 @@ fn apply_sane_termios(t: &mut Termios) {
             | LocalModes::ISIG
             | LocalModes::IEXTEN,
     );
-    t.control_modes.insert(ControlModes::CREAD | ControlModes::HUPCL);
+    t.control_modes
+        .insert(ControlModes::CREAD | ControlModes::HUPCL);
     t.special_codes[SpecialCodeIndex::VERASE] = 0x7f; // DEL
     t.special_codes[SpecialCodeIndex::VINTR] = 0x03; // Ctrl-C
     t.special_codes[SpecialCodeIndex::VQUIT] = 0x1c; // Ctrl-\
@@ -95,10 +97,7 @@ fn apply_utf8_input(t: &mut Termios) {
 
 /// Spawn `cmd` over a PTY at `config.winsize`. The slave starts in sane
 /// cooked (canonical) mode with the standard control chars restored.
-pub fn spawn(
-    config: &PtyConfig<'_>,
-    mut cmd: Command,
-) -> io::Result<(OwnedFd, u32)> {
+pub fn spawn(config: &PtyConfig<'_>, mut cmd: Command) -> io::Result<(OwnedFd, u32)> {
     if let Some(dir) = resolve_working_directory(config.cwd) {
         cmd.current_dir(dir);
     }
@@ -149,9 +148,7 @@ pub fn spawn(
             // job control fails with enotty.
             //
             // SAFETY: fd 0 is the slave wired to stdin.
-            let _ = rustix::process::ioctl_tiocsctty(
-                rustix::fd::BorrowedFd::borrow_raw(0),
-            );
+            let _ = rustix::process::ioctl_tiocsctty(rustix::fd::BorrowedFd::borrow_raw(0));
             Ok(())
         });
     }
@@ -179,8 +176,10 @@ pub fn spawn_shell(config: &PtyConfig<'_>) -> io::Result<(OwnedFd, u32)> {
     spawn(config, command)
 }
 
-/// The child's start directory: `cwd` if it's a live dir, else `$HOME` (a
-/// Finder/Dock launch has cwd `/`). `None` means "leave unset" (inherit).
+/// The child's start directory.
+///
+/// `cwd` if it's a live dir, else `$HOME` (a Finder/Dock launch has cwd `/`).
+/// `None` means "leave unset" (inherit).
 fn resolve_working_directory(cwd: Option<&Path>) -> Option<PathBuf> {
     cwd.filter(|d| d.is_dir())
         .map(Path::to_path_buf)
@@ -204,7 +203,8 @@ fn utf8_locale_env(
     lang: Option<String>,
 ) -> Option<(&'static str, &'static str)> {
     let is_utf8 = |v: &Option<String>| {
-        v.as_deref().is_some_and(|s| s.to_ascii_lowercase().contains("utf"))
+        v.as_deref()
+            .is_some_and(|s| s.to_ascii_lowercase().contains("utf"))
     };
     if !is_utf8(&lc_all) && !is_utf8(&lc_ctype) && !is_utf8(&lang) {
         Some(("LC_ALL", "en_US.UTF-8"))

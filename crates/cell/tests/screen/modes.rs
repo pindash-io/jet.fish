@@ -3,9 +3,8 @@
 
 //! Modes and charsets: SO/SI, DEC private modes, DECSCUSR.
 
-use vtty::{CursorStyle, MouseButton, Parser};
-
 use jetfish_globals::Phase;
+use vtty::{CursorStyle, MouseButton, Parser};
 
 use super::*;
 
@@ -134,7 +133,10 @@ fn decrqm_reports_mode_state() {
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?6;1$y"[..]));
     // Mode 25 (cursor visible) defaults to set.
     let s = parse(b"\x1b[?25$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?25;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?25;1$y"[..])
+    );
     // A recognized-but-reset mode reports 2 (not 0): SGR mouse (1006)
     // is off by default but is supported: tcell/lf query this.
     let s = parse(b"\x1b[?1006$p", 80);
@@ -144,7 +146,10 @@ fn decrqm_reports_mode_state() {
     );
     // Unknown mode reports not-recognized (0).
     let s = parse(b"\x1b[?999$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?999;0$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?999;0$y"[..])
+    );
     // ANSI-mode DECRQM (`CSI 4$p` = IRM insert) reports 2 when reset.
     let s = parse(b"\x1b[4$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[4;2$y"[..]));
@@ -162,12 +167,18 @@ fn decnkm_and_declrmm_modes() {
     let s = parse(b"\x1b[?66h", 80);
     assert!(s.application_keypad());
     let s = parse(b"\x1b[?66h\x1b[?66$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?66;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?66;1$y"[..])
+    );
     // DECBKM backarrow + DEC 1035 numlock-ignore (DECRQM round-trips).
     let s = parse(b"\x1b[?67h", 80);
     assert!(s.backarrow());
     let s = parse(b"\x1b[?67h\x1b[?67$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?67;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?67;1$y"[..])
+    );
     let s = parse(b"\x1b[?1035h", 80);
     assert!(s.numlock_ignored());
     let s = parse(b"\x1b[?1035h\x1b[?1035$p", 80);
@@ -177,9 +188,15 @@ fn decnkm_and_declrmm_modes() {
     );
     // DECLRMM is reset by default; DECSLRM requires it (`?69h`).
     let s = parse(b"\x1b[?69$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?69;2$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?69;2$y"[..])
+    );
     let s = parse(b"\x1b[?69h\x1b[5;10s\x1b[?69$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?69;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?69;1$y"[..])
+    );
     // `CSI ?69l` reverts the margins to full width.
     let s = parse(b"\x1b[?69h\x1b[5;10s\x1b[?69l", 80);
     assert_eq!((s.left_margin(), s.right_margin()), (0, 79));
@@ -253,16 +270,48 @@ fn encode_mouse_sgr_and_x10() {
 }
 
 #[test]
+fn x10_mouse_stops_at_the_223_cell_limit() {
+    // X10 encodes a coordinate as one byte, `32 + coord + 1`; past cell 222
+    // it would wrap into control bytes, so the report is dropped instead.
+    let s = parse(b"\x1b[?1002h", 80);
+    assert!(
+        s.encode_mouse(MouseButton::Left, 222, 0, true).is_some(),
+        "cell 222 still fits in one byte"
+    );
+    assert_eq!(
+        s.encode_mouse(MouseButton::Left, 223, 0, true),
+        None,
+        "cell 223 would wrap"
+    );
+
+    // SGR carries the numbers as text, so it has no such limit.
+    let s = parse(b"\x1b[?1002h\x1b[?1006h", 80);
+    assert_eq!(
+        s.encode_mouse(MouseButton::Left, 223, 0, true).as_deref(),
+        Some(&b"\x1b[<0;224;1M"[..])
+    );
+}
+
+#[test]
 fn cursor_blink_mode_12_and_decscusr_blink_codes() {
     // DEC 12 (cursor blink) is recognized and on by default (xterm's
     // blinking block cursor).
     let s = parse(b"\x1b[?12$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?12;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?12;1$y"[..])
+    );
     // `CSI ?12h` sets it; `CSI ?12l` resets it.
     let s = parse(b"\x1b[?12h\x1b[?12$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?12;1$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?12;1$y"[..])
+    );
     let s = parse(b"\x1b[?12h\x1b[?12l\x1b[?12$p", 80);
-    assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?12;2$y"[..]));
+    assert_eq!(
+        s.shared.pending_reply.as_deref(),
+        Some(&b"\x1b[?12;2$y"[..])
+    );
 
     // DECSCUSR odd codes blink → DECRQSS ` q` reports the odd variant.
     let (mut screen, mut parser) = fresh(80);
@@ -328,6 +377,40 @@ fn xtsave_xtrestore_modes() {
     assert!(!s.buf.flags.contains(TermFlags::CURSOR_BLINK));
     send(&mut s, b"\x1b[?12u");
     assert!(s.buf.flags.contains(TermFlags::CURSOR_BLINK));
+}
+
+#[test]
+fn xtrestore_moves_only_the_modes_it_saved() {
+    // XTSAVE records the listed modes; XTRESTORE puts them back. A mode that
+    // was never saved keeps whatever value it has now -- a restore list is
+    // not a request to reset everything on it.
+    let mut s = parse(b"\x1b[?7h\x1b[?12h\x1b[?25h", 80);
+    send(&mut s, b"\x1b[?12s"); // save blink only
+    send(&mut s, b"\x1b[?12l\x1b[?25l"); // blink off, cursor hidden
+    send(&mut s, b"\x1b[?7;12;25r"); // restore a list that includes an unsaved mode
+    assert!(
+        s.buf.flags.contains(TermFlags::CURSOR_BLINK),
+        "blink was saved"
+    );
+    assert!(
+        !s.buf.flags.contains(TermFlags::CURSOR_VISIBLE),
+        "cursor visibility was never saved, so it stays hidden"
+    );
+    assert!(
+        s.buf.flags.contains(TermFlags::WRAPAROUND),
+        "wraparound was never saved, so the restore leaves it alone"
+    );
+}
+
+#[test]
+fn xtsave_restores_several_modes_at_once() {
+    let mut s = parse(b"", 80);
+    send(&mut s, b"\x1b[?7h\x1b[?12h\x1b[?25h\x1b[?7;12;25s");
+    send(&mut s, b"\x1b[?7l\x1b[?12l\x1b[?25l");
+    send(&mut s, b"\x1b[?7;12;25r");
+    assert!(s.buf.flags.contains(TermFlags::CURSOR_BLINK));
+    assert!(s.buf.flags.contains(TermFlags::CURSOR_VISIBLE));
+    assert!(s.buf.flags.contains(TermFlags::WRAPAROUND));
 }
 
 #[test]
@@ -445,4 +528,145 @@ fn ls2_ls3_locking_shift_invokes_g2_g3() {
     assert_eq!(s.line_text(0), "─");
     let s = parse(b"\x1b+A\x1bo#\x1b(B", 10);
     assert_eq!(s.line_text(0), "£");
+}
+
+/// Ask DECRQM for one mode.
+///
+/// `1` set, `2` reset, `0` not recognized.
+fn decrqm(s: &mut CellScreen, private: bool, code: u16) -> u8 {
+    let seq = if private {
+        format!("\x1b[?{code}$p")
+    } else {
+        format!("\x1b[{code}$p")
+    };
+    send(s, seq.as_bytes());
+    let reply = s.take_pending_reply().expect("DECRQM always answers");
+    let text = String::from_utf8_lossy(&reply);
+    let state = text
+        .trim_end_matches("$y")
+        .rsplit(';')
+        .next()
+        .expect("a state");
+    state.parse().expect("a number")
+}
+
+#[test]
+fn every_reportable_mode_round_trips_through_decrqm() {
+    // DECRQM is how a program asks what the terminal actually accepted, so a
+    // mode that sets but reads back as reset (or the other way round) makes
+    // the application take the wrong branch. Walk the whole table instead of
+    // spot-checking: query, set, query, reset, query.
+    let mut checked = 0_usize;
+    for private in [true, false] {
+        let codes: Box<dyn Iterator<Item = u16>> = if private {
+            Box::new(1..=1200)
+        } else {
+            Box::new(1..=200)
+        };
+        for code in codes {
+            let mut s = parse(b"", 80);
+            if decrqm(&mut s, private, code) == 0 {
+                continue; // not a mode this terminal knows
+            }
+            checked += 1;
+
+            let seq = |verb: char| {
+                if private {
+                    format!("\x1b[?{code}{verb}")
+                } else {
+                    format!("\x1b[{code}{verb}")
+                }
+            };
+
+            send(&mut s, seq('h').as_bytes());
+            let set = decrqm(&mut s, private, code);
+            assert!(
+                matches!(set, 1 | 3),
+                "{}{code} does not read back as set (got {set})",
+                if private { "?" } else { "" }
+            );
+
+            send(&mut s, seq('l').as_bytes());
+            let reset = decrqm(&mut s, private, code);
+            assert!(
+                matches!(reset, 2 | 4),
+                "{}{code} does not read back as reset (got {reset})",
+                if private { "?" } else { "" }
+            );
+        }
+    }
+    // A floor, so a table that stops recognizing modes cannot make this test
+    // pass by checking nothing.
+    assert!(checked >= 20, "only {checked} modes were reportable");
+}
+
+#[test]
+fn decrc_restores_the_saved_cell_and_origin_mode() {
+    // Saving under DECOM records a viewport cell, not "row 2 of whatever the
+    // region happens to be later". Leaving origin mode and moving the region
+    // in between must not send the restore somewhere else.
+    let mut s = screen(80, 6);
+    send(&mut s, b"\x1b[2;4r\x1b[?6h\x1b[2;3H");
+    send(&mut s, b"\x1b7"); // save: viewport (2,2), origin on
+    send(&mut s, b"\x1b[?6l\x1b[1;6r\x1b[1;1H");
+    assert!(!s.origin_mode());
+    send(&mut s, b"\x1b8");
+    assert!(s.origin_mode(), "DECRC restores the saved DECOM");
+    send(&mut s, b"\x1b[6n");
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[3;3R".as_slice()),
+        "the cursor is back on the cell it was saved on"
+    );
+}
+
+#[test]
+fn decrc_after_a_margin_change_restores_the_same_cell() {
+    // Same save, but the region shrinks while the cursor is away.
+    let mut s = screen(80, 8);
+    send(&mut s, b"\x1b[2;6r\x1b[?6h\x1b[3;4H"); // region row 3 -> viewport 3
+    send(&mut s, b"\x1b7");
+    send(&mut s, b"\x1b[3;7r\x1b[1;1H"); // different region, same mode
+    send(&mut s, b"\x1b8\x1b[6n");
+    // The cursor is back on viewport row 3 (0-based), which CPR reports
+    // margin-relative as row 2 because DECOM was restored with it.
+    assert_eq!(
+        s.take_pending_reply().as_deref(),
+        Some(b"\x1b[2;4R".as_slice()),
+        "a margin change does not move the restored cursor"
+    );
+}
+
+#[test]
+fn decrc_round_trips_the_state_decsc_stores() {
+    // Everything DECSC records -- position, origin mode, the pen, the
+    // charset, DECSCA and the pending wrap -- comes back together. Scrambling
+    // each of them between the save and the restore must not leave a residue.
+    let mut s = screen(20, 6);
+    send(&mut s, b"\x1b[2;4r\x1b[?6h\x1b[1;5H");
+    send(&mut s, b"\x1b[1;38;5;196;4:3;58;5;21m");
+    send(&mut s, b"\x1b(0\x1b[1\"q");
+
+    let pen = s.pen;
+    let scs = s.buf.scs;
+    let dca = s.decsdca;
+    assert!(s.origin_mode());
+
+    send(&mut s, b"\x1b7"); // save
+    send(
+        &mut s,
+        b"\x1b[0m\x1b(B\x1b[?6l\x1b[1;6r\x1b[1;1H\x1b[0\"q\x1b[?7l",
+    );
+    assert!(!s.origin_mode());
+    send(&mut s, b"\x1b8"); // restore
+
+    assert_eq!(s.pen, pen, "the pen came back");
+    assert_eq!(s.buf.scs, scs, "the charset came back");
+    assert_eq!(s.decsdca, dca, "the protection attribute came back");
+    assert!(s.origin_mode(), "origin mode came back");
+
+    // The restored charset maps this glyph, at the restored position:
+    // region row 1 under DECOM is viewport row 1, column 5.
+    send(&mut s, b"q");
+    assert_eq!(s.line_text(1).trim_end(), "    ─");
 }

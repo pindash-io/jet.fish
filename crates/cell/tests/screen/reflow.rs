@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Reflow on resize: padding rows, wide-grapheme overflow, and clamping.
+//! Reflow on resize.
+//!
+//! Padding rows, wide-grapheme overflow, and clamping.
 
 use vtty::Parser;
 
@@ -49,7 +51,10 @@ fn reflow_on_resize() {
     // Narrow back to 3 → re-splits into wrapped rows.
     s.set_cols(3);
     assert_eq!(
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect::<Vec<_>>(),
+        s.lines
+            .iter()
+            .map(|l| l.text(&s.text, s.offset))
+            .collect::<Vec<_>>(),
         vec!["abc", "def", "ghi", "j"]
     );
     assert!(s.lines[0].wrapped());
@@ -70,9 +75,11 @@ fn reflow_preserves_long_line_after_narrow_and_widen() {
     send(&mut s, b"\r\nprompt");
     s.set_cols(20);
     s.set_cols(100);
-    let joined: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
-    assert!(joined.contains(&long), "long line lost after reflow: {joined:?}");
+    let joined: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    assert!(
+        joined.contains(&long),
+        "long line lost after reflow: {joined:?}"
+    );
 }
 
 #[test]
@@ -89,10 +96,7 @@ fn reflow_preserves_cell_colors() {
             let cells = line.visible_cells(&s.text, s.offset);
             for cell in &cells {
                 let attrs = cell.attrs(&s.styles);
-                out.push((
-                    s.resolve_fg(&attrs, 0, 0),
-                    s.resolve_bg(&attrs, 0, 0),
-                ));
+                out.push((s.resolve_fg(&attrs, 0, 0), s.resolve_bg(&attrs, 0, 0)));
             }
         }
         out
@@ -143,8 +147,7 @@ fn reflow_widen_keeps_wrapped_history_line() {
     send(&mut s, b"\x1b]133;A\x1b\\prompt\r\n\x1b]133;B\x1b\\lambda ");
     s.set_cols(92);
     s.set_cols(95);
-    let joined: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    let joined: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
     assert!(
         joined.contains("target ->"),
         "wrapped history line lost after 92->95 reflow: {joined}"
@@ -168,7 +171,10 @@ fn reflow_narrow_then_widen_preserves_content() {
     s.flush();
 
     let joined = |s: &CellScreen| -> String {
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect::<String>()
+        s.lines
+            .iter()
+            .map(|l| l.text(&s.text, s.offset))
+            .collect::<String>()
     };
     let before = joined(&s);
 
@@ -221,8 +227,7 @@ fn reflow_narrow_keeps_last_output_lines() {
     s.flush();
 
     s.set_cols(29);
-    let joined: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    let joined: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
     for needle in ["scripts", "target ->", "CHANGELOG.md", "rustfmt.toml"] {
         assert!(
             joined.contains(needle),
@@ -494,7 +499,10 @@ fn grow_after_reflow_with_short_prompt_stays_top_anchored() {
     let mut s = screen(80, 25);
     send_all(
         &mut s,
-        &[b"\x1b]133;A\x1b\\jetfish\r\n\x1b]133;B\x1b\\", "ls ".as_bytes()],
+        &[
+            b"\x1b]133;A\x1b\\jetfish\r\n\x1b]133;B\x1b\\",
+            "ls ".as_bytes(),
+        ],
     );
     assert_eq!(s.cursor_row(), 1, "prompt + input on rows 0 and 1");
     // Width reflow (sets PROMPT_REFLOWED), then a height grow.
@@ -579,8 +587,7 @@ fn reflow_preserves_wrapped_history_and_prompt() {
     p.advance(&mut s, b"\x1b]133;B\x1b\\");
     send(&mut s, "λ ".as_bytes());
 
-    let tail =
-        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let tail = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     let prompt_head = "jetfish on HEAD";
     let flat = |s: &CellScreen| -> String {
         s.lines
@@ -606,17 +613,16 @@ fn reflow_preserves_wrapped_history_and_prompt() {
             f.contains(tail),
             "cols={cols}: wrapped history tail lost: {f}"
         );
-        assert!(f.contains(prompt_head), "cols={cols}: prompt head lost: {f}");
+        assert!(
+            f.contains(prompt_head),
+            "cols={cols}: prompt head lost: {f}"
+        );
         assert_eq!(
             f.matches("jetfish").count(),
             1,
             "cols={cols}: prompt duplicated"
         );
-        assert_eq!(
-            f.matches('λ').count(),
-            1,
-            "cols={cols}: lambda duplicated"
-        );
+        assert_eq!(f.matches('λ').count(), 1, "cols={cols}: lambda duplicated");
     }
 }
 
@@ -661,7 +667,10 @@ fn prompt_redraw_overshoot_does_not_clear_history() {
         s.line_text(0).trim_end(),
         "history line",
         "history preserved: {:?}",
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect::<Vec<_>>()
+        s.lines
+            .iter()
+            .map(|l| l.text(&s.text, s.offset))
+            .collect::<Vec<_>>()
     );
 }
 
@@ -698,8 +707,7 @@ fn long_line_wraps_then_narrow_reflow_preserves_cells() {
     p.advance(&mut s, long.as_bytes());
     send(&mut s, b"\r\n");
     s.set_cols(20);
-    let joined: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    let joined: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
     let l_count = joined.chars().filter(|&c| c == 'L').count();
     assert_eq!(l_count, 200, "narrow reflow lost cells: {l_count}/200");
 }
@@ -743,7 +751,11 @@ fn resize_resets_horizontal_margins() {
     p.advance(&mut screen, b"\x1b[2;16H\n");
     screen.flush();
     assert_eq!(screen.line_text(0).trim_end(), "bbb", "full-width scroll");
-    assert_eq!(screen.cursor_col(), 15, "column preserved through the scroll");
+    assert_eq!(
+        screen.cursor_col(),
+        15,
+        "column preserved through the scroll"
+    );
 }
 
 #[test]
@@ -854,8 +866,7 @@ fn set_cols_clip_rewraps_scrollback_not_viewport() {
         "the long scrollback line must re-wrap: {before} -> {}",
         s.lines.len()
     );
-    let all: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    let all: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
     assert!(all.contains('L'), "the long line survives the re-wrap");
     assert!(all.contains("query"), "the viewport row survives the clip");
 }
@@ -915,7 +926,10 @@ fn selection_anchor_round_trips_across_width_reflow() {
     // 'k' sits on the continuation row (1), column 0.
     let logical_line = s.logical_line_index(1);
     let byte = s.byte_offset_at_col(1, 0);
-    assert_eq!(logical_line, 0, "the continuation row shares logical line 0");
+    assert_eq!(
+        logical_line, 0,
+        "the continuation row shares logical line 0"
+    );
     assert_eq!(byte, 10, "'k' is the 10th byte of the logical line");
 
     // Width reflow to 8: ["abcdefgh", "ijklmnop"].
@@ -948,13 +962,19 @@ fn streaming_set_cols_rewraps_the_viewport() {
     assert!(s.cursor_row() > 2, "the long line streams below the prompt");
 
     s.set_cols(40);
-    let all: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
-    assert_eq!(all.matches('$').count(), 1, "the prompt survives the reflow");
+    let all: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    assert_eq!(
+        all.matches('$').count(),
+        1,
+        "the prompt survives the reflow"
+    );
     assert_eq!(
         all.matches('x').count(),
         400,
         "the wrapped line must re-wrap, not clip"
     );
-    assert!(all.contains("query"), "the viewport row must survive the reflow");
+    assert!(
+        all.contains("query"),
+        "the viewport row must survive the reflow"
+    );
 }

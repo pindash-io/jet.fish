@@ -1,8 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dependency-light PNG decode and RGBA resize (`simple` feature): a hand-rolled
-//! `png` DECODER with simd color expansion and a premultiplied box downscale.
+//! Dependency-light PNG decode and RGBA resize (`simple` feature).
+//!
+//! A hand-rolled `png` decoder with simd color expansion and a premultiplied
+//! box downscale.
 
 #![allow(
     clippy::chunks_exact_to_as_chunks,
@@ -72,10 +74,7 @@ pub(crate) fn gray_to_rgba(gray: &[u8], rgba: &mut [u8]) {
 /// Four grayscale pixels (4 bytes) → 16 RGBA bytes per simd iteration.
 #[inline(always)]
 fn gray_to_rgba_simd<S: Simd>(simd: S, gray: &[u8], rgba: &mut [u8]) {
-    let indices = u8x16::from_slice(
-        simd,
-        &[0, 0, 0, 15, 1, 1, 1, 15, 2, 2, 2, 15, 3, 3, 3, 15],
-    );
+    let indices = u8x16::from_slice(simd, &[0, 0, 0, 15, 1, 1, 1, 15, 2, 2, 2, 15, 3, 3, 3, 15]);
     let mut src = gray.chunks_exact(4);
     let mut dst = rgba.chunks_exact_mut(16);
     for (s, d) in (&mut src).zip(&mut dst) {
@@ -112,10 +111,7 @@ pub(crate) fn gray_alpha_to_rgba(ga: &[u8], rgba: &mut [u8]) {
 /// Four grayscale+alpha pixels (8 bytes) → 16 RGBA bytes per simd iteration.
 #[inline(always)]
 fn gray_alpha_to_rgba_simd<S: Simd>(simd: S, ga: &[u8], rgba: &mut [u8]) {
-    let indices = u8x16::from_slice(
-        simd,
-        &[0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 7],
-    );
+    let indices = u8x16::from_slice(simd, &[0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 7]);
     let mut src = ga.chunks_exact(8);
     let mut dst = rgba.chunks_exact_mut(16);
     for (s, d) in (&mut src).zip(&mut dst) {

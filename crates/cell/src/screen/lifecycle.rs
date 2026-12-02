@@ -1,21 +1,23 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Lifecycle + modes: OSC state, mode management, and reset/alt-screen
-//! transitions.
+//! Lifecycle + modes.
+//!
+//! OSC state, mode management, and reset/alt-screen transitions.
 
 use std::collections::VecDeque;
 
+use jetfish_line::Line;
+use jetfish_protocol::AltScreenSwitch;
+use jetfish_style::Attrs;
 use vtty::TermFlags;
-
-use jetfish_protocol::{AltScreenSwitch, Attrs};
 
 use super::clamp_col;
 use super::{CellScreen, Flags, State};
-use crate::line::Line;
 
-/// Modes whose transition is more than one bit: mouse tracking, the
-/// alt-screen switches, and origin/left-right margins.
+/// Modes whose transition is more than one bit.
+///
+/// Mouse tracking, the alt-screen switches, and origin/left-right margins.
 const COMPLEX_MODE: TermFlags = TermFlags::MOUSE_X10
     .union(TermFlags::MOUSE_NORMAL)
     .union(TermFlags::MOUSE_BUTTON)
@@ -72,9 +74,10 @@ impl CellScreen {
         self.buf.shell.aid.as_deref()
     }
 
-    /// Set/reset a mode (`CSI Ps h/l` / `CSI ? Ps h/l`): mouse modes, the
-    /// alt-screen pair, origin, DECLRMM, the cursor-blink restart, and the
-    /// simple [`TermFlags`] bits.
+    /// Set/reset a mode (`CSI Ps h/l` / `CSI ? Ps h/l`).
+    ///
+    /// Mouse modes, the alt-screen pair, origin, DECLRMM, the cursor-blink
+    /// restart, and the simple [`TermFlags`] bits.
     pub(crate) fn set_mode(&mut self, mode: TermFlags, on: bool) {
         // The shapes TUIs toggle every frame (`?25l`, `?2026h`, `?2004h`) are
         // one flag bit. Everything below owns a multi-bit transition, so keep
@@ -112,7 +115,9 @@ impl CellScreen {
         if mode.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN) {
             // DECLRMM (`CSI ?69h/l`): enable/disable the DECSLRM margins.
             // Reset reverts to full width; the stored margins are kept.
-            self.buf.flags.set(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN, on);
+            self.buf
+                .flags
+                .set(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN, on);
             if !on {
                 self.reset_left_right_margin();
             }
@@ -133,9 +138,10 @@ impl CellScreen {
         self.reset_host_state();
     }
 
-    /// Soft reset (DECSTR, `CSI ! p`): reset state, keep the screen content
-    /// and the cursor position (the vt510 spec: DECSTR "does not change the
-    /// cursor position").
+    /// Soft reset (DECSTR, `CSI ! p`).
+    ///
+    /// Reset state, keep the screen content and the cursor position (the
+    /// vt510 spec: DECSTR "does not change the cursor position").
     pub(crate) fn soft_reset(&mut self) {
         self.scroll.x = 0;
         // The default scroll region is the full viewport regardless of
@@ -144,7 +150,8 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, false);
         // softReset: the saved cursor (DECSC) is discarded, so a bare DECRC
         // restores to home.
-        self.saved_flags.remove(crate::screen::SavedFlags::CURSOR_SET);
+        self.saved_flags
+            .remove(crate::screen::SavedFlags::CURSOR_SET);
         self.pen = Attrs::DEFAULT;
         self.soft_reset_shared();
         // DECSTR also drops the kitty keyboard flags + stack (the `reset`
@@ -157,9 +164,10 @@ impl CellScreen {
         self.pen_hyperlink = None;
     }
 
-    /// Enter the alternate screen (`?47/1047/1049h`): a fixed `rows × cols`
-    /// grid that swaps the main screen out. `save` runs a DECSC first (the
-    /// `?1049h` cursor save); `clear` wipes the alt grid.
+    /// Enter the alternate screen (`?47/1047/1049h`).
+    ///
+    /// A fixed `rows × cols` grid that swaps the main screen out. `save` runs
+    /// a DECSC first (the `?1049h` cursor save); `clear` wipes the alt grid.
     pub(crate) fn enter_alt_screen(&mut self, switch: AltScreenSwitch) {
         if self.is_alt() {
             // Already in the alt screen: `?47h` is a no-op, and
@@ -182,8 +190,7 @@ impl CellScreen {
         let rows = self.shared.grid.y.max(1);
         // xterm shares the cursor between buffers in viewport coordinates:
         // map the main cursor's viewport row onto the alt grid.
-        let viewport_row =
-            self.main.cursor.y.saturating_sub(self.viewport_start());
+        let viewport_row = self.main.cursor.y.saturating_sub(self.viewport_start());
         if switch.contains(AltScreenSwitch::SAVE) {
             // `CSI ?1049h` saves the cursor (DECSC) before switching. Save
             // the full DECSC state: cursor, SGR, charset, DECSCA, wrap.
@@ -238,8 +245,7 @@ impl CellScreen {
             // `CSI ?1049l` restores the full saved cursor state (DECRC):
             // position, origin, SGR, charset, DECSCA, and wrap.
             self.main.cursor.x = clamp_col(self.main.saved.x, self.last_col());
-            self.main.cursor.y =
-                self.main.saved.y.min(self.main.last_line_index());
+            self.main.cursor.y = self.main.saved.y.min(self.main.last_line_index());
             self.main.restore_decsc();
         }
     }

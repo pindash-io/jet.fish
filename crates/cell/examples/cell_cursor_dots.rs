@@ -11,18 +11,16 @@
 
 use glam::U16Vec2;
 
+use jetfish_cell::CellScreen;
+use jetfish_engine::{Rendering, SpawnConfig};
+use jetfish_geometry::Grid;
+use jetfish_primitive::PathShape;
+use jetfish_primitive::Primitive;
+use jetfish_term::{CellConfig, CellTerm};
+use jetfish_text::Raster;
 use vtty::CursorStyle;
 
-use jetfish_cell::{CellConfig, CellScreen, CellTerm};
-use jetfish_engine::{PathShape, Rendering, SpawnConfig};
-use jetfish_protocol::Grid;
-use jetfish_text::Raster;
-
-fn cursor_rect(
-    glyphs: &[jetfish_text::Primitive],
-    cell_w: f32,
-    cell_h: f32,
-) -> Option<(f32, f32, f32, f32)> {
+fn cursor_rect(glyphs: &[Primitive], cell_w: f32, cell_h: f32) -> Option<(f32, f32, f32, f32)> {
     glyphs
         .iter()
         .find_map(|g| {
@@ -50,11 +48,11 @@ fn cursor_rect(
         })
 }
 
-fn dump(term: &CellTerm, glyphs: &[jetfish_text::Primitive], label: &str) {
+fn dump(term: &CellTerm, glyphs: &[Primitive], label: &str) {
     let cw = term.0.cell_size().x;
     let ch = term.0.cell_size().y;
     let cy = term.0.state.cursor_row() as f32 * ch;
-    eprintln!(
+    println!(
         "[{label}] cursor=({},{}) cursor_rect={:?}",
         term.0.state.cursor_col(),
         term.0.state.cursor_row(),
@@ -67,7 +65,7 @@ fn dump(term: &CellTerm, glyphs: &[jetfish_text::Primitive], label: &str) {
             continue;
         };
         if g.pos.y >= cy && g.pos.y < cy + ch {
-            eprintln!(
+            println!(
                 "  mask pos=({:.1},{:.1}) size=({:.1},{:.1}) atlas=({},{},{},{}) color={:?} bg={:?}",
                 g.pos.x,
                 g.pos.y,
@@ -88,14 +86,17 @@ fn main() {
     let mut term = CellTerm::new(
         &CellConfig {
             grid: U16Vec2::new(80, 6),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 1.0,
                 ..Default::default()
             },
             cursor_style: CursorStyle::Block,
         },
-        &SpawnConfig { cwd: None, command: None },
+        &SpawnConfig {
+            cwd: None,
+            command: None,
+        },
     )
     .unwrap();
 
@@ -105,16 +106,17 @@ fn main() {
     let cell_size = term.0.cell_size();
     term.0.state = CellScreen::new(Grid::new(cols, 0));
     term.0.state.set_rows(rows);
-    term.0.state.set_cell_size(cell_size.x as usize, cell_size.y as usize);
+    term.0
+        .state
+        .set_cell_size(cell_size.x as usize, cell_size.y as usize);
 
     let mut parser = vtty::Parser::new();
     let width = 80.0 * term.0.cell_size().x;
-    let layout =
-        |term: &mut CellTerm| -> std::sync::Arc<Vec<jetfish_text::Primitive>> {
-            let _ = term.layout(width, 0.0, 1000.0).unwrap();
-            let _ = Raster::shared().drain();
-            term.layout(width, 0.0, 1000.0).unwrap().0
-        };
+    let layout = |term: &mut CellTerm| -> std::sync::Arc<Vec<Primitive>> {
+        let _ = term.layout(width, 0.0, 1000.0).unwrap();
+        let _ = Raster::shared().drain();
+        term.layout(width, 0.0, 1000.0).unwrap().0
+    };
 
     // Feed the exact pty.out stream the real fish session emitted (see the
     // log: ts=1512/1980/2798/2799).

@@ -3,7 +3,7 @@
 
 //! Cursor rendering helpers.
 
-use crate::engine::Primitive;
+use jetfish_primitive::Primitive;
 
 /// Invert the text glyphs in the cursor cell; solid rects and color/bitmap
 /// glyphs (emoji) are skipped.

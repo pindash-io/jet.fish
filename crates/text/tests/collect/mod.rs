@@ -7,7 +7,9 @@ use vello_cpu::peniko::{Blob, FontData};
 
 use super::*;
 
-/// A shared empty font: every `run` reuses it so `font_id` is stable.
+/// A shared empty font.
+///
+/// Every `run` reuses it so `font_id` is stable.
 static FONT: LazyLock<FontData> =
     LazyLock::new(|| FontData::new(Blob::new(Arc::new(Vec::<u8>::new())), 0));
 
@@ -17,8 +19,7 @@ fn run(font_size: f32) -> GlyphRunInfo {
         &FONT,
         font_size,
         font_size.to_bits(),
-        false,
-        false,
+        jetfish_primitive::GlyphKind::Outline,
         Vec::new(),
         0,
         0.0,
@@ -27,9 +28,10 @@ fn run(font_size: f32) -> GlyphRunInfo {
     )
 }
 
-/// Different font sizes must not share a cache key: each split keeps its
-/// own-size glyphs in the shared atlas (a zoomed split stops probing its
-/// old size while other splits at that size keep it alive).
+/// Different font sizes must not share a cache key.
+///
+/// Each split keeps its own-size glyphs in the shared atlas (a zoomed split
+/// stops probing its old size while other splits at that size keep it alive).
 #[test]
 fn cache_key_isolates_font_sizes() {
     assert_ne!(run(14.0).cache_key(), run(16.0).cache_key());

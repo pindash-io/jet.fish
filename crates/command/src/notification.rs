@@ -1,8 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Desktop-notification parsing (OSC 99 / OSC 777). Parse-only: the host owns
-//! displaying a [`Notification`].
+//! Desktop-notification parsing for OSC 99 and OSC 777.
+//!
+//! Parse-only; the host owns displaying the [`Notification`].
 
 /// A parsed desktop-notification request.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -13,7 +14,7 @@ pub struct Notification {
     pub body: String,
 }
 
-/// Parse an OSC 99 payload; metadata is colon-separated `key=value`. Returns
+/// Parses an OSC 99 payload; metadata is colon-separated `key=value`. Returns
 /// `None` for the `p=?` capability query.
 #[must_use]
 pub fn parse_osc99(params: &[&[u8]]) -> Option<Notification> {
@@ -31,21 +32,23 @@ pub fn parse_osc99(params: &[&[u8]]) -> Option<Notification> {
     Some(notification)
 }
 
-/// Parse an OSC 777 (urxvt `notify`) payload
+/// Parses an OSC 777 (urxvt `notify`) payload
 /// (`ESC ] 777 ; notify ; title ; body st`).
 #[must_use]
 pub fn parse_osc777(params: &[&[u8]]) -> Option<Notification> {
     if params.get(1).copied() != Some(b"notify") {
         return None;
     }
-    Some(Notification { title: lossy(params, 2), body: lossy(params, 3) })
+    Some(Notification {
+        title: lossy(params, 2),
+        body: lossy(params, 3),
+    })
 }
 
 /// UTF-8-lossy decode of the byte slice at `index` (`""` when absent).
 #[inline]
 fn lossy(params: &[&[u8]], index: usize) -> String {
-    String::from_utf8_lossy(params.get(index).copied().unwrap_or(b""))
-        .into_owned()
+    String::from_utf8_lossy(params.get(index).copied().unwrap_or(b"")).into_owned()
 }
 
 /// Extract the `p=` property from an OSC 99 metadata string.

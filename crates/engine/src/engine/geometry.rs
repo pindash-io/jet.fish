@@ -1,11 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Geometry facet: scroll extent, grid size, resize, viewport mapping.
+//! Geometry facet.
+//!
+//! Scroll extent, grid size, resize, viewport mapping.
 
 use glam::{U16Vec2, UVec2, Vec2};
 
-use jetfish_protocol::ScrollAnchor;
+use jetfish_geometry::ScrollAnchor;
 
 use super::Rendering;
 
@@ -49,7 +51,7 @@ pub trait Geometry: Rendering {
         UVec2::ZERO
     }
 
-    /// Handle a window resize.
+    /// Handles a window resize.
     fn resize(&mut self, _size: Vec2) {}
 
     /// The scroll anchor during a resize.
@@ -57,11 +59,10 @@ pub trait Geometry: Rendering {
         ScrollAnchor::Auto
     }
 
-    /// Map a local pixel to a cell.
+    /// Maps a local pixel to a cell.
     fn cell_at(&self, local: Vec2, scroll_px: f32) -> U16Vec2 {
         let cell_size = self.cell_size().max(Vec2::ONE);
-        let cell =
-            jetfish_protocol::px_to_cells_floor(local, cell_size).as_u16vec2();
+        let cell = jetfish_geometry::px_to_cells_floor(local, cell_size).as_u16vec2();
         let scroll_lines = (scroll_px / cell_size.y).floor().max(0.0) as u16;
         cell.saturating_add(U16Vec2::new(0, scroll_lines))
     }

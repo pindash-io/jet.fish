@@ -357,7 +357,9 @@ fn sgr_split_mark_attaches_to_space() {
     let cells = s.visible_cells_at(0);
     let n = cells.cells.len();
     assert!(
-        cells.combining(n - 2).is_some_and(|cm| cm.contains('\u{0320}')),
+        cells
+            .combining(n - 2)
+            .is_some_and(|cm| cm.contains('\u{0320}')),
         "the mark must attach to the space before ｶ, cells={cells:?}"
     );
 }
@@ -371,14 +373,10 @@ fn unassigned_string_consistent_across_cursor_and_selection() {
     send(&mut s, "佞\u{1FE0F}  \u{0320}ｶ".as_bytes());
     assert_eq!(s.cursor_col(), 6, "2 + 1 + 1 + 1 + 0 + 1");
     let cells = s.visible_cells_at(0);
-    let grid_width: usize =
-        cells.cells.iter().map(|c| c.width() as usize).sum();
+    let grid_width: usize = cells.cells.iter().map(|c| c.width() as usize).sum();
     assert_eq!(grid_width, 6, "grid and cursor agree");
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 0, line: 0 },
-            CellPoint { col: 5, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 0, line: 0 }, CellPoint { col: 5, line: 0 }),
         "佞\u{1FE0F}  \u{0320}ｶ"
     );
 }
@@ -393,7 +391,11 @@ fn zwj_family_is_one_selectable_and_deletable_unit() {
     // line text round-trips the original bytes.
     let cells = s.visible_cells_at(0);
     assert_eq!(
-        cells.cells.iter().map(|c| (c.ch(), c.width())).collect::<Vec<_>>(),
+        cells
+            .cells
+            .iter()
+            .map(|c| (c.ch(), c.width()))
+            .collect::<Vec<_>>(),
         vec![('x', 1), ('👨', 2), ('y', 1)],
         "the family must be one 2-cell grapheme"
     );
@@ -401,24 +403,15 @@ fn zwj_family_is_one_selectable_and_deletable_unit() {
 
     // Selecting either half copies the whole family.
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 1, line: 0 },
-            CellPoint { col: 1, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 1, line: 0 }),
         fam
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 2, line: 0 },
-            CellPoint { col: 2, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 2, line: 0 }, CellPoint { col: 2, line: 0 }),
         fam
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 1, line: 0 },
-            CellPoint { col: 2, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 2, line: 0 }),
         fam
     );
 
@@ -457,7 +450,11 @@ fn separate_emoji_are_individual_units() {
     // Storage: two wide cells (each width 2), not one merged 4-cell glyph.
     let cells = s.visible_cells_at(0);
     assert_eq!(
-        cells.cells.iter().map(|c| (c.ch(), c.width())).collect::<Vec<_>>(),
+        cells
+            .cells
+            .iter()
+            .map(|c| (c.ch(), c.width()))
+            .collect::<Vec<_>>(),
         vec![('x', 1), ('👨', 2), ('👩', 2), ('y', 1)],
         "separate emoji must stay two 2-cell graphemes"
     );
@@ -466,38 +463,23 @@ fn separate_emoji_are_individual_units() {
     // Selection is individual: the man's cells copy only 👨, the woman's
     // cells copy only 👩.
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 1, line: 0 },
-            CellPoint { col: 1, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 1, line: 0 }),
         "👨"
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 2, line: 0 },
-            CellPoint { col: 2, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 2, line: 0 }, CellPoint { col: 2, line: 0 }),
         "👨"
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 3, line: 0 },
-            CellPoint { col: 3, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 3, line: 0 }, CellPoint { col: 3, line: 0 }),
         "👩"
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 4, line: 0 },
-            CellPoint { col: 4, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 4, line: 0 }, CellPoint { col: 4, line: 0 }),
         "👩"
     );
     assert_eq!(
-        s.selection_text(
-            CellPoint { col: 1, line: 0 },
-            CellPoint { col: 4, line: 0 }
-        ),
+        s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 4, line: 0 }),
         sep
     );
 
@@ -532,7 +514,11 @@ fn regional_indicator_pair_merges_to_one_flag() {
     let s = parse("🇦🇺".as_bytes(), 10);
     let cells = s.visible_cells_at(0);
     assert_eq!(
-        cells.cells.iter().map(|c| (c.ch(), c.width())).collect::<Vec<_>>(),
+        cells
+            .cells
+            .iter()
+            .map(|c| (c.ch(), c.width()))
+            .collect::<Vec<_>>(),
         vec![('🇦', 2)],
         "an RI pair must merge into one 2-cell flag"
     );
@@ -555,8 +541,7 @@ fn plain_mark_past_content_attaches_to_space_base() {
     s.print('\u{301}');
     s.flush();
     // The mark landed on the row (scrolled up) as a space + mark.
-    let text: String =
-        s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
+    let text: String = s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect();
     assert!(
         text.contains('\u{301}'),
         "the plain mark must attach to the space base, got {text:?}"

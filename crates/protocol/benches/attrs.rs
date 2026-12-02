@@ -14,12 +14,13 @@ use std::hash::{Hash, Hasher};
 use criterion::Criterion;
 use criterion::{black_box, criterion_group, criterion_main};
 
+use jetfish_protocol::new_hasher;
+use jetfish_style::{Attrs, Style};
 use vtty::{ColorId, SgrFlags, UnderlineStyle};
 
-use jetfish_protocol::new_hasher;
-use jetfish_protocol::{Attrs, Style};
-
-/// The unpacked mirror: same data, named fields (12 bytes vs `Attrs`' 8).
+/// The unpacked mirror.
+///
+/// Same data, named fields (12 bytes vs `Attrs`' 8).
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Unpacked {
     fg: ColorId,

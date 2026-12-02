@@ -54,10 +54,8 @@ fn rectangle_selection_extracts_column_wise() {
     screen.flush();
     // Rectangle cols 1..=3 across rows 0..=2.
     assert_eq!(
-        screen.selection_text_rectangle(
-            CellPoint { col: 1, line: 0 },
-            CellPoint { col: 3, line: 2 }
-        ),
+        screen
+            .selection_text_rectangle(CellPoint { col: 1, line: 0 }, CellPoint { col: 3, line: 2 }),
         "bcd\nhij\nnop"
     );
 }

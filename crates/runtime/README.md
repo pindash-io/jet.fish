@@ -2,8 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-Terminal runtime: engine shell, PTY reader thread, input encoding.
-
+Terminal runtime: generic term shell, PTY reader thread, input encoding.
 <!-- cargo-rdme end -->
 
 ## License

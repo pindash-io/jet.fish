@@ -8,8 +8,9 @@ use serde::Deserialize;
 /// Quiet gap after which a burst is interactive and repaints immediately.
 pub const INTERACTIVE_GAP_MS: u64 = 50;
 
-/// A burst this small is a key echo (a keypress or a few repeats): always
-/// interactive, even with no gap.
+/// A burst this small is a key echo (a keypress or a few repeats).
+///
+/// Always interactive, even with no gap.
 pub const ECHO_BYTES: usize = 64;
 
 /// Streaming relayout interval for the main screen. One frame (~60fps).
@@ -47,13 +48,8 @@ impl Debounce {
         clippy::cast_possible_truncation,
         reason = "a Duration gap is far below u64::MAX ms"
     )]
-    pub const fn is_interactive(
-        &self,
-        gap: std::time::Duration,
-        drained_bytes: usize,
-    ) -> bool {
-        gap.as_millis() as u64 >= self.interactive_gap_ms
-            || drained_bytes <= self.echo_bytes
+    pub const fn is_interactive(&self, gap: std::time::Duration, drained_bytes: usize) -> bool {
+        gap.as_millis() as u64 >= self.interactive_gap_ms || drained_bytes <= self.echo_bytes
     }
 }
 

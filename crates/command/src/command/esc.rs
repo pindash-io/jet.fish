@@ -1,14 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! ESC (`ESC x`) DECODER.
+//! ESC (`ESC x`) decoder.
 
 use smallvec::SmallVec;
 
 use vtty::{Charset, Event};
 
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
-use super::{Command, Marker, Move, Query};
+use super::{CharsetMarker, Command, Move, Query};
 
 /// A raw ESC dispatch (`ESC x`).
 #[derive(Debug)]
@@ -24,8 +24,11 @@ impl EncodeSeq for Esc<'_> {
         let mut intermediates = SmallVec::new();
         intermediates.extend_from_slice_copy(self.ints);
         let mut out = Encoded::new();
-        Event::EscDispatch { intermediates, byte: self.byte }
-            .write_bytes(&mut out);
+        Event::EscDispatch {
+            intermediates,
+            byte: self.byte,
+        }
+        .write_bytes(&mut out);
         out
     }
 }
@@ -42,7 +45,7 @@ impl Esc<'_> {
     #[must_use]
     pub fn parse(ints: &[u8], byte: u8) -> Option<Command> {
         if let Some(&marker) = ints.first() {
-            if let Some(marker) = Marker::parse(marker) {
+            if let Some(marker) = CharsetMarker::parse(marker) {
                 let charset = Charset::from(byte);
                 let g = marker.index();
                 return Some(Command::CharsetDesignate { g, charset });

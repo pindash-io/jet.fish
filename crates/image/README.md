@@ -2,9 +2,18 @@
 
 <!-- cargo-rdme start -->
 
-vt image protocols: kitty graphics (`DCS q` / `APC _G`), DEC sixel, and
-iTerm2 inline images. Decoding only; the host owns rasterization.
+Image protocol decoders: kitty graphics (`DCS q` / `APC _G`), DEC sixel,
+and iTerm2 inline images. Decoding only; the host owns rasterization.
 
+# Features
+
+The following crate [feature flags](https://doc.rust-lang.org/cargo/reference/features.html#dependency-features) are available:
+
+- `kitty` (enabled by default): kitty graphics protocol.
+- `iterm2` (enabled by default): iTerm2 inline images.
+- `sixel` (enabled by default): DEC sixel graphics.
+- `simple` (enabled by default): lightweight PNG decoder.
+- `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate.
 <!-- cargo-rdme end -->
 
 ## License

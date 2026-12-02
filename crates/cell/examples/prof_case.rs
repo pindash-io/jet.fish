@@ -9,13 +9,14 @@
 )]
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 const COLS: u16 = 80;
 const ROWS: u16 = 24;
 
 fn plain(total: usize) -> Vec<u8> {
-    let line = "the quick brown fox jumps over the lazy dog 0123456789 lorem ipsum dolor sit amet\r\n";
+    let line =
+        "the quick brown fox jumps over the lazy dog 0123456789 lorem ipsum dolor sit amet\r\n";
     line.repeat(total / line.len() + 1).into_bytes()
 }
 
@@ -175,8 +176,7 @@ fn sync_churn(total: usize) -> Vec<u8> {
     for _ in 0..5 {
         line += "\x1b[?2026h";
         for i in 0..8 {
-            line +=
-                &format!("\x1b[38;5;{}mstyled text\x1b[0m ", (i * 31) % 256);
+            line += &format!("\x1b[38;5;{}mstyled text\x1b[0m ", (i * 31) % 256);
         }
         line += "\x1b[2J\x1b[H";
         line += "\x1b[?2026l";
@@ -186,7 +186,8 @@ fn sync_churn(total: usize) -> Vec<u8> {
 }
 
 fn osc_heavy(total: usize) -> Vec<u8> {
-    const B64: &str = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAxMjM0NTY3ODk";
+    const B64: &str =
+        "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAxMjM0NTY3ODk";
     let mut line = String::new();
     for i in 0..20 {
         line += &format!("\x1b]0;window {i}\x07");
@@ -214,8 +215,7 @@ fn dcs_sixel(total: usize) -> Vec<u8> {
 }
 
 fn kitty(total: usize) -> Vec<u8> {
-    const B64: &str =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const B64: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(total);
     let mut i = 0_usize;
     while out.len() < total {
@@ -231,7 +231,9 @@ fn kitty(total: usize) -> Vec<u8> {
 
 #[hotpath::main(functions_limit = 40)]
 fn main() {
-    let case = std::env::args().nth(1).unwrap_or_else(|| "utf8_mixed".into());
+    let case = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "utf8_mixed".into());
     let raw: Vec<u8> = match case.as_str() {
         "plain" => plain(1 << 20),
         "utf8_mixed" => utf8_mixed(1 << 20),

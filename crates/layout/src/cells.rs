@@ -6,26 +6,34 @@
 use parley::{Layout, Line, PositionedLayoutItem};
 use rayon::prelude::*;
 
+use jetfish_color::Palette;
+use jetfish_color::resolve_rgba;
+use jetfish_globals::Phase;
+use jetfish_primitive::Primitive;
+use jetfish_protocol::Spans;
+use jetfish_text::ColorBrush;
 use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
 use vtty::{StyleFlags, UnderlineStyle};
-
-use jetfish_globals::Phase;
-use jetfish_protocol::resolve_rgba;
-use jetfish_protocol::{Palette, Spans};
-use jetfish_text::{ColorBrush, Primitive};
 
 use crate::line_text::SpanMap;
 
 /// The shared per-layout inputs for the cell-background / decoration /
 /// glyph-color passes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct CellView<'a> {
+    /// The shaped layout.
     pub layout: &'a Layout<ColorBrush>,
+    /// The combined text the layout was built from.
     pub text: &'a str,
+    /// Combined-text byte to state-byte mapping.
     pub span_map: &'a SpanMap,
+    /// The SGR spans.
     pub spans: &'a Spans,
+    /// The palette resolving style colors.
     pub palette: &'a Palette,
+    /// The combined text length.
     pub text_len: usize,
+    /// The cell width (logical px).
     pub cell_w: f32,
 }
 
@@ -57,12 +65,13 @@ impl CellView<'_> {
         if state_byte == usize::MAX {
             (default_fg, StyleFlags::empty())
         } else {
-            let (fg_id, flags) = self.spans.style_at(
-                state_byte,
-                DEFAULT_FG_ID,
-                Phase::blink_on(),
-            );
-            (resolve_rgba(self.palette, fg_id, default_fg, default_bg), flags)
+            let (fg_id, flags) = self
+                .spans
+                .style_at(state_byte, DEFAULT_FG_ID, Phase::blink_on());
+            (
+                resolve_rgba(self.palette, fg_id, default_fg, default_bg),
+                flags,
+            )
         }
     }
 
@@ -78,9 +87,7 @@ impl CellView<'_> {
             (UnderlineStyle::None, None)
         } else {
             let (style, color_id) = self.spans.underline_at(state_byte);
-            let color = color_id.map(|id| {
-                resolve_rgba(self.palette, id, default_fg, default_bg)
-            });
+            let color = color_id.map(|id| resolve_rgba(self.palette, id, default_fg, default_bg));
             (style, color)
         }
     }
@@ -102,8 +109,7 @@ impl LineDirection {
                 PositionedLayoutItem::InlineBox(_) => None,
             })
             .unwrap_or(false);
-        let right_edge =
-            (vl.metrics().inline_max_coord / cell_w).round() * cell_w;
+        let right_edge = (vl.metrics().inline_max_coord / cell_w).round() * cell_w;
         Self { rtl, right_edge }
     }
 }
@@ -119,7 +125,12 @@ struct CellCursor {
 
 impl CellCursor {
     const fn new(rtl: bool, right_edge: f32, snap: bool) -> Self {
-        Self { rtl, snap, ltr_x: 0.0, rtl_right: right_edge }
+        Self {
+            rtl,
+            snap,
+            ltr_x: 0.0,
+            rtl_right: right_edge,
+        }
     }
 
     /// Advance past a `w`-wide char, returning its cell x and rendered width.
@@ -154,14 +165,18 @@ pub struct CellBgQuad {
     pub color: [f32; 4],
 }
 
-/// Build the full-cell background quads, sized by each char's cell width so
+/// Builds the full-cell background quads, sized by each char's cell width so
 /// they line up with the snapped glyphs.
 impl<'a> CellView<'a> {
-    pub fn build_bgs(
-        self,
-        default_bg: [f32; 4],
-    ) -> impl ParallelIterator<Item = CellBgQuad> + 'a {
-        let CellView { layout, text, text_len, cell_w, .. } = self;
+    /// Builds the full-cell background quads, sized by each char's cell width.
+    pub fn build_bgs(self, default_bg: [f32; 4]) -> impl ParallelIterator<Item = CellBgQuad> + 'a {
+        let CellView {
+            layout,
+            text,
+            text_len,
+            cell_w,
+            ..
+        } = self;
         // Collect the lines first and iterate with `into_par_iter` (indexed
         // parallel) rather than `par_bridge`: `par_bridge` + `flat_map_iter`
         // yields quads in a non-deterministic order (rayon's unindexed bridge),
@@ -174,23 +189,25 @@ impl<'a> CellView<'a> {
         // seam. Do not add `first_top` (the leading overhang) back: the cell screen
         // renders `row * cell_h` from 0, and anchoring to the overhang shifts every
         // rect up ~2px off the glyph grid.
-        let first_top =
-            lines.first().map_or(0.0, |l| l.metrics().block_min_coord.round());
+        let first_top = lines
+            .first()
+            .map_or(0.0, |l| l.metrics().block_min_coord.round());
         let cell_h = lines
             .first()
             .map_or(1.0, |l| l.metrics().line_height.ceil().max(1.0));
         lines.into_par_iter().flat_map_iter(move |vl| {
             let m = vl.metrics();
-            let y =
-                ((m.block_min_coord - first_top) / cell_h).round() * cell_h;
+            let y = ((m.block_min_coord - first_top) / cell_h).round() * cell_h;
             let range = vl.text_range();
-            let vtext =
-                &text[range.start.min(text.len())..range.end.min(text.len())];
+            let vtext = &text[range.start.min(text.len())..range.end.min(text.len())];
             let widths = vtty_width::cell_widths(vtext);
             let dir = LineDirection::new(&vl, cell_w);
             let mut cursor = CellCursor::new(dir.rtl, dir.right_edge, true);
-            vtext.char_indices().map(|(i, _)| i).zip(widths).filter_map(
-                move |(i, cw)| {
+            vtext
+                .char_indices()
+                .map(|(i, _)| i)
+                .zip(widths)
+                .filter_map(move |(i, cw)| {
                     let byte = (range.start + i).min(text_len);
                     let bg = self.bg_at(byte, default_bg);
                     let (x, wr) = cursor.advance(cw as f32 * cell_w);
@@ -200,8 +217,7 @@ impl<'a> CellView<'a> {
                         w: wr,
                         color: bg,
                     })
-                },
-            )
+                })
         })
     }
 }
@@ -216,16 +232,18 @@ struct LineInfo {
     left_cell: usize,
 }
 
-/// Set each glyph's `bg_color` from the cell's SGR background, so the
+/// Sets each glyph's `bg_color` from the cell's SGR background, so the
 /// gamma-corrected alpha matches the cell behind the glyph.
 impl CellView<'_> {
-    pub fn apply_bg_to_glyphs(
-        &self,
-        glyphs: &mut [Primitive],
-        cell_h: f32,
-        default_bg: [f32; 4],
-    ) {
-        let CellView { layout, text, text_len, cell_w, .. } = *self;
+    /// Applies each glyph's background color.
+    pub fn apply_bg_to_glyphs(&self, glyphs: &mut [Primitive], cell_h: f32, default_bg: [f32; 4]) {
+        let CellView {
+            layout,
+            text,
+            text_len,
+            cell_w,
+            ..
+        } = *self;
         // Per-visual-line cell metadata: (start, end, rtl, total_cells, left_cell).
         // `left_cell` is the box cell index where the line's text starts: 0 for
         // ltr, `right_edge_cells - total_cells` for a right-aligned rtl line.
@@ -234,8 +252,7 @@ impl CellView<'_> {
             .map(|l| {
                 let r = l.text_range();
                 let vtext = &text[r.start.min(text_len)..r.end.min(text_len)];
-                let total_cells: usize =
-                    jetfish_protocol::line_cell_width(vtext);
+                let total_cells = jetfish_protocol::line_cell_width(vtext);
                 let dir = LineDirection::new(&l, cell_w);
                 let left_cell = if dir.rtl {
                     (dir.right_edge / cell_w).round() as usize - total_cells
@@ -264,8 +281,13 @@ impl CellView<'_> {
             if row < 0 || col < 0 {
                 return;
             }
-            let Some(&LineInfo { start, end, rtl, total_cells, left_cell }) =
-                lines.get(row as usize)
+            let Some(&LineInfo {
+                start,
+                end,
+                rtl,
+                total_cells,
+                left_cell,
+            }) = lines.get(row as usize)
             else {
                 return;
             };
@@ -279,16 +301,18 @@ impl CellView<'_> {
             } else {
                 col as usize
             };
-            let byte =
-                start + jetfish_protocol::cell_col_byte(vtext, logical_cell);
+            let byte = start + jetfish_protocol::cell_col_byte(vtext, logical_cell);
             let bg = self.bg_at(byte, default_bg);
-            g.bg_color =
-                if bg == default_bg { 0 } else { vtty::rgba_to_u32(bg) };
+            g.bg_color = if bg == default_bg {
+                0
+            } else {
+                vtty::rgba_to_u32(bg)
+            };
         });
     }
 }
 
-/// Push one cell's underline rects for the given style.
+/// Pushes one cell's underline rects for the given style.
 fn push_underline(
     rects: &mut Vec<Primitive>,
     x: f32,
@@ -344,34 +368,41 @@ fn push_underline(
     }
 }
 
-/// Build the SGR decoration quads (underline / strikethrough / overline) for
+/// Builds the SGR decoration quads (underline / strikethrough / overline) for
 /// a whole-window layout.
 impl<'a> CellView<'a> {
+    /// Builds the SGR decoration quads (underline / strikethrough / overline).
     pub fn build_decorations(
         self,
         cell_h: f32,
         default_fg: [f32; 4],
         default_bg: [f32; 4],
     ) -> impl ParallelIterator<Item = Primitive> + 'a {
-        let CellView { layout, text, text_len, cell_w, .. } = self;
+        let CellView {
+            layout,
+            text,
+            text_len,
+            cell_w,
+            ..
+        } = self;
         let decor_t = (cell_h * 0.08).clamp(1.0, 2.0);
         let lines: Vec<_> = layout.lines().collect();
         lines.into_par_iter().flat_map_iter(move |vl| {
             let m = vl.metrics();
             let y = m.block_min_coord.round();
             let range = vl.text_range();
-            let vtext =
-                &text[range.start.min(text.len())..range.end.min(text.len())];
+            let vtext = &text[range.start.min(text.len())..range.end.min(text.len())];
             let widths = vtty_width::cell_widths(vtext);
             let dir = LineDirection::new(&vl, cell_w);
             let mut cursor = CellCursor::new(dir.rtl, dir.right_edge, false);
-            vtext.char_indices().map(|(i, _)| i).zip(widths).flat_map(
-                move |(i, cw)| {
+            vtext
+                .char_indices()
+                .map(|(i, _)| i)
+                .zip(widths)
+                .flat_map(move |(i, cw)| {
                     let byte = (range.start + i).min(text_len);
-                    let (fg, flags) =
-                        self.style_at(byte, default_fg, default_bg);
-                    let (ul_style, ul_color) =
-                        self.underline_at(byte, default_fg, default_bg);
+                    let (fg, flags) = self.style_at(byte, default_fg, default_bg);
+                    let (ul_style, ul_color) = self.underline_at(byte, default_fg, default_bg);
                     let w = cw as f32 * cell_w;
                     let x = cursor.advance(w).0;
                     if flags.is_empty() {
@@ -379,13 +410,7 @@ impl<'a> CellView<'a> {
                     }
                     let mut rects = Vec::with_capacity(4);
                     let mk = |x: f32, y: f32, w: f32, color: [f32; 4]| {
-                        Primitive::solid(
-                            x,
-                            y,
-                            w,
-                            decor_t,
-                            vtty::rgba_to_u32(color),
-                        )
+                        Primitive::solid(x, y, w, decor_t, vtty::rgba_to_u32(color))
                     };
                     if flags.contains(StyleFlags::UNDERLINE) {
                         push_underline(
@@ -405,8 +430,7 @@ impl<'a> CellView<'a> {
                         rects.push(mk(x, y, w, fg));
                     }
                     rects
-                },
-            )
+                })
         })
     }
 }

@@ -1,10 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Which face each run resolves to, and the quads it produces: a run whose
-//! face has no cmap entry for the char is the `.notdef` box.
+//! Which face each run resolves to, and the quads it produces.
 //!
-//! Run: `cargo run -p jetfish_text --example tofu -- '➜'`
+//! A run whose face has no cmap entry for the char is the `.notdef` box.
+//!
+//! Run: `cargo run -p jetfish_layout --example tofu -- '➜'`
 
 mod common;
 

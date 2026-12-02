@@ -7,7 +7,7 @@
 //! Run: `cargo run -p jetfish_cell --example curly`
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 fn main() {
     // nvim diagnostic: curly underline + teal underline color on one word,

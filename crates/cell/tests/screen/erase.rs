@@ -149,7 +149,10 @@ fn deccara_and_decrara_change_and_reverse_attrs() {
     parser.advance(&mut screen, b"\x1b[1;1;1;1;1$r");
     screen.flush();
     let cells = screen.visible_cells_at(0);
-    assert!(cells[0].attrs(&screen.styles).bold(), "DECCARA must set bold");
+    assert!(
+        cells[0].attrs(&screen.styles).bold(),
+        "DECCARA must set bold"
+    );
     assert!(
         !cells[1].attrs(&screen.styles).bold(),
         "DECCARA must not touch other cells"
@@ -229,7 +232,11 @@ fn ed1_preserves_scrollback() {
     send(&mut s, b"\x1b[2;1H\x1b[1J");
     assert_eq!(s.line_text(0), "a", "scrollback kept");
     assert_eq!(s.line_text(1), "b", "scrollback kept");
-    assert_eq!(s.line_text(2).trim(), "", "viewport row above cursor cleared");
+    assert_eq!(
+        s.line_text(2).trim(),
+        "",
+        "viewport row above cursor cleared"
+    );
     assert_eq!(s.line_text(3).trim(), "", "cursor line cleared to cursor");
     assert_eq!(s.line_text(4), "e", "row below cursor untouched");
 }
@@ -451,7 +458,11 @@ fn decesed_below_skips_protected_cells() {
     p.advance(&mut screen, b"\x1b[1;1H\x1b[?0J"); // DECSED-0 from row 0
     screen.flush();
     assert_eq!(screen.line_text(0).trim_end(), "XXX", "protected row kept");
-    assert_eq!(screen.line_text(1).trim_end(), "", "unprotected row cleared");
+    assert_eq!(
+        screen.line_text(1).trim_end(),
+        "",
+        "unprotected row cleared"
+    );
 }
 
 #[test]

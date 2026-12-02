@@ -7,15 +7,12 @@
 use compact_str::CompactString;
 use glam::USizeVec2;
 
+use jetfish_command::{Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler};
+use jetfish_geometry::CursorPos;
+use jetfish_style::Attrs;
 use vtty::Perform;
 use vtty::{ColorId, SgrFlags, TermFlags};
-use vtty_status::PerformProgramStatus;
-
-use jetfish_command::{
-    Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler,
-};
-use jetfish_protocol::Attrs;
-use jetfish_protocol::CursorPos;
+use vtty::{PerformProgramStatus, ProgramStatus};
 
 mod dcs;
 mod print;
@@ -33,10 +30,12 @@ impl CellScreen {
             && !self.buf.flags.contains(TermFlags::LINEFEED)
     }
 
-    /// The common `print_line`/`print_crlf_line` body: the fused ASCII fast
-    /// path and the general path differ only in the `crlf` carriage-return.
-    /// LNM is off in the fast path (gated by [`Self::fused_ascii_line_ok`]),
-    /// so the line end is `index()`, not `newline()`.
+    /// The common `print_line`/`print_crlf_line` body.
+    ///
+    /// The fused ASCII fast path and the general path differ only in the
+    /// `crlf` carriage-return. LNM is off in the fast path (gated by
+    /// [`Self::fused_ascii_line_ok`]), so the line end is `index()`, not
+    /// `newline()`.
     #[inline]
     fn print_line_impl(&mut self, s: &[u8], crlf: bool) {
         if self.fused_ascii_line_ok() {
@@ -57,52 +56,34 @@ impl CellScreen {
         self.index_or_newline();
     }
 
-    /// The line ended: the next mark attaches to the char at the cursor (not
-    /// the base before it), and the trailing-char state clears.
+    /// The line ended.
+    ///
+    /// The next mark attaches to the char at the cursor (not the base before
+    /// it), and the trailing-char state clears.
     #[inline]
     fn reset_line_end(&mut self) {
         self.set_zwj_open(false);
         self.last_char = None;
     }
 
-    /// Apply a direct SGR from the raw params (no buffered text). Returns
+    /// Applies a direct SGR from the raw params (no buffered text). Returns
     /// true when the params matched one of the common forms: reset, ANSI
     /// color, 256-color, or bold+truecolor, and the pen was updated.
-    pub(crate) fn direct_sgr(
-        &mut self,
-        params: &[i32],
-        grapheme_open: bool,
-    ) -> bool {
+    pub(crate) fn direct_sgr(&mut self, params: &[i32], grapheme_open: bool) -> bool {
         let pen = match params {
             [] | [0] => Attrs::DEFAULT,
-            [code @ (30..=37)] => {
-                self.pen.with_fg(ColorId((code - 30) as u16))
-            }
-            [code @ (40..=47)] => {
-                self.pen.with_bg(ColorId((code - 40) as u16))
-            }
-            [code @ (90..=97)] => {
-                self.pen.with_fg(ColorId((code - 82) as u16))
-            }
-            [code @ (100..=107)] => {
-                self.pen.with_bg(ColorId((code - 92) as u16))
-            }
-            [48, 5, n] if matches!(n, 0..=255) => {
-                self.pen.with_bg(ColorId(*n as u16))
-            }
-            [38, 5, n] if matches!(n, 0..=255) => {
-                self.pen.with_fg(ColorId(*n as u16))
-            }
+            [code @ (30..=37)] => self.pen.with_fg(ColorId((code - 30) as u16)),
+            [code @ (40..=47)] => self.pen.with_bg(ColorId((code - 40) as u16)),
+            [code @ (90..=97)] => self.pen.with_fg(ColorId((code - 82) as u16)),
+            [code @ (100..=107)] => self.pen.with_bg(ColorId((code - 92) as u16)),
+            [48, 5, n] if matches!(n, 0..=255) => self.pen.with_bg(ColorId(*n as u16)),
+            [38, 5, n] if matches!(n, 0..=255) => self.pen.with_fg(ColorId(*n as u16)),
             [1, 38, 2, r, g, b] => {
-                let id = self
-                    .palette_mut()
-                    .insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
                 self.pen.apply_flags(SgrFlags::BOLD, true).with_fg(id)
             }
             [1, 48, 2, r, g, b] => {
-                let id = self
-                    .palette_mut()
-                    .insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
                 self.pen.apply_flags(SgrFlags::BOLD, true).with_bg(id)
             }
             _ => return false,
@@ -117,14 +98,10 @@ impl CellScreen {
     /// Place a decoded kitty image at the cursor, advancing past it unless the
     /// command asked otherwise.
     #[cfg(feature = "kitty")]
-    pub(crate) fn place_kitty_image(
-        &mut self,
-        img: &jetfish_image::KittyImage,
-    ) {
+    pub(crate) fn place_kitty_image(&mut self, img: &jetfish_image::KittyImage) {
         let ctx = jetfish_image::ImageCtx {
             cursor_col: self.cursor.x + 1,
-            cursor_row: self.cursor.y.saturating_sub(self.viewport_start())
-                + 1,
+            cursor_row: self.cursor.y.saturating_sub(self.viewport_start()) + 1,
             screen_start: self.viewport_start(),
         };
         let Some(image) = jetfish_image::place_kitty(img, ctx) else {
@@ -138,23 +115,16 @@ impl CellScreen {
         if !img.meta.cursor_move {
             return;
         }
-        self.set_cursor(
-            self.cursor.x + cols,
-            self.cursor.y + rows.saturating_sub(1),
-        );
+        self.set_cursor(self.cursor.x + cols, self.cursor.y + rows.saturating_sub(1));
     }
 
-    /// Decode + place an iTerm2 inline image (png) at the cursor, then move
+    /// Decode + place an iTerm2 inline image (PNG) at the cursor, then move
     /// the cursor past it unless `doNotMoveCursor=1`.
     #[cfg(feature = "iterm2")]
-    pub(crate) fn place_iterm2_image(
-        &mut self,
-        img: &jetfish_image::Iterm2Image,
-    ) {
+    pub(crate) fn place_iterm2_image(&mut self, img: &jetfish_image::Iterm2Image) {
         let ctx = jetfish_image::ImageCtx {
             cursor_col: self.cursor.x + 1,
-            cursor_row: self.cursor.y.saturating_sub(self.viewport_start())
-                + 1,
+            cursor_row: self.cursor.y.saturating_sub(self.viewport_start()) + 1,
             screen_start: self.viewport_start(),
         };
         let Some(image) = jetfish_image::place_iterm2(img, ctx) else {
@@ -168,18 +138,7 @@ impl CellScreen {
         if img.do_not_move_cursor {
             return;
         }
-        self.set_cursor(
-            self.cursor.x + cols,
-            self.cursor.y + rows.saturating_sub(1),
-        );
-    }
-}
-
-/// OSC 7501 report → store it. `osc_dispatch` routes it before the built-in
-/// handler.
-impl PerformProgramStatus for CellScreen {
-    fn program_status(&mut self, status: vtty_status::ProgramStatus) {
-        self.set_program_status(status);
+        self.set_cursor(self.cursor.x + cols, self.cursor.y + rows.saturating_sub(1));
     }
 }
 
@@ -192,9 +151,11 @@ impl Perform for CellScreen {
         print::Print.print_bytes(self, s);
     }
 
-    /// Batched non-ASCII print: the parser already coalesces consecutive
-    /// code points into one `print_codepoints` call; the cell screen pushes
-    /// width-consuming runs into the pending buffer in bulk.
+    /// Batched non-ASCII print.
+    ///
+    /// The parser already coalesces consecutive code points into one
+    /// `print_codepoints` call; the cell screen pushes width-consuming runs
+    /// into the pending buffer in bulk.
     fn print_codepoints(&mut self, codepoints: &[u32]) {
         print::Print.print_codepoints(self, codepoints);
     }
@@ -212,24 +173,15 @@ impl Perform for CellScreen {
     fn execute(&mut self, b: u8) {
         self.close_grapheme();
         print::Print.execute(self, b);
-        // C0 controls (lf/cr/bs/del/ht/…) are grapheme-breaking.
+        // C0 controls (LF/CR/BS/DEL/HT/…) are grapheme-breaking.
         self.set_zwj_open(false);
     }
 
-    fn csi_dispatch(
-        &mut self,
-        params: &[i32],
-        sep: u16,
-        ints: &[u8],
-        final_byte: u8,
-    ) {
+    fn csi_dispatch(&mut self, params: &[i32], sep: u16, ints: &[u8], final_byte: u8) {
         // Direct CUP (`CSI r;c H` / `f`) with nothing buffered: skips the
         // CsiHandler flush and the grapheme save/restore below, matching
         // `dispatch_csi`'s H/f arm.
-        if matches!(final_byte, b'H' | b'f')
-            && ints.is_empty()
-            && self.pending.is_empty()
-        {
+        if matches!(final_byte, b'H' | b'f') && ints.is_empty() && self.pending.is_empty() {
             let mut pos = CursorPos::new(
                 params.get(1).copied().unwrap_or(1).max(1) as usize - 1,
                 params.first().copied().unwrap_or(1).max(1) as usize - 1,
@@ -274,11 +226,8 @@ impl Perform for CellScreen {
         if self.pending.is_empty() {
             match final_byte {
                 b'm' => {}
-                b'A' | b'k' | b'B' | b'e' | b'C' | b'a' | b'D' | b'j'
-                    if ints.is_empty() =>
-                {
-                    let n =
-                        params.first().copied().unwrap_or(1).max(1) as usize;
+                b'A' | b'k' | b'B' | b'e' | b'C' | b'a' | b'D' | b'j' if ints.is_empty() => {
+                    let n = params.first().copied().unwrap_or(1).max(1) as usize;
                     let m = match final_byte {
                         b'A' | b'k' => Move::Up(n),
                         b'B' | b'e' => Move::Down(n),
@@ -307,8 +256,7 @@ impl Perform for CellScreen {
                 b'J' | b'K' if ints.is_empty() || ints == b"?" => {
                     self.close_grapheme();
                     self.dispatch_erase(
-                        params.first().copied().unwrap_or(0).clamp(0, 255)
-                            as u8,
+                        params.first().copied().unwrap_or(0).clamp(0, 255) as u8,
                         final_byte == b'K',
                         ints == b"?",
                     );
@@ -404,5 +352,13 @@ impl Perform for CellScreen {
         }
         OscHandler.osc(self, params, bell_terminated);
         self.set_zwj_open(false);
+    }
+}
+
+/// OSC 7501 report → store it. `osc_dispatch` routes it before the built-in
+/// handler.
+impl PerformProgramStatus for CellScreen {
+    fn program_status(&mut self, status: ProgramStatus) {
+        self.set_program_status(status);
     }
 }

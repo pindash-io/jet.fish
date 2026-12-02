@@ -11,20 +11,26 @@ use crate::font::FontManager;
 /// A fill glyph's cell-fraction rectangle `(x, y, w, h)`, each 0..1.
 pub type Rect = (f32, f32, f32, f32);
 
-/// A glyph's fill shape: solid rects, a shade dot pattern, or none.
+/// A glyph's fill shape.
+///
+/// Solid rects, a shade dot pattern, or none.
 #[derive(Clone, Copy, Debug)]
 pub enum GlyphFill {
     /// Solid rectangles drawn as whole-pixel fills.
     Rects(&'static [Rect]),
-    /// Shade dots (`░▒▓`): keep the font glyph, scaled non-uniformly.
+    /// Shade dots (`░▒▓`).
+    ///
+    /// Keep the font glyph, scaled non-uniformly.
     Shade,
     /// Not a fill glyph.
     None,
 }
 
 impl GlyphFill {
-    /// The fill shape for a char: solid rects, a shade dot pattern, or none
-    /// (incl. the Geometric Shapes, which keep their own margins).
+    /// The fill shape for a char.
+    ///
+    /// Solid rects, a shade dot pattern, or none (incl. the Geometric Shapes,
+    /// which keep their own margins).
     #[must_use]
     pub const fn new(c: char) -> Self {
         const E: f32 = 0.125;
@@ -118,16 +124,18 @@ impl GlyphFill {
     }
 }
 
-/// A shade block's sub-pixel placement: the ink's fractional x/y offset and
-/// its top offset from the cell top.
+/// A shade block's sub-pixel placement.
+///
+/// The ink's fractional x/y offset and its top offset from the cell top.
 #[derive(Clone, Copy)]
 pub(crate) struct FillScale {
     pub offset: Vec2,
     pub top: f32,
 }
 
-/// Resolve the fill's scale for a shade block: `None` when the glyph has no
-/// outline (a colour/bitmap glyph).
+/// Resolves the fill's scale for a shade block.
+///
+/// `None` when the glyph has no outline (a color/bitmap glyph).
 #[must_use]
 pub(crate) fn fill_scale(
     font_data: &FontData,
@@ -135,13 +143,11 @@ pub(crate) fn fill_scale(
     glyph_id: u32,
     block_ascent: f32,
 ) -> Option<FillScale> {
-    FontManager::glyph_ink_bounds(font_data, font_size, glyph_id).map(
-        |(x0, _, _, y1)| {
-            let offset = Vec2::new(x0 - x0.floor(), -y1 - (-y1).floor());
-            // The ink's top offset from the cell top: a bottom quadrant's
-            // `y_max` is below the ascent, so its ink sits in the bottom half.
-            let top = block_ascent - y1;
-            FillScale { offset, top }
-        },
-    )
+    FontManager::glyph_ink_bounds(font_data, font_size, glyph_id).map(|(x0, _, _, y1)| {
+        let offset = Vec2::new(x0 - x0.floor(), -y1 - (-y1).floor());
+        // The ink's top offset from the cell top: a bottom quadrant's
+        // `y_max` is below the ascent, so its ink sits in the bottom half.
+        let top = block_ascent - y1;
+        FillScale { offset, top }
+    })
 }

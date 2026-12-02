@@ -5,14 +5,12 @@
 //!
 //! Run: `cargo run -p jetfish_cell --example replay_recording`
 
+use jetfish_cell::CellScreen;
+use jetfish_geometry::Grid;
 use vtty::{Event, Perform, Recording};
 
-use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
-
 fn main() {
-    let bytes: &[u8] =
-        b"\xe2\x9d\xa4\xef\xb8\x8f\x1b[79G\x1b[b\x1bK\xef\xb8\x8f\x1b[b";
+    let bytes: &[u8] = b"\xe2\x9d\xa4\xef\xb8\x8f\x1b[79G\x1b[b\x1bK\xef\xb8\x8f\x1b[b";
     let mut cell = CellScreen::new(Grid::new(80, 0));
     cell.set_rows(25);
     let mut rec = Recording::new();
@@ -21,10 +19,18 @@ fn main() {
     for (i, e) in rec.iter().enumerate() {
         match &e {
             Event::Print(c) => cell.print(*c),
-            Event::CsiDispatch { params, sep, intermediates, final_byte } => {
+            Event::CsiDispatch {
+                params,
+                sep,
+                intermediates,
+                final_byte,
+            } => {
                 cell.csi_dispatch(params, *sep, intermediates, *final_byte);
             }
-            Event::EscDispatch { intermediates, byte } => {
+            Event::EscDispatch {
+                intermediates,
+                byte,
+            } => {
                 cell.esc_dispatch(intermediates, *byte);
             }
             Event::Execute(b) => cell.execute(*b),
@@ -35,7 +41,7 @@ fn main() {
             .front()
             .map(|l| l.text(&cell.text, cell.offset))
             .unwrap_or_default();
-        eprintln!(
+        println!(
             "[{i}] {e:?} row0={row0:?} cursor=({},{})",
             cell.cursor_row(),
             cell.cursor_col()

@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DCS (`ESC P`) codec: the raw dispatch shape plus encode/decode.
+//! DCS (`ESC P`) codec.
+//!
+//! The raw dispatch shape plus encode/decode.
 
 use smallvec::SmallVec;
 
@@ -27,7 +29,7 @@ pub struct Dcs {
 }
 
 impl Dcs {
-    /// Build a raw DCS sequence from its dispatch parts.
+    /// Builds a raw DCS sequence from its dispatch parts.
     pub const fn new(
         params: SmallVec<i32, 8>,
         sep: u16,
@@ -35,7 +37,13 @@ impl Dcs {
         final_byte: u8,
         payload: Vec<u8>,
     ) -> Self {
-        Self { params, sep, ints, final_byte, payload }
+        Self {
+            params,
+            sep,
+            ints,
+            final_byte,
+            payload,
+        }
     }
 }
 
@@ -43,13 +51,11 @@ impl DecodeSeq for Dcs {
     fn decode(self) -> Option<Command> {
         let cmd = match self.final_byte {
             // DECRQSS (`DCS $ q <setting> st`).
-            b'q' if self.ints.contains(&b'$') => {
-                Command::Query(Query::Setting(self.payload))
-            }
+            b'q' if self.ints.contains(&b'$') => Command::Query(Query::Setting(self.payload)),
             // xtgettcap (`DCS + q <hex> st`): the payload is hex.
-            b'q' if self.ints.contains(&b'+') => Command::Query(
-                Query::Termcap(jetfish_protocol::hex_decode(&self.payload)),
-            ),
+            b'q' if self.ints.contains(&b'+') => {
+                Command::Query(Query::Termcap(jetfish_protocol::hex_decode(&self.payload)))
+            }
             // Legacy iTerm2 synchronized updates (`DCS = 1 s` begin,
             // `DCS = 2 s` end).
             b's' if self.ints.contains(&b'=') => {

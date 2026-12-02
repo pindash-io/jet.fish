@@ -70,8 +70,11 @@ fn rgb_to_rgba_simd_matches_scalar_on_cowboy() {
     let mut simd_out = vec![0_u8; rgb.len() / 3 * 4];
     let mut scalar_out = vec![0_u8; rgb.len() / 3 * 4];
     rgb_to_rgba(&rgb, &mut simd_out);
-    for (o, i) in
-        scalar_out.as_chunks_mut::<4>().0.iter_mut().zip(rgb.chunks_exact(3))
+    for (o, i) in scalar_out
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(rgb.chunks_exact(3))
     {
         o[..3].copy_from_slice(i);
         o[3] = 255;

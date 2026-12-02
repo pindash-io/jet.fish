@@ -6,7 +6,7 @@
 //! Run: `cargo run --release -p jetfish_cell --example prof_cell --features hotpath`
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 #[hotpath::main(functions_limit = 40)]
 fn main() {

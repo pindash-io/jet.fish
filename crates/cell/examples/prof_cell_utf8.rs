@@ -8,7 +8,7 @@
 //! Run: `cargo run --release -p jetfish_cell --example prof_cell_utf8 --features hotpath`
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
+use jetfish_geometry::Grid;
 
 /// The `utf8_mixed` corpus generator, inlined from `vtty_vs_libghostty`.
 fn utf8_mixed(total: usize) -> Vec<u8> {

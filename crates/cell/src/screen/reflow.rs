@@ -1,15 +1,17 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Reflow: linewrapped-aware re-wrap on resize.
+//! Reflow.
+//!
+//! Linewrapped-aware re-wrap on resize.
 
 use std::collections::VecDeque;
 
-use jetfish_log::log;
+use jetfish_line::{Line, Materialized};
+use log::info;
 
 use super::{CellScreen, Flags};
 use super::{clamp_row, push_logical};
-use crate::line::{Line, Materialized};
 
 impl CellScreen {
     /// Reflow wrapped lines to the new width (linewrapped-aware resize).
@@ -19,8 +21,9 @@ impl CellScreen {
         self.reflow_impl(new_cols, None);
     }
 
-    /// Reflow only the scrollback and leave the overlay rows untouched: a
-    /// MAIN-screen sync TUI (fzf/zi) redraws its own box on SIGWINCH, so
+    /// Reflow only the scrollback and leave the overlay rows untouched.
+    ///
+    /// A MAIN-screen sync TUI (fzf/zi) redraws its own box on SIGWINCH, so
     /// re-wrapping its positioned rows would break them. The overlay is the
     /// bottom ~45% (fzf's `--height=45%`), measured from the cursor up.
     pub(crate) fn reflow_clip_viewport(&mut self, new_cols: usize) {
@@ -33,11 +36,7 @@ impl CellScreen {
 
     /// Re-wrap everything above `clip_from` and leave `clip_from..` (the
     /// app's live rows) untouched.
-    pub(crate) fn reflow_clip_from(
-        &mut self,
-        new_cols: usize,
-        clip_from: usize,
-    ) {
+    pub(crate) fn reflow_clip_from(&mut self, new_cols: usize, clip_from: usize) {
         let dump = |i: usize| -> String {
             self.lines
                 .get(i)
@@ -45,8 +44,7 @@ impl CellScreen {
                 .unwrap_or_default()
         };
         let trunc = |s: &str| -> String { s.chars().take(30).collect() };
-        log!(
-            "resize",
+        info!(target: "resize",
             "clip cursor={} clip_from={clip_from} top={:?} bottom={:?} last={:?}",
             self.cursor.y,
             trunc(&dump(clip_from)),
@@ -79,9 +77,7 @@ impl CellScreen {
             // `wrap_pending` means the cursor is clamped to the right edge
             // but is logically one cell past the last printed char; add it
             // back so the logical column is correct.
-            self.cursor.x
-                + col_offset
-                + usize::from(self.scratch.contains(Flags::WRAP_PENDING)),
+            self.cursor.x + col_offset + usize::from(self.scratch.contains(Flags::WRAP_PENDING)),
             log_row,
         );
         // The prompt marker's logical row, computed from `prompt_start_row`
@@ -99,12 +95,10 @@ impl CellScreen {
         // Bottom-relative anchor: the input line stays a fixed distance from the
         // viewport bottom, so preserve the rows below the cursor instead of
         // counting logical rows from the top.
-        let viewport_start = clip_from.unwrap_or_else(|| {
-            old_lines.saturating_sub(self.shared.grid.y.max(1))
-        });
+        let viewport_start =
+            clip_from.unwrap_or_else(|| old_lines.saturating_sub(self.shared.grid.y.max(1)));
         let cursor_rel_viewport = self.cursor.y.saturating_sub(viewport_start);
-        let remaining_rows = (old_lines - viewport_start)
-            .saturating_sub(cursor_rel_viewport + 1);
+        let remaining_rows = (old_lines - viewport_start).saturating_sub(cursor_rel_viewport + 1);
 
         let old = core::mem::take(&mut self.lines);
         let mut old = old;
@@ -123,8 +117,7 @@ impl CellScreen {
         let styles = &mut state.styles;
         for line in old {
             let cells = line.visible_cells(arena, offset);
-            total_cells +=
-                cells.iter().map(|c| c.width() as usize).sum::<usize>();
+            total_cells += cells.iter().map(|c| c.width() as usize).sum::<usize>();
             logical.merge(cells);
             if line.wrapped() {
                 continue;
@@ -133,33 +126,18 @@ impl CellScreen {
             // the default background) before re-splitting: the reflow finds
             // the last non-empty cell and never re-wraps the trailing
             // blanks into extra blank rows.
-            push_logical(
-                &mut out,
-                &mut logical,
-                arena,
-                offset,
-                styles,
-                new_cols,
-            );
+            push_logical(&mut out, &mut logical, arena, offset, styles, new_cols);
         }
         // A trailing soft-wrapped run (last row was `wrapped`) still holds
         // cells in `logical`; flush it. A non-wrapped last row was already
         // flushed in the loop, so an empty `logical` here means nothing to do.
         if !logical.is_empty() {
-            push_logical(
-                &mut out,
-                &mut logical,
-                arena,
-                offset,
-                styles,
-                new_cols,
-            );
+            push_logical(&mut out, &mut logical, arena, offset, styles, new_cols);
         }
         out.extend(viewport);
         self.lines = out;
         let out_cells: usize = self.lines.iter().map(|l| l.len()).sum();
-        log!(
-            "reflow",
+        info!(target: "reflow",
             "reflow cols={}->{} lines={}->{} cells={}->{}",
             self.shared.grid.x,
             new_cols,
@@ -180,10 +158,7 @@ impl CellScreen {
             self.physical_row_for_logical(log_row)
         };
         let mut col = log_col;
-        while row < self.lines.len()
-            && col >= new_cols
-            && self.lines[row].wrapped()
-        {
+        while row < self.lines.len() && col >= new_cols && self.lines[row].wrapped() {
             col -= new_cols;
             row += 1;
         }

@@ -1,13 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Byte helpers: hex encoding and a blocking write-to-fd loop.
+//! Byte helpers.
+//!
+//! Hex encoding and a blocking write-to-fd loop.
 
 /// Cap on an explicit thread-count override, so a bogus `JETFISH_*_THREADS`
 /// value can't spawn thousands of threads.
 pub const MAX_THREAD_OVERRIDE: usize = 64;
 
-/// Parse an unsigned environment override, `None` when unset or invalid.
+/// Parses an unsigned environment override, `None` when unset or invalid.
 #[must_use]
 pub fn env_usize(key: &str) -> Option<usize> {
     std::env::var(key).ok().and_then(|s| s.trim().parse().ok())
@@ -26,7 +28,7 @@ pub fn hex_encode(bytes: &[u8]) -> String {
     vtty::const_hex::encode(bytes)
 }
 
-/// Write `data` to `fd`, retrying partial writes and yielding on a full
+/// Writes `data` to `fd`, retrying partial writes and yielding on a full
 /// (non-blocking) pipe.
 pub fn write_fd_all(fd: std::os::fd::BorrowedFd<'_>, mut data: &[u8]) {
     while !data.is_empty() {

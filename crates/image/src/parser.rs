@@ -9,14 +9,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{USizeVec2, UVec2, Vec2};
 
-/// Monotonic stamp for every decoded [`Image`]: the host's cheap change
-/// detector (same id + same version ⇒ same pixels).
+/// Monotonic stamp for every decoded [`Image`].
+///
+/// The host's cheap change detector (same id + same version ⇒ same pixels).
 static IMAGE_VERSION: AtomicU64 = AtomicU64::new(0);
 
 /// The next decoded-image version.
 #[must_use]
 #[inline]
-pub(crate) fn next_version() -> u64 {
+fn next_version() -> u64 {
     IMAGE_VERSION.fetch_add(1, Ordering::Relaxed)
 }
 
@@ -24,12 +25,7 @@ pub(crate) fn next_version() -> u64 {
 pub trait ImageParser: 'static {
     /// Try to decode a buffered payload. `final_byte` is `q` (`DCS q`: Sixel
     /// or legacy kitty) or `G` (`APC _G`: modern kitty).
-    fn parse(
-        &mut self,
-        payload: &[u8],
-        final_byte: u8,
-        ctx: ImageCtx,
-    ) -> ParseOutcome;
+    fn parse(&mut self, payload: &[u8], final_byte: u8, ctx: ImageCtx) -> ParseOutcome;
 
     /// Drop protocol state (stored images, chunk buffer) on `ED` / full reset.
     fn clear(&mut self) {}
@@ -47,11 +43,7 @@ pub trait ImageParser: 'static {
 
     /// The matching `U=1` virtual placement (geometry only), used to
     /// re-anchor/re-scale a placed image when a resize re-sends `a=p`.
-    fn virtual_placement(
-        &self,
-        _image_id: u32,
-        _placement_id: u32,
-    ) -> Option<VirtualPlacement> {
+    fn virtual_placement(&self, _image_id: u32, _placement_id: u32) -> Option<VirtualPlacement> {
         None
     }
 }
@@ -91,15 +83,21 @@ pub enum ImageKind {
     Sixel,
     /// Kitty graphics: pixels are 1:1 device pixels.
     Kitty,
+    /// iTerm2 inline images: 1:1 device pixels, like kitty.
+    Iterm2,
 }
 
-/// A kitty `a=p,U=1` virtual placement: the image materializes later, when a
-/// `U+10EEEE` placeholder cell carrying the matching ids is written.
+/// A kitty `a=p,U=1` virtual placement.
+///
+/// The image materializes later, when a `U+10EEEE` placeholder cell carrying
+/// the matching ids is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VirtualPlacement {
     /// Kitty image id (`i=`) of the transmitted image to draw.
     pub image_id: u32,
-    /// Display box in cells (`c=`/`r=`): the image is aspect-fitted into it.
+    /// Display box in cells (`c=`/`r=`).
+    ///
+    /// The image is aspect-fitted into it.
     pub cell_size: UVec2,
     /// Pixel offset within the starting cell (`X=`/`Y=`).
     pub cell_offset: UVec2,
@@ -107,30 +105,101 @@ pub struct VirtualPlacement {
     pub z_index: i32,
 }
 
+impl Default for Image {
+    fn default() -> Self {
+        Self {
+            kind: ImageKind::Kitty,
+            id: 0,
+            version: next_version(),
+            anchor: USizeVec2::ZERO,
+            cell_size: UVec2::ZERO,
+            size: UVec2::ZERO,
+            cell_offset: UVec2::ZERO,
+            z_index: 0,
+            aspect: UVec2::ONE,
+            pixels: Arc::default(),
+        }
+    }
+}
+
 impl Image {
-    /// Physical pixels per source pixel: Sixel is aspect-corrected
-    /// (`Pan:Pad`, default 2:1), kitty and iTerm2 are 1:1.
+    /// A decoded Sixel image.
+    #[must_use]
+    pub fn new_with_sixel(
+        anchor: USizeVec2,
+        size: UVec2,
+        aspect: UVec2,
+        pixels: Arc<[u8]>,
+    ) -> Self {
+        Self {
+            kind: ImageKind::Sixel,
+            anchor,
+            size,
+            aspect,
+            pixels,
+            ..Self::default()
+        }
+    }
+
+    /// A decoded kitty image.
+    #[must_use]
+    pub fn new_with_kitty(
+        id: u32,
+        anchor: USizeVec2,
+        cell_size: UVec2,
+        size: UVec2,
+        cell_offset: UVec2,
+        z_index: i32,
+        pixels: Arc<[u8]>,
+    ) -> Self {
+        Self {
+            id,
+            anchor,
+            cell_size,
+            size,
+            cell_offset,
+            z_index,
+            pixels,
+            ..Self::default()
+        }
+    }
+
+    /// A decoded iTerm2 image (1:1 pixels, no id or cell offset).
+    #[must_use]
+    pub fn new_with_iterm2(anchor: USizeVec2, size: UVec2, pixels: Arc<[u8]>) -> Self {
+        Self {
+            kind: ImageKind::Iterm2,
+            anchor,
+            size,
+            pixels,
+            ..Self::default()
+        }
+    }
+
+    /// Physical pixels per source pixel.
+    ///
+    /// Sixel is aspect-corrected (`Pan:Pad`, default 2:1), kitty and iTerm2
+    /// are 1:1.
     #[inline]
     #[must_use]
     pub fn pixel_scale(&self) -> Vec2 {
         match self.kind {
-            ImageKind::Sixel => {
-                Vec2::ONE.with_x(self.aspect.x as f32 / self.aspect.y as f32)
-            }
-            ImageKind::Kitty => Vec2::ONE,
+            ImageKind::Sixel => Vec2::ONE.with_x(self.aspect.x as f32 / self.aspect.y as f32),
+            ImageKind::Kitty | ImageKind::Iterm2 => Vec2::ONE,
         }
     }
 
-    /// Display size in physical pixels, per kitty `a=p`: fit the `c×r` box when
-    /// both are set, exact when one is, native pixels when neither.
+    /// Display size in physical pixels, per kitty `a=p`.
+    ///
+    /// Fit the `c×r` box when both are set, exact when one is, native pixels
+    /// when neither.
     #[inline]
     #[must_use]
     pub fn display_size(&self, cell: Vec2) -> Vec2 {
         let natural = self.size.as_vec2() * self.pixel_scale();
         // The per-axis scale to the `c×r` box, guarding the division for a
         // zero-sized source; an unset axis is unbounded, so its ratio is ignored.
-        let ratio =
-            self.cell_size.as_vec2() * cell / natural.max(Vec2::splat(1.0));
+        let ratio = self.cell_size.as_vec2() * cell / natural.max(Vec2::splat(1.0));
         let scale = match (self.cell_size.x > 0, self.cell_size.y > 0) {
             (true, true) => ratio.min_element(),
             (true, false) => ratio.x,
@@ -188,7 +257,7 @@ pub struct ParsedImage {
     pub image: Option<Image>,
     /// A protocol reply to write to the PTY (e.g. a kitty acknowledgement).
     pub reply: Option<Vec<u8>>,
-    /// Advance the cursor past the placed image (kitty `C=0` default).
+    /// Advances the cursor past the placed image (kitty `C=0` default).
     pub advance_cursor: bool,
     /// Clear every displayed image (kitty `a=d` with `d=a`/`d=A`).
     pub clear_image: bool,
@@ -244,9 +313,7 @@ impl ImageParsers {
 
     /// Iterate the parsers mutably.
     #[inline]
-    pub fn iter_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut Box<dyn ImageParser>> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Box<dyn ImageParser>> {
         self.parsers.iter_mut()
     }
 
@@ -269,9 +336,7 @@ impl ImageParsers {
         anchor: USizeVec2,
     ) -> Option<Image> {
         for parser in &mut self.parsers {
-            if let Some(image) =
-                parser.materialize_placeholder(image_id, placement_id, anchor)
-            {
+            if let Some(image) = parser.materialize_placeholder(image_id, placement_id, anchor) {
                 return Some(image);
             }
         }
@@ -282,14 +347,9 @@ impl ImageParsers {
     /// and re-scaling an already-placed image in place.
     #[inline]
     #[must_use]
-    pub fn virtual_placement(
-        &self,
-        image_id: u32,
-        placement_id: u32,
-    ) -> Option<VirtualPlacement> {
+    pub fn virtual_placement(&self, image_id: u32, placement_id: u32) -> Option<VirtualPlacement> {
         for parser in &self.parsers {
-            if let Some(vp) = parser.virtual_placement(image_id, placement_id)
-            {
+            if let Some(vp) = parser.virtual_placement(image_id, placement_id) {
                 return Some(vp);
             }
         }

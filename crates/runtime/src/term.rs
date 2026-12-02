@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The engine shell: a PTY, a parser, and the screen's extension slot.
+//! The generic term shell.
+//!
+//! A PTY, a parser, and the screen's extension slot.
 
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::atomic::AtomicBool;
@@ -12,19 +14,18 @@ use compact_str::CompactString;
 use glam::{U16Vec2, UVec2, Vec2};
 use snafu::ResultExt as _;
 
+use jetfish_geometry::cells_to_px;
+use jetfish_protocol::{Result, WakeSlot};
+use jetfish_protocol::{select_press_encoding, write_fd_all};
+use jetfish_shell::TermInput;
 use vtty::Parser;
 use vtty::encode_key;
-use vtty::{
-    Key, KeyEncoding, KeyEventKind, KeyModes, KittyFlags, Modifiers,
-    MouseButton,
-};
+use vtty::{Key, KeyEncoding, KeyEventKind, KeyModes, KittyFlags, Modifiers, MouseButton};
 
-use jetfish_protocol::{Result, WakeSlot};
-use jetfish_protocol::{cells_to_px, select_press_encoding, write_fd_all};
-use jetfish_screen::TermInput;
-
-/// Engine extension slot: the screen-specific per-engine state the generic
-/// [`Term`] shell carries without knowing its shape.
+/// Engine extension slot.
+///
+/// The screen-specific per-engine state the generic [`Term`] shell carries
+/// without knowing its shape.
 pub trait TermExt {}
 
 /// The default engine extension (no per-screen state).
@@ -35,8 +36,9 @@ impl TermExt for () {}
 pub enum Cadence {
     /// No pending layout.
     Idle,
-    /// Interactive input (key echo/repeat, prompt, paste): repaint on the
-    /// next frame (~16ms).
+    /// Interactive input (key echo/repeat, prompt, paste).
+    ///
+    /// Repaint on the next frame (~16ms).
     Interactive,
     /// Continuous bulk output (`cat`/`scp`): coalesce to ~150ms.
     Streaming,
@@ -49,7 +51,9 @@ impl Cadence {
     }
 }
 
-/// A terminal engine: one PTY, parser, and input path, plus the screen's `E`.
+/// A terminal engine.
+///
+/// One PTY, parser, and input path, plus the screen's `E`.
 #[allow(
     missing_debug_implementations,
     reason = "holds the screen state, which is not Debug"
@@ -65,8 +69,10 @@ pub struct Term<SCREEN: TermInput, E: TermExt = ()> {
     pub pty_rx: Receiver<Vec<u8>>,
     /// The PTY master fd.
     pub pty: OwnedFd,
-    /// PTY child pid: SIGHUP'd on drop; kept (not waited) so the kill can't
-    /// block the render loop.
+    /// PTY child pid.
+    ///
+    /// SIGHUP'd on drop; kept (not waited) so the kill can't block the render
+    /// loop.
     pub child: u32,
     /// The layout debounce: idle / interactive / streaming.
     pub debounce: Cadence,
@@ -83,11 +89,7 @@ pub struct Term<SCREEN: TermInput, E: TermExt = ()> {
 impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
     /// Spawn a shell PTY + reader and assemble the engine shell around the
     /// given screen and extension.
-    pub fn spawn(
-        config: &crate::pty::PtyConfig<'_>,
-        state: SCREEN,
-        extend: E,
-    ) -> Result<Self> {
+    pub fn spawn(config: &crate::pty::PtyConfig<'_>, state: SCREEN, extend: E) -> Result<Self> {
         let (pty, child) = crate::pty::spawn_shell(config)
             .whatever_context::<_, jetfish_protocol::Error>(
                 "open the pseudo-terminal (is /dev/ptmx available? a sandboxed process has no PTY)",
@@ -112,15 +114,9 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
 
     /// Encode a key press with the active protocol (kitty, else legacy/DECCKM).
     #[must_use]
-    pub fn encode_input_key(
-        &self,
-        key: &Key,
-        mods: Modifiers,
-    ) -> Option<CompactString> {
-        let encoding = select_press_encoding(
-            self.state.keyboard_flags(),
-            self.state.application_cursor(),
-        );
+    pub fn encode_input_key(&self, key: &Key, mods: Modifiers) -> Option<CompactString> {
+        let encoding =
+            select_press_encoding(self.state.keyboard_flags(), self.state.application_cursor());
         encode_key(
             key,
             mods,
@@ -131,11 +127,11 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         )
     }
 
-    /// Write the encoded key bytes to the PTY (with the `pty.in` log line).
+    /// Writes the encoded key bytes to the PTY (with the `pty.in` log line).
     pub fn write_key(&self, key: &Key, mods: Modifiers, b: &[u8]) {
         // No dedup: vim's `gg` repeats arrive under 5 ms apart and must not be
         // swallowed; winit's `is_synthetic` covers platform duplication.
-        jetfish_log::log!(
+        log::info!(target:
             "pty.in",
             "eng={} key={:?} mods={:?} bytes: {}",
             self.id,

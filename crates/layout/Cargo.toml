@@ -1,27 +1,32 @@
 [package]
 name = "jetfish_layout"
-description = "Line and page layout caches shared by the renderers."
+description = "Parley layout builders, run collection, raster orchestration."
+keywords = ["layout", "text", "terminal"]
+categories = ["text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+log.workspace = true
 jetfish_globals.workspace = true
-jetfish_log.workspace = true
 jetfish_protocol.workspace = true
+jetfish_style.workspace = true
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
 jetfish_text.workspace = true
-
+jetfish_primitive.workspace = true
 vtty.workspace = true
 vtty_width.workspace = true
 
-fastrace.workspace = true
 glam.workspace = true
-indexmap.workspace = true
 parley.workspace = true
 rayon.workspace = true
 skrifa.workspace = true
 vello_cpu.workspace = true
+
+fastrace.workspace = true
 
 [dev-dependencies]
 bytemuck.workspace = true

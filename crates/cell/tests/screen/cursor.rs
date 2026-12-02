@@ -293,7 +293,11 @@ fn cuf_stops_at_decsldrm_right_margin() {
     assert_eq!(screen.cursor_col(), 0, "homing to col 0");
     p.advance(&mut screen, b"\x1b[99C"); // CUF huge
     screen.flush();
-    assert_eq!(screen.cursor_col(), 5, "stops at the right margin (0-based)");
+    assert_eq!(
+        screen.cursor_col(),
+        5,
+        "stops at the right margin (0-based)"
+    );
 }
 
 #[test]
@@ -347,7 +351,11 @@ fn tab_stops_at_decsldrm_right_margin() {
     assert_eq!(screen.cursor_col(), 0);
     p.advance(&mut screen, b"\t");
     screen.flush();
-    assert_eq!(screen.cursor_col(), 7, "stops at the right margin (0-based)");
+    assert_eq!(
+        screen.cursor_col(),
+        7,
+        "stops at the right margin (0-based)"
+    );
 }
 
 #[test]
@@ -422,5 +430,70 @@ fn cup_decom_clamps_column_to_right_margin() {
         screen.cursor_col(),
         7,
         "clamped to the right margin (0-based)"
+    );
+}
+
+#[test]
+fn a_line_longer_than_the_screen_keeps_its_tail() {
+    // 157 columns, 189 characters: row 0 holds the first 157, row 1 the
+    // remaining 32, then the newline lands the next output on row 2. A tail
+    // that goes missing here is text loss at the autowrap boundary.
+    const COLS: usize = 157;
+    const TAIL: usize = 32;
+    let line: String = (0..COLS + TAIL)
+        .map(|i| char::from(b'a' + (i % 26) as u8))
+        .collect();
+    let mut s = screen(COLS, 24);
+    send(&mut s, line.as_bytes());
+    send(&mut s, b"\r\nX");
+
+    assert_eq!(
+        s.line_text(0),
+        &line[..COLS],
+        "row 0 is the first screenful"
+    );
+    assert_eq!(
+        s.line_text(1).trim_end(),
+        &line[COLS..],
+        "row 1 holds the tail that wrapped"
+    );
+    assert_eq!(s.line_text(2).trim_end(), "X", "the newline ends the line");
+}
+
+#[test]
+fn a_full_row_followed_by_a_newline_leaves_the_next_row_free() {
+    // Exactly `cols` characters: the cursor sits one past the margin, so the
+    // next print wraps. A newline first must not consume that row.
+    let mut s = screen(8, 4);
+    send(&mut s, b"abcdefgh");
+    send(&mut s, b"\r\nZ");
+    assert_eq!(s.line_text(0), "abcdefgh");
+    assert_eq!(s.line_text(1).trim_end(), "Z");
+}
+
+#[test]
+fn an_erase_and_newline_after_a_wrapped_tail_do_not_cover_it() {
+    // What the alacritty recording does at the end of a long line:
+    // `EL 0` then `\r\r\n` then the command output. When the line's tail has
+    // already wrapped onto the next row, the newline must move down from
+    // *there*, or the output overwrites the tail.
+    const COLS: usize = 157;
+    let line: String = (0..COLS + 32)
+        .map(|i| char::from(b'a' + (i % 26) as u8))
+        .collect();
+    let mut s = screen(COLS, 24);
+    send(&mut s, line.as_bytes());
+    send(&mut s, b"\x1b[39m\x1b[K\r\r\n");
+    send(&mut s, b"OUTPUT-OUTPUT-OUTPUT-OUTPUT-OUTPUT-OUTPUT");
+
+    assert_eq!(
+        s.line_text(1).trim_end(),
+        &line[COLS..],
+        "the wrapped tail is still on row 1"
+    );
+    assert!(
+        s.line_text(2).starts_with("OUTPUT-OUTPUT"),
+        "the output follows on row 2, got {:?}",
+        s.line_text(2)
     );
 }

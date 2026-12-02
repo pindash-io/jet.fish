@@ -1,22 +1,23 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Grid-cell edits: erase, fill, rectangle attribute ops, and clear. These
-//! coerce the edited line to the cell grid.
+//! Grid-cell edits.
+//!
+//! Erase, fill, rectangle attribute ops, and clear. These coerce the
+//! edited line to the cell grid.
 
 use std::collections::VecDeque;
 
 use glam::USizeVec2;
 
+use jetfish_line::{Cell, CellWrite, Line, StyleSet};
+use jetfish_line::{blank_cell, clear_wide_cells, erase_full, is_wide_trailer};
+use jetfish_style::Attrs;
 use vtty::{SgrFlags, TermFlags};
-
-use jetfish_protocol::Attrs;
 
 use super::MAX_RECT_ROWS;
 use super::{CellScreen, Flags};
 use super::{clamp_row, coerce_cells, cur_line_at};
-use crate::line::{Cell, CellWrite, Line, StyleSet};
-use crate::line::{blank_cell, clear_wide_cells, erase_full, is_wide_trailer};
 
 /// A 1-based inclusive screen rectangle (DECSERA / DECFRA / DECCARA /
 /// DECRARA coordinates). `top`/`bottom` are rows, `left`/`right` columns.
@@ -29,14 +30,11 @@ pub(crate) struct Rect {
 }
 
 impl CellScreen {
-    /// The DECFRA/DECSERA/DECCARA/DECRARA prologue: clamp the 1-based
-    /// `bottom`/`right` to the page, pad the grid to `bottom`, and return the
-    /// 0-based bounds with the viewport start.
-    fn rect_bounds(
-        &mut self,
-        bottom: usize,
-        right: usize,
-    ) -> (usize, usize, usize) {
+    /// The DECFRA/DECSERA/DECCARA/DECRARA prologue.
+    ///
+    /// Clamp the 1-based `bottom`/`right` to the page, pad the grid to
+    /// `bottom`, and return the 0-based bounds with the viewport start.
+    fn rect_bounds(&mut self, bottom: usize, right: usize) -> (usize, usize, usize) {
         self.bump_content();
         let cols = self.shared.grid.x;
         let rows = if self.shared.grid.y > 0 {
@@ -54,7 +52,12 @@ impl CellScreen {
     /// DECFRA fill: a 1-based inclusive rectangle of `ch` with the current
     /// pen attributes.
     pub(crate) fn fill_rect(&mut self, ch: char, rect: Rect) {
-        let Rect { top, left, bottom, right } = rect;
+        let Rect {
+            top,
+            left,
+            bottom,
+            right,
+        } = rect;
         let (bottom, right, vstart) = self.rect_bounds(bottom, right);
         // A non-printable control char (cell_width == None) is dropped: the
         // fill paints blanks, not raw C0 bytes.
@@ -87,9 +90,10 @@ impl CellScreen {
         }
     }
 
-    /// DECCARA/DECRARA (`CSI … $ r` / `$ t`): change or reverse the bold,
-    /// underline, blink and reverse attributes in a rectangle, 1-based and
-    /// inclusive like [`Self::fill_rect`].
+    /// DECCARA/DECRARA (`CSI … $ r` / `$ t`).
+    ///
+    /// Change or reverse the bold, underline, blink and reverse attributes in
+    /// a rectangle, 1-based and inclusive like [`Self::fill_rect`].
     pub(crate) fn apply_rect_attrs(
         &mut self,
         rect: Rect,
@@ -97,22 +101,21 @@ impl CellScreen {
         mask: SgrFlags,
         value: SgrFlags,
     ) {
-        let Rect { top, left, bottom, right } = rect;
+        let Rect {
+            top,
+            left,
+            bottom,
+            right,
+        } = rect;
         let (bottom, right, vstart) = self.rect_bounds(bottom, right);
 
         for row in top.saturating_sub(1)..=bottom {
             let state = self.state_mut();
-            let cells = coerce_cells(
-                &mut state.lines,
-                &state.text,
-                state.offset,
-                vstart + row,
-            );
+            let cells = coerce_cells(&mut state.lines, &state.text, state.offset, vstart + row);
             for col in left.saturating_sub(1)..=right {
                 let styles = &mut state.styles;
                 if let Some(cell) = cells.get_mut(col) {
-                    let attrs =
-                        cell.attrs(styles).apply_rect_attr(mask, value, set);
+                    let attrs = cell.attrs(styles).apply_rect_attr(mask, value, set);
                     let sid = styles.intern(attrs);
                     cell.set_style_id(sid);
                 }
@@ -136,8 +139,10 @@ impl CellScreen {
     /// and clearing each cell, or only the unprotected ones when `selective`.
     /// EL=0/1/2 differ only in the range.
     ///
-    /// EL/ED blank with the current SGR background, not the default: nvim fills
-    /// `PmenuSel` with `CSI K`, so truncating would drop the highlight.
+    /// EL/ED blank with the current SGR background, not the default.
+    ///
+    /// Nvim fills `PmenuSel` with `CSI K`, so truncating would drop the
+    /// highlight.
     pub(crate) fn erase_line_range(
         &mut self,
         start: usize,
@@ -204,8 +209,11 @@ impl CellScreen {
         // above the box.
         let rows = self.shared.grid.y;
         let len = self.lines.len();
-        let viewport_top =
-            if self.is_alt() { 0 } else { len.saturating_sub(rows) };
+        let viewport_top = if self.is_alt() {
+            0
+        } else {
+            len.saturating_sub(rows)
+        };
         if rows > 0 && self.cursor.y < viewport_top {
             return;
         }
@@ -257,12 +265,7 @@ impl CellScreen {
                 trimmed = true;
             }
             if !trimmed {
-                let cells = coerce_cells(
-                    &mut state.lines,
-                    &state.text,
-                    state.offset,
-                    y,
-                );
+                let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
                 cells.wrapped = false;
                 let blank = blank_cell(&mut state.styles, pen_attrs, true);
                 // Erase to the end of the full line width (see
@@ -324,8 +327,7 @@ impl CellScreen {
         );
         // Blank the cursor line from column 0 through the cursor.
         let y = state.cursor.y;
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, y);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
         cells.wrapped = false;
         let blank = blank_cell(&mut state.styles, pen_attrs, true);
         // Erase through the cursor against the full line width.
@@ -354,7 +356,9 @@ impl CellScreen {
         self.shared.scrollback_erased = true;
     }
 
-    /// DECALN (`ESC # 8`): fill the visible grid with 'E' for alignment.
+    /// DECALN (`ESC # 8`).
+    ///
+    /// Fill the visible grid with 'E' for alignment.
     pub(crate) fn alignment_test(&mut self) {
         self.bump_content();
         // DECALN resets the scroll region and margins to the full screen,
@@ -368,14 +372,15 @@ impl CellScreen {
         self.scroll.x = 0;
         self.scroll.y = rows.saturating_sub(1);
         self.reset_left_right_margin();
-        self.buf.flags.set(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN, false);
+        self.buf
+            .flags
+            .set(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN, false);
         self.buf.flags.set(TermFlags::ORIGIN, false);
         let text = "E".repeat(cols);
         let attrs = Attrs::DEFAULT;
         let state = self.state_mut();
         let offset = state.offset;
-        let (lines, arena, styles) =
-            (&mut state.lines, &mut state.text, &mut state.styles);
+        let (lines, arena, styles) = (&mut state.lines, &mut state.text, &mut state.styles);
         for line in lines.iter_mut().take(rows) {
             *line = Line::new();
             line.append_run(
@@ -453,18 +458,17 @@ impl CellScreen {
         self.scratch.set(Flags::WRAP_PENDING, false);
     }
 
-    /// The common IL/DL prologue: commit pending wrap, no-op outside the scroll
-    /// region in either dimension, and clamp `n` to the region. Returns
-    /// `(n, cursor_y, region_bottom)`, or `None` for a no-op.
+    /// The common IL/DL prologue.
+    ///
+    /// Commit pending wrap, no-op outside the scroll region in either
+    /// dimension, and clamp `n` to the region. Returns `(n, cursor_y,
+    /// region_bottom)`, or `None` for a no-op.
     fn line_op_region(&mut self, n: usize) -> Option<(usize, usize, usize)> {
         self.bump_content();
         let sb = self.scroll_bounds();
         // IL/DL is a no-op outside the region in either dimension, and a no-op
         // must not clear the pending wrap (only the `defer` clears it).
-        if self.cursor.y < sb.x
-            || self.cursor.y > sb.y
-            || self.outside_margins(self.cursor.x)
-        {
+        if self.cursor.y < sb.x || self.cursor.y > sb.y || self.outside_margins(self.cursor.x) {
             return None;
         }
         self.commit_pending_wrap();
@@ -474,8 +478,10 @@ impl CellScreen {
         Some((n, self.cursor.y, region_bottom))
     }
 
-    /// The common IL/DL epilogue: park the cursor on the region's left margin
-    /// and break the (now-stale) soft-wrap from the line above.
+    /// The common IL/DL epilogue.
+    ///
+    /// Park the cursor on the region's left margin and break the (now-stale)
+    /// soft-wrap from the line above.
     fn line_op_finish(&mut self, y: usize) {
         self.cursor.x = self.buf.margin.x;
         self.clear_wrap_above(y);
@@ -486,7 +492,10 @@ impl CellScreen {
             return;
         };
         if self.lines.len() > region_bottom
-            && self.buf.flags.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
+            && self
+                .buf
+                .flags
+                .contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
             && (self.buf.margin.x != 0 || self.buf.margin.y != self.last_col())
         {
             self.insert_lines_margin(n, y, region_bottom);
@@ -510,7 +519,10 @@ impl CellScreen {
             return;
         };
         if self.lines.len() > region_bottom
-            && self.buf.flags.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
+            && self
+                .buf
+                .flags
+                .contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
             && (self.buf.margin.x != 0 || self.buf.margin.y != self.last_col())
         {
             self.delete_lines_margin(n, y, region_bottom);
@@ -526,38 +538,35 @@ impl CellScreen {
         self.line_op_finish(y);
     }
 
-    /// IL with an active DECSLRM margin: shift only the cells inside
-    /// `[margin.x, margin.y]` down `n` rows, leaving the cells outside them (a
-    /// vertical split's other pane). Rows `y..y+n` get blank margin cells.
-    fn insert_lines_margin(
-        &mut self,
-        n: usize,
-        y: usize,
-        region_bottom: usize,
-    ) {
-        let column: Vec<Vec<Cell>> =
-            (y..=region_bottom).map(|r| self.take_margin_cells(r)).collect();
-        let blank =
-            vec![Cell::null(); self.buf.margin.y - self.buf.margin.x + 1];
+    /// IL with an active DECSLRM margin.
+    ///
+    /// Shift only the cells inside `[margin.x, margin.y]` down `n` rows,
+    /// leaving the cells outside them (a vertical split's other pane). Rows
+    /// `y..y+n` get blank margin cells.
+    fn insert_lines_margin(&mut self, n: usize, y: usize, region_bottom: usize) {
+        let column: Vec<Vec<Cell>> = (y..=region_bottom)
+            .map(|r| self.take_margin_cells(r))
+            .collect();
+        let blank = vec![Cell::null(); self.buf.margin.y - self.buf.margin.x + 1];
         for (i, r) in (y..=region_bottom).enumerate() {
-            let new =
-                if i >= n { column[i - n].clone() } else { blank.clone() };
+            let new = if i >= n {
+                column[i - n].clone()
+            } else {
+                blank.clone()
+            };
             self.write_margin_cells(r, &new);
         }
     }
 
-    /// DL with an active DECSLRM margin: shift only the cells inside the margins
-    /// up `n` rows; the bottom `n` rows get blank margin cells.
-    fn delete_lines_margin(
-        &mut self,
-        n: usize,
-        y: usize,
-        region_bottom: usize,
-    ) {
-        let column: Vec<Vec<Cell>> =
-            (y..=region_bottom).map(|r| self.take_margin_cells(r)).collect();
-        let blank =
-            vec![Cell::null(); self.buf.margin.y - self.buf.margin.x + 1];
+    /// DL with an active DECSLRM margin.
+    ///
+    /// Shift only the cells inside the margins up `n` rows; the bottom `n`
+    /// rows get blank margin cells.
+    fn delete_lines_margin(&mut self, n: usize, y: usize, region_bottom: usize) {
+        let column: Vec<Vec<Cell>> = (y..=region_bottom)
+            .map(|r| self.take_margin_cells(r))
+            .collect();
+        let blank = vec![Cell::null(); self.buf.margin.y - self.buf.margin.x + 1];
         for (i, r) in (y..=region_bottom).enumerate() {
             let new = if i + n < column.len() {
                 column[i + n].clone()
@@ -574,29 +583,28 @@ impl CellScreen {
         let left = self.buf.margin.x;
         let right = self.buf.margin.y;
         let state = self.state_mut();
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, row);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, row);
         cells.extend_nulls(right + 1);
         clear_margin_boundaries(&mut cells.cells, left, right);
         cells.cells[left..=right].to_vec()
     }
 
-    /// Write the DECSLRM margin slice into row `row`, clearing any wide glyph
+    /// Writes the DECSLRM margin slice into row `row`, clearing any wide glyph
     /// that straddles the margin boundary first.
     fn write_margin_cells(&mut self, row: usize, slice: &[Cell]) {
         let left = self.buf.margin.x;
         let right = self.buf.margin.y;
         let state = self.state_mut();
-        let cells =
-            coerce_cells(&mut state.lines, &state.text, state.offset, row);
+        let cells = coerce_cells(&mut state.lines, &state.text, state.offset, row);
         cells.extend_nulls(right + 1);
         clear_margin_boundaries(&mut cells.cells, left, right);
         cells.cells[left..=right].copy_from_slice(slice);
     }
 }
 
-/// Selectively blank one line: DECSCA-protected cells survive, everything
-/// else takes the pen blank.
+/// Selectively blank one line.
+///
+/// DECSCA-protected cells survive, everything else takes the pen blank.
 fn selective_blank_line(
     line: &mut Line,
     text: &[u8],
@@ -623,11 +631,7 @@ fn selective_blank_line(
 
 /// Clear a wide glyph straddling a DECSLRM margin boundary, which the
 /// margin-restricted IL/DL shift would otherwise split.
-const fn clear_margin_boundaries(
-    cells: &mut [Cell],
-    left: usize,
-    right: usize,
-) {
+const fn clear_margin_boundaries(cells: &mut [Cell], left: usize, right: usize) {
     if left > 0 && is_wide_trailer(cells, left) {
         cells[left - 1] = Cell::null();
         cells[left] = Cell::null();
@@ -638,8 +642,10 @@ const fn clear_margin_boundaries(
     }
 }
 
-/// Blank the lines in `[start, end)`: a selective clear skips protected
-/// cells, a normal erase replaces each line.
+/// Blank the lines in `[start, end)`.
+///
+/// A selective clear skips protected cells, a normal erase replaces each
+/// line.
 fn blank_lines_range(
     lines: &mut VecDeque<Line>,
     start: usize,
@@ -659,28 +665,16 @@ fn blank_lines_range(
     // Selective erase keeps protected cells, so it needs a template row.
     let blank_line = Line::blank_with_style(style, cols);
     for line in lines.iter_mut().take(end).skip(start) {
-        selective_blank_line(
-            line,
-            text,
-            offset,
-            styles,
-            pen_attrs,
-            &blank_line,
-        );
+        selective_blank_line(line, text, offset, styles, pen_attrs, &blank_line);
     }
 }
 
 /// Blank `start..end` in place, reusing each row's allocation. A cleared row
 /// stores its full width, so text extraction and the snapshots see spaces.
-fn blank_rows(
-    lines: &mut VecDeque<Line>,
-    start: usize,
-    end: usize,
-    style: u16,
-    cols: usize,
-) {
-    let Some(skip) =
-        lines.range(start..end).position(|line| !line.is_blank(style, cols))
+fn blank_rows(lines: &mut VecDeque<Line>, start: usize, end: usize, style: u16, cols: usize) {
+    let Some(skip) = lines
+        .range(start..end)
+        .position(|line| !line.is_blank(style, cols))
     else {
         return;
     };

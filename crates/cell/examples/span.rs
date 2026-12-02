@@ -7,13 +7,15 @@
 //! is `assets/fixtures/apps/divergence/combining_mark_span.in`.
 
 use jetfish_cell::CellScreen;
-use jetfish_protocol::Grid;
-use jetfish_protocol::base16::{DEFAULT_BG, DEFAULT_FG};
+use jetfish_color::base16::{DEFAULT_BG, DEFAULT_FG};
+use jetfish_geometry::Grid;
 
 fn main() {
-    let bytes = std::fs::read(std::env::args().nth(1).unwrap_or_else(|| {
-        "assets/fixtures/apps/divergence/combining_mark_span.in".into()
-    }))
+    let bytes = std::fs::read(
+        std::env::args()
+            .nth(1)
+            .unwrap_or_else(|| "assets/fixtures/apps/divergence/combining_mark_span.in".into()),
+    )
     .unwrap();
 
     let mut cell = CellScreen::new(Grid::new(80, 0));

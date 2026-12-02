@@ -1,10 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Powerline separators (U+E0B0..) against the font's line box: drawn for the
-//! un-rounded height, so the ink is taller than the cell and is scaled.
+//! Powerline separators (U+E0B0..) against the font's line box.
 //!
-//! Run: `cargo run -p jetfish_text --example separator`
+//! Drawn for the un-rounded height, so the ink is taller than the cell and is scaled.
+//!
+//! Run: `cargo run -p jetfish_layout --example separator`
 
 mod common;
 
@@ -17,8 +18,7 @@ fn main() {
         println!("no mono font");
         return;
     };
-    let Ok(font_ref) = FontRef::from_index(font.blob.as_ref(), font.index)
-    else {
+    let Ok(font_ref) = FontRef::from_index(font.blob.as_ref(), font.index) else {
         println!("no readable font");
         return;
     };

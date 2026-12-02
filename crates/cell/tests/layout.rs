@@ -3,10 +3,7 @@
 
 //! Cell-layout integration tests, grouped by concern.
 
-#![allow(
-    clippy::cast_possible_truncation,
-    reason = "cell/pixel math truncates"
-)]
+#![allow(clippy::cast_possible_truncation, reason = "cell/pixel math truncates")]
 #![allow(missing_docs, reason = "test module")]
 #![allow(unused_imports, reason = "shared by the grouped submodules")]
 
@@ -16,18 +13,18 @@ use std::sync::{Arc, Mutex, mpsc};
 use glam::U16Vec2;
 use rayon::iter::ParallelIterator;
 
-use vtty::{ColorId, CursorStyle, SgrFlags, UnderlineStyle};
-
-use jetfish_cell::{
-    CellScreen, CellTerm, CellTermExtend, PollSignals, block_cursor_outline,
-    cell_bg_rect, cell_decoration_quads, cell_spans, shape_hash,
-};
-use jetfish_engine::{
-    CellPoint, Geometry, GlyphPrimitive, Input, Lifecycle, PathShape,
-    Primitive, Rendering, Selection,
-};
-use jetfish_protocol::{Grid, Palette, Spans};
+use jetfish_cell::CellScreen;
+use jetfish_color::Palette;
+use jetfish_engine::{CellPoint, Geometry, Input, Lifecycle, Rendering, Selection};
+use jetfish_geometry::Grid;
+use jetfish_primitive::{GlyphPrimitive, PathShape, Primitive};
+use jetfish_protocol::Spans;
 use jetfish_runtime::Term;
+use jetfish_term::{
+    CellTerm, CellTermExtend, PollSignals, block_cursor_outline, cell_bg_rect,
+    cell_decoration_quads, cell_spans, shape_hash,
+};
+use vtty::{ColorId, CursorStyle, SgrFlags, UnderlineStyle};
 
 use helpers::*;
 

@@ -1,0 +1,44 @@
+[package]
+name = "jetfish_gpu"
+description = "wgpu renderer: pipelines, vertex buffers, shaders."
+keywords = ["wgpu", "gpu", "render"]
+categories = ["graphics"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+hotpath = ["dep:hotpath"]
+
+[dependencies]
+log.workspace = true
+jetfish_engine.workspace = true
+jetfish_globals.workspace = true
+jetfish_image = { workspace = true, features = ["simple"] }
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_geometry.workspace = true
+jetfish_text.workspace = true
+jetfish_primitive.workspace = true
+
+glam = { workspace = true, features = ["bytemuck"] }
+vello_cpu.workspace = true
+
+fearless_simd.workspace = true
+fastrace.workspace = true
+rayon.workspace = true
+snafu.workspace = true
+
+pollster.workspace = true
+bytemuck = { workspace = true, features = ["derive"] }
+wgpu.workspace = true
+winit.workspace = true
+
+hotpath = { workspace = true, optional = true }
+
+[build-dependencies]
+wesl.workspace = true
+
+[lints]
+workspace = true

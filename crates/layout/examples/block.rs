@@ -4,7 +4,7 @@
 //! Block Elements (U+2580..U+259F) in the cell. Solid blocks are path fills;
 //! the shades keep the glyph and overhang unless pinned to the grid.
 //!
-//! Run: `cargo run -p jetfish_text --example block`
+//! Run: `cargo run -p jetfish_layout --example block`
 
 mod common;
 

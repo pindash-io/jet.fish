@@ -16,7 +16,11 @@ fn u1_materializes_a_virtual_placement() {
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ]);
     let mut parser = KittyParser::default();
-    let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
+    let ctx = ImageCtx {
+        cursor_col: 1,
+        cursor_row: 1,
+        screen_start: 0,
+    };
 
     // `a=t` transmits a 2×2 RGBA image id 1.
     let transmit = format!("a=t,f=32,s=2,v=2,i=1;{b64}");
@@ -47,17 +51,27 @@ fn u1_materializes_a_virtual_placement() {
         .materialize_placeholder(1, 99, USizeVec2::new(0, 0))
         .expect("unknown placement id falls back to image id");
     assert_eq!(img.id, 1);
-    assert!(parser.materialize_placeholder(999, 7, USizeVec2::ZERO).is_none());
+    assert!(
+        parser
+            .materialize_placeholder(999, 7, USizeVec2::ZERO)
+            .is_none()
+    );
 }
 
 #[test]
 fn capability_query_acks_in_kitty_format() {
     let mut parser = KittyParser::default();
-    let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
+    let ctx = ImageCtx {
+        cursor_col: 1,
+        cursor_row: 1,
+        screen_start: 0,
+    };
 
     // yazi's KGP capability probe: `a=q,t=d,f=24` must answer ok.
-    let ParseOutcome::Handled(ParsedImage { reply: Some(ok_reply), .. }) =
-        parser.parse(b"i=278941603,s=1,v=1,a=q,t=d,f=24;AAAA", b'G', ctx)
+    let ParseOutcome::Handled(ParsedImage {
+        reply: Some(ok_reply),
+        ..
+    }) = parser.parse(b"i=278941603,s=1,v=1,a=q,t=d,f=24;AAAA", b'G', ctx)
     else {
         panic!("a=q capability probe must produce a reply");
     };
@@ -68,8 +82,10 @@ fn capability_query_acks_in_kitty_format() {
 
     // yazi's shared-memory probe: `a=q,t=s,f=24` is unsupported, so it
     // must answer enoent (anything that is not exactly `ok`).
-    let ParseOutcome::Handled(ParsedImage { reply: Some(shm_reply), .. }) =
-        parser.parse(b"i=916472805,s=1,v=1,a=q,t=s,f=24,S=3;AAAA", b'G', ctx)
+    let ParseOutcome::Handled(ParsedImage {
+        reply: Some(shm_reply),
+        ..
+    }) = parser.parse(b"i=916472805,s=1,v=1,a=q,t=s,f=24,S=3;AAAA", b'G', ctx)
     else {
         panic!("a=q shm probe must produce a reply");
     };
@@ -82,9 +98,7 @@ fn capability_query_acks_in_kitty_format() {
 #[test]
 fn parses_header_fields() {
     // `a=t` transmits (stores) only, with the full header field set.
-    let (meta, data) =
-        parse_kitty_meta(b"a=t,f=24,s=10,v=10,i=42,p=7,C=1,X=3,Y=4,z=-1;")
-            .unwrap();
+    let (meta, data) = parse_kitty_meta(b"a=t,f=24,s=10,v=10,i=42,p=7,C=1,X=3,Y=4,z=-1;").unwrap();
     assert!(data.is_empty());
     assert_eq!(meta.id, 42);
     assert_eq!(meta.action, 't');
@@ -117,8 +131,7 @@ fn decodes_raw_rgba() {
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ];
     let b64 = Base64::encode(&rgba);
-    let (w, h, out) =
-        decode_kitty_rgba(b64.as_bytes(), 32, 2, 2, false).unwrap();
+    let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 32, 2, 2, false).unwrap();
     assert_eq!((w, h), (2, 2));
     assert_eq!(out, rgba);
 }
@@ -128,14 +141,12 @@ fn decodes_raw_rgb_expands_alpha() {
     // f=24 has no alpha channel → α becomes 255.
     let rgb = [255_u8, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
     let b64 = Base64::encode(&rgb);
-    let (w, h, out) =
-        decode_kitty_rgba(b64.as_bytes(), 24, 2, 2, false).unwrap();
+    let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 24, 2, 2, false).unwrap();
     assert_eq!((w, h), (2, 2));
     assert_eq!(
         out,
         [
-            255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255,
-            255
+            255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255
         ]
     );
 }
@@ -146,15 +157,11 @@ fn decodes_zlib_compressed_rgba() {
     let rgba = [
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ];
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::new(),
-        flate2::Compression::default(),
-    );
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(&rgba).unwrap();
     let compressed = encoder.finish().unwrap();
     let b64 = Base64::encode(&compressed);
-    let (w, h, out) =
-        decode_kitty_rgba(b64.as_bytes(), 32, 2, 2, true).unwrap();
+    let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 32, 2, 2, true).unwrap();
     assert_eq!((w, h), (2, 2));
     assert_eq!(out, rgba);
 }

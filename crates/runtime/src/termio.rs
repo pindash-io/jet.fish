@@ -14,8 +14,9 @@ use calloop::{EventLoop, Interest, Mode, PostAction};
 use rustix::io::{Errno, fcntl_dupfd_cloexec, read};
 use snafu::ResultExt as _;
 
-use jetfish_log::{escape_bytes, log};
+use jetfish_log::escape_bytes;
 use jetfish_protocol::{Result, WakeSlot};
+use log::info;
 
 /// A registration request sent from the main thread to the io thread.
 struct Register {
@@ -30,7 +31,9 @@ struct Register {
 /// Sender into the shared io thread (created lazily on first registration).
 static SENDER: OnceLock<Sender<Register>> = OnceLock::new();
 
-/// Read chunk size: captures a full kernel buffer in one `read`.
+/// Read chunk size.
+///
+/// Captures a full kernel buffer in one `read`.
 const PTY_READ_CHUNK: usize = 16 * 1024;
 
 /// Read at most this many chunks per callback so one busy PTY (`yes`) can't
@@ -41,14 +44,12 @@ fn sender() -> Sender<Register> {
     SENDER
         .get_or_init(|| {
             let (tx, rx) = calloop::channel::channel::<Register>();
-            if let Err(e) =
-                thread::Builder::new().name("termio".into()).spawn(move || {
-                    if let Err(e) = run(rx) {
-                        log!("termio", "termio thread exited with error: {e}");
-                    }
-                })
-            {
-                log!("termio", "failed to spawn termio thread: {e}");
+            if let Err(e) = thread::Builder::new().name("termio".into()).spawn(move || {
+                if let Err(e) = run(rx) {
+                    info!(target: "termio", "termio thread exited with error: {e}");
+                }
+            }) {
+                info!(target: "termio", "failed to spawn termio thread: {e}");
                 // The failed spawn dropped `rx`, so a later `send` fails and
                 // `register` reports it instead of blocking forever.
             }
@@ -57,9 +58,12 @@ fn sender() -> Sender<Register> {
         .clone()
 }
 
-/// The io thread's event loop: turns registration requests into `Generic`
-/// read sources for each PTY master.
+/// The io thread's event loop.
+///
+/// Turns registration requests into `Generic` read sources for each PTY
+/// master.
 fn run(rx: Channel<Register>) -> calloop::Result<()> {
+    let _span = jetfish_log::TraceFrame::new("termio");
     let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new()?;
     let handle = event_loop.handle();
     let h = handle.clone();
@@ -74,12 +78,18 @@ fn run(rx: Channel<Register>) -> calloop::Result<()> {
 
 /// Insert one PTY master as a level-triggered read source.
 fn insert_pty(handle: &calloop::LoopHandle<'_, ()>, req: Register) {
-    let Register { fd, tx, wake, exited, id } = req;
+    let Register {
+        fd,
+        tx,
+        wake,
+        exited,
+        id,
+    } = req;
     let source = Generic::new(fd, Interest::READ, Mode::Level);
     if let Err(e) = handle.insert_source(source, move |_, fd, ()| {
         Ok(drain_master(fd.as_fd(), id, &exited, &tx, &wake))
     }) {
-        log!("termio", "failed to insert PTY source eng={id:?}: {e}");
+        info!(target: "termio", "failed to insert PTY source eng={id:?}: {e}");
     }
 }
 
@@ -98,11 +108,7 @@ fn drain_master(
             Ok(0) => return mark_exit(id, exited, wake, "EOF"),
             Ok(n) => {
                 if let Some(id) = id {
-                    log!(
-                        "pty.out",
-                        "eng={id} {n} bytes: {}",
-                        escape_bytes(&buf[..n])
-                    );
+                    info!(target: "pty.out", "eng={id} {n} bytes: {}", escape_bytes(&buf[..n]));
                 }
                 if tx.send(buf[..n].to_vec()).is_err() {
                     return PostAction::Remove;
@@ -119,7 +125,7 @@ fn drain_master(
             // Linux reports the slave-close hangup as EIO, not EOF(0).
             Err(Errno::IO) => return mark_exit(id, exited, wake, "EIO"),
             Err(e) => {
-                log!("pty.err", "eng={id:?} read err={e:?}");
+                info!(target: "pty.err", "eng={id:?} read err={e:?}");
                 return PostAction::Remove;
             }
         }
@@ -132,14 +138,11 @@ fn drain_master(
     PostAction::Continue
 }
 
-/// The shell exited: mark it, wake the host, and drop the source.
-fn mark_exit(
-    id: Option<u64>,
-    exited: &AtomicBool,
-    wake: &WakeSlot,
-    kind: &str,
-) -> PostAction {
-    log!("pty.eof", "eng={id:?} {kind} (shell exited)");
+/// The shell exited.
+///
+/// Mark it, wake the host, and drop the source.
+fn mark_exit(id: Option<u64>, exited: &AtomicBool, wake: &WakeSlot, kind: &str) -> PostAction {
+    info!(target: "pty.eof", "eng={id:?} {kind} (shell exited)");
     exited.store(true, Ordering::Relaxed);
     notify(wake);
     PostAction::Remove
@@ -164,16 +167,18 @@ pub fn register(
     id: Option<u64>,
 ) -> Result<(mpsc::Receiver<Vec<u8>>, Arc<AtomicBool>)> {
     let fd = fcntl_dupfd_cloexec(master, 0)
-        .whatever_context::<_, jetfish_protocol::Error>(
-            "duplicate the PTY master fd",
-        )?;
+        .whatever_context::<_, jetfish_protocol::Error>("duplicate the PTY master fd")?;
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     let exited = Arc::new(AtomicBool::new(false));
     sender()
-        .send(Register { fd, tx, wake, exited: exited.clone(), id })
-        .whatever_context::<_, jetfish_protocol::Error>(
-        "register PTY with the reader thread",
-    )?;
+        .send(Register {
+            fd,
+            tx,
+            wake,
+            exited: exited.clone(),
+            id,
+        })
+        .whatever_context::<_, jetfish_protocol::Error>("register PTY with the reader thread")?;
     Ok((rx, exited))
 }
 

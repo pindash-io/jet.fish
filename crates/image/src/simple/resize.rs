@@ -25,8 +25,10 @@ pub fn scale_down_rgba(
     Some((Arc::from(out), nw, nh))
 }
 
-/// One box-summed output pixel: average the premultiplied RGBA over the
-/// source box `[sx0..sx1) × [sy0..sy1)` (four pixels per simd lane).
+/// One box-summed output pixel.
+///
+/// Average the premultiplied RGBA over the source box `[sx0..sx1) ×
+/// [sy0..sy1)` (four pixels per simd lane).
 #[inline(always)]
 #[allow(
     clippy::too_many_arguments,

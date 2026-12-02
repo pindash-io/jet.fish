@@ -5,9 +5,9 @@
 
 use core::range::Range;
 
+use jetfish_style::Style;
 use vtty::{ColorId, SgrFlags, StyleFlags, UnderlineStyle};
 
-use crate::Style;
 use crate::new_hasher;
 
 /// A styled byte range over `state.text`.
@@ -91,32 +91,30 @@ impl Spans {
     #[must_use]
     #[inline]
     pub fn flags_at(&self, index: usize) -> SgrFlags {
-        self.span_at(index).map_or(SgrFlags::DEFAULT, |sp| sp.style.flags)
+        self.span_at(index)
+            .map_or(SgrFlags::DEFAULT, |sp| sp.style.flags)
     }
 
     /// Underline style + color id at `index`. The color is `None` for the
     /// default underline color.
     #[must_use]
     #[inline]
-    pub fn underline_at(
-        &self,
-        index: usize,
-    ) -> (UnderlineStyle, Option<ColorId>) {
-        self.span_at(index).map_or((UnderlineStyle::None, None), |sp| {
-            (sp.style.underline_style, sp.style.underline_color)
-        })
+    pub fn underline_at(&self, index: usize) -> (UnderlineStyle, Option<ColorId>) {
+        self.span_at(index)
+            .map_or((UnderlineStyle::None, None), |sp| {
+                (sp.style.underline_style, sp.style.underline_color)
+            })
     }
 
-    /// The spans overlapping `[start, end)`: a binary-searched window over
-    /// the sorted spans.
+    /// The spans overlapping `[start, end)`.
+    ///
+    /// A binary-searched window over the sorted spans.
     #[inline]
-    pub fn overlapping(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> impl Iterator<Item = &Span> {
+    pub fn overlapping(&self, start: usize, end: usize) -> impl Iterator<Item = &Span> {
         let first = self.partition_point(|sp| sp.range.end <= start);
-        self[first..].iter().take_while(move |sp| sp.range.start < end)
+        self[first..]
+            .iter()
+            .take_while(move |sp| sp.range.start < end)
     }
 
     /// Hash the overlapping spans, so a color/style-only change is detected.

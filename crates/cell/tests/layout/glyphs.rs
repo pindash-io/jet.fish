@@ -1,7 +1,11 @@
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
 //! Glyph quads: icon sizing, mark placement, and click-to-cell mapping.
 
-use super::*;
 use jetfish_text::Raster;
+
+use super::*;
 
 /// A Nerd Font icon (``) must be scaled to the cell grid height, not the
 /// per-line parley height: the parley line box grows when the line mixes
@@ -12,7 +16,9 @@ fn nerd_icon_size_is_cell_grid_based_not_line_based() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -111,7 +117,9 @@ fn right_column_braille_dot_keeps_its_own_fg() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -135,7 +143,11 @@ fn right_column_braille_dot_keeps_its_own_fg() {
         .iter()
         .find(|g| is_outline(g) && g.pos().x < cw)
         .expect("spinner glyph");
-    assert_eq!(glyph(spinner).color, 0xA798_D7FF, "⠸ must keep the accent fg");
+    assert_eq!(
+        glyph(spinner).color,
+        0xA798_D7FF,
+        "⠸ must keep the accent fg"
+    );
     // The message glyphs start past the space cell and carry the muted fg.
     let message = glyphs
         .iter()
@@ -156,7 +168,9 @@ fn mask_glyph_color_maps_by_its_own_cell() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
@@ -165,8 +179,7 @@ fn mask_glyph_color_maps_by_its_own_cell() {
     // "ab" with accent on 'a' and muted on 'b'.
     parser.advance(
         &mut state,
-        "\x1b[38;2;167;152;215ma\x1b[39m\x1b[38;2;157;165;169mb\x1b[39m"
-            .as_bytes(),
+        "\x1b[38;2;167;152;215ma\x1b[39m\x1b[38;2;157;165;169mb\x1b[39m".as_bytes(),
     );
     state.flush();
 
@@ -188,15 +201,19 @@ fn mask_glyph_color_maps_by_its_own_cell() {
     assert!(b.0 > a.0, "'b' must be to the right of 'a'");
 }
 
-/// The pi loader's full 10-frame braille spinner: every frame keeps its own
-/// accent fg, including the right-column-only `⠸` whose large left bearing
-/// previously spilled it one cell right into the neighbour's default fg.
+/// The pi loader's full 10-frame braille spinner.
+///
+/// Every frame keeps its own accent fg, including the right-column-only `⠸`
+/// whose large left bearing previously spilled it one cell right into the
+/// neighbour's default fg.
 #[test]
 fn spinner_frames_keep_their_own_fg() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
     let frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
     for frame in frames {
         let mut state = CellScreen::new(Grid::new(80, 0));
@@ -214,8 +231,10 @@ fn spinner_frames_keep_their_own_fg() {
             true,
         );
         let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
-        let spinner =
-            glyphs.iter().find(|g| is_outline(g)).expect("spinner glyph");
+        let spinner = glyphs
+            .iter()
+            .find(|g| is_outline(g))
+            .expect("spinner glyph");
         assert_eq!(
             glyph(spinner).color,
             0xA798_D7FF,
@@ -233,7 +252,9 @@ fn right_column_braille_dot_rasterizes_three_dots() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(3);
@@ -249,8 +270,11 @@ fn right_column_braille_dot_rasterizes_three_dots() {
         true,
     );
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
-    let glyph =
-        glyphs.iter().find(|g| is_outline(g)).map(glyph).expect("⠸ glyph");
+    let glyph = glyphs
+        .iter()
+        .find(|g| is_outline(g))
+        .map(glyph)
+        .expect("⠸ glyph");
 
     // No left-column ink: the bearing pushes the ink origin past the cell
     // midpoint, and the pen (`pos.x - bearing_x`) is the cell's left edge.
@@ -267,15 +291,15 @@ fn right_column_braille_dot_rasterizes_three_dots() {
 
     // Atlas coverage: three dot bands in the slot
     let res = Raster::shared().resources();
-    let res = res.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let res = res
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let pages = res.pixmaps().expect("atlas pages");
     let page = &pages[glyph.page_index as usize];
     let data = page.data_as_u8_slice();
     let pw = page.width() as usize;
     let ink = |x: usize, y: usize| {
-        let px = (glyph.atlas_pos.y as usize + y) * pw
-            + glyph.atlas_pos.x as usize
-            + x;
+        let px = (glyph.atlas_pos.y as usize + y) * pw + glyph.atlas_pos.x as usize + x;
         data[px * 4 + 3] > 0
     };
     // Count non-empty horizontal bands (consecutive rows with any ink).
@@ -299,7 +323,9 @@ fn htop_memory_bar_first_pipe_is_green() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(8);
@@ -308,9 +334,7 @@ fn htop_memory_bar_first_pipe_is_green() {
     // Real htop memory bar: green `||` then magenta `|||||`.
     parser.advance(
         &mut state,
-        include_bytes!(
-            "../../../../assets/fixtures/apps/htop/memory-bar.stdout"
-        ),
+        include_bytes!("../../../../assets/fixtures/apps/htop/memory-bar.stdout"),
     );
     state.flush();
 
@@ -326,7 +350,11 @@ fn htop_memory_bar_first_pipe_is_green() {
         .iter()
         .filter(|g| is_outline(g) && g.size().x < 6.0 && g.size().y > 0.0)
         .collect();
-    assert!(bars.len() >= 7, "expected Mem bar | glyphs, got {}", bars.len());
+    assert!(
+        bars.len() >= 7,
+        "expected Mem bar | glyphs, got {}",
+        bars.len()
+    );
     assert_eq!(
         glyph(bars[0]).color,
         glyph(bars[1]).color,
@@ -348,7 +376,9 @@ fn htop_cpu_bar_first_pipe_is_green() {
     let _g = ATLAS_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some((cw, cell_h)) = test_font() else { return };
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
 
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);

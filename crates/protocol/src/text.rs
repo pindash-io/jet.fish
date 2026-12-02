@@ -8,8 +8,10 @@ use core::range::Range;
 
 use crate::{cell_col_byte, line_cell_width};
 
-/// Double-click word-selection boundary characters: a word is a maximal run
-/// without any of them, and a click on one selects that single cell.
+/// Double-click word-selection boundary characters.
+///
+/// A word is a maximal run without any of them, and a click on one selects
+/// that single cell.
 pub const WORD_BOUNDARIES: &str = "\0 \t'\"│`|:;,()[]{}<>$";
 
 /// Double-click word bounds for column `col` (inclusive), using
@@ -35,8 +37,11 @@ pub fn semantic_word_bounds(line: &str, col: usize) -> (usize, usize) {
     }
     let left_col = line_cell_width(&line[..left]);
     let right_excl = line_cell_width(&line[..right]);
-    let right_col =
-        if right_excl > left_col { right_excl - 1 } else { left_col };
+    let right_col = if right_excl > left_col {
+        right_excl - 1
+    } else {
+        left_col
+    };
     (left_col, right_col)
 }
 
@@ -50,7 +55,10 @@ pub fn text_line_ranges(text: &str) -> Vec<Range<usize>> {
         ranges.push(Range { start, end: i });
         start = i + 1;
     }
-    ranges.push(Range { start, end: text.len() });
+    ranges.push(Range {
+        start,
+        end: text.len(),
+    });
     ranges
 }
 

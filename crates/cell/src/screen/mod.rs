@@ -1,8 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Cell-grid screen ([`CellScreen`]): a `Vec<Line>` of rows, each a run of
-//! [`Cell`]s (char plus packed attrs). Wide characters take two columns.
+//! Cell-grid screen ([`CellScreen`]).
+//!
+//! A `Vec<Line>` of rows, each a run of [`Cell`]s (char plus packed attrs).
+//! Wide characters take two columns.
 //!
 //! [`apply`], [`edit`], [`geometry`], [`input`], [`lifecycle`],
 //! [`rendering`], [`selection`], [`write`], [`perform`].
@@ -13,16 +15,17 @@ use compact_str::CompactString;
 use compact_str::format_compact;
 use glam::USizeVec2;
 
+use jetfish_command::for_each_effect;
+use jetfish_geometry::{CursorPos, Grid, Margins, ScrollRegion, TabStops};
+use jetfish_geometry::{clamp_col, clamp_row};
+use jetfish_line::{Cell, Line, Materialized, StyleSet, blank_cell, erase_full};
+use jetfish_shell::{KittyKeyboard, Mouse, Screen, State, TermInput};
+use jetfish_style::Attrs;
+use log::info;
 use vtty::DEFAULT_BG_ID;
 use vtty::{MouseTracking, Scs, TermFlags};
 
-use jetfish_command::for_each_effect;
-use jetfish_log::log;
-use jetfish_protocol::{
-    Attrs, CursorPos, Grid, Margins, ScrollRegion, TabStops,
-};
-use jetfish_protocol::{clamp_col, clamp_row};
-use jetfish_screen::{KittyKeyboard, Mouse, Screen, State, TermInput};
+use crate::CellExtend;
 
 mod apply;
 mod edit;
@@ -34,11 +37,6 @@ mod reflow;
 mod rendering;
 mod selection;
 mod write;
-
-use crate::CellExtend;
-use crate::line::{
-    Cell, Line, Materialized, StyleSet, blank_cell, erase_full,
-};
 
 /// Hard cap on cursor-positioned line growth, so a saturated CSI param cannot
 /// OOM the screen. Scrollback grows unbounded through `line_feed`.
@@ -56,8 +54,9 @@ const STYLE_SWEEP_THRESHOLD: usize = 16_384;
 const ARENA_SHRINK_MARGIN_MIN: usize = 4096;
 
 bitflags::bitflags! {
-/// The print-path scratch flags in one `u16`: pending wrap, grapheme and ZWJ
-/// assembly, freeze, the reflow prompt marker.
+/// The print-path scratch flags in one `u16`.
+///
+/// Pending wrap, grapheme and ZWJ assembly, freeze, the reflow prompt marker.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub(crate) struct Flags: u16 {
         const WRAP_PENDING = 1 << 0;
@@ -72,14 +71,17 @@ bitflags::bitflags! {
     }
 }
 
-/// The deferred printable run: text buffered until a control flushes it,
-/// with its per-char widths and the DFA and all-ASCII flags.
+/// The deferred printable run.
+///
+/// Text buffered until a control flushes it, with its per-char widths and the
+/// DFA and all-ASCII flags.
 #[derive(Debug)]
 pub(crate) struct PendingRun {
     /// The buffered text, always valid UTF-8.
     pub(crate) text: String,
-    /// Per-char widths in lockstep with `text`: 0 for a mark, 1/2 for a base.
-    /// Valid only while `dfa` is false.
+    /// Per-char widths in lockstep with `text`.
+    ///
+    /// 0 for a mark, 1/2 for a base. Valid only while `dfa` is false.
     pub(crate) widths: Vec<u8>,
     /// The cached sum of `widths`, so `flush` skips the O(n) sum.
     pub(crate) width: usize,
@@ -126,15 +128,18 @@ impl PendingRun {
         }
     }
 
-    /// Take the buffered run for a flush, leaving an empty run in place: the
-    /// caller reassigns it, so its grown buffers are reused.
+    /// Take the buffered run for a flush, leaving an empty run in place.
+    ///
+    /// The caller reassigns it, so its grown buffers are reused.
     pub(crate) fn take(&mut self) -> Self {
         core::mem::take(self)
     }
 }
 
 impl Default for PendingRun {
-    /// The take path: an empty run with no allocation.
+    /// The take path.
+    ///
+    /// An empty run with no allocation.
     fn default() -> Self {
         Self {
             text: String::new(),
@@ -151,14 +156,19 @@ impl Default for PendingRun {
 pub struct CellState {
     /// The screen's lines (primary grows with scrollback).
     pub lines: VecDeque<Line>,
-    /// The shared text arena every clustered range points into: append-only,
-    /// valid UTF-8, with the trim advancing [`Self::offset`] instead of draining.
+    /// The shared text arena every clustered range points into.
+    ///
+    /// Append-only, valid UTF-8, with the trim advancing [`Self::offset`]
+    /// instead of draining.
     pub text: Vec<u8>,
-    /// Bytes dropped from the front (the deferred-drain prefix): logical byte
-    /// `p` lives at `text[p + offset]`.
+    /// Bytes dropped from the front (the deferred-drain prefix).
+    ///
+    /// Logical byte `p` lives at `text[p + offset]`.
     pub offset: usize,
-    /// The screen's SGR interner: cells store a 16-bit id into it (0 = blank),
-    /// shared by every line, so a row copy never re-interns.
+    /// The screen's SGR interner.
+    ///
+    /// Cells store a 16-bit id into it (0 = blank), shared by every line, so
+    /// a row copy never re-interns.
     pub styles: StyleSet,
     /// The print-path scratch flags ([`Flags`]). The DEC modes live in
     /// `buf.flags`.
@@ -167,7 +177,8 @@ pub struct CellState {
     /// DECSTBM region as `USizeVec2` (`.x` top, `.y` bottom), 0-based inclusive,
     /// reset on resize; a degenerate one collapses in [`Self::scroll_bounds`].
     pub(crate) scroll: ScrollRegion,
-    pub(crate) pen: Attrs,
+    /// The SGR pen, interned into the style table on write.
+    pub pen: Attrs,
     /// The pending printable run, buffered until a control flushes it.
     pub(crate) pending: PendingRun,
     /// DECSC/ANSI saved cursor (`.x` column, `.y` absolute row), restored by
@@ -177,23 +188,31 @@ pub struct CellState {
     saved_flags: SavedFlags,
     /// XTSAVE (`CSI ? Pm s`) saved DEC mode states, restored by XTRESTORE.
     saved_modes: TermFlags,
+    /// Which of those modes were saved at all.
+    ///
+    /// A restore moves only these, so a mode that was never saved keeps its
+    /// current value.
+    saved_mask: TermFlags,
     /// DECSC/ANSI saved pen attributes (per-screen).
     saved_pen: Attrs,
     /// DECSC/ANSI saved G0–G3 charset designations + shift state.
     saved_scs: Scs,
     /// DECSC/ANSI saved DECSCA selective-erase attribute.
     saved_decsdca: u8,
-    /// DECSCA (`CSI Ps " q`): 0 = no protection, 1/2 = protected, which
-    /// selective erase skips.
+    /// DECSCA (`CSI Ps " q`).
+    ///
+    /// 0 = no protection, 1/2 = protected, which selective erase skips.
     decsdca: u8,
-    /// DEC SCP character path (`CSI Ps sp k`): 0 default, 1 ltr, 2 rtl.
+    /// DEC SCP character path (`CSI Ps sp k`).
+    ///
+    /// 0 default, 1 ltr, 2 rtl.
     char_path: u8,
     /// Last graphic character printed, for REP (`CSI Ps b`).
     pub(crate) last_char: Option<char>,
     /// Tab stops (0-based columns). Default: every 8 columns.
     tabs: TabStops,
     /// Active hyperlink (OSC 8), inherited by cells written while open.
-    pen_hyperlink: Option<std::sync::Arc<jetfish_command::Hyperlink>>,
+    pen_hyperlink: Option<std::sync::Arc<jetfish_protocol::Hyperlink>>,
     /// Reported working directory (OSC 7).
     cwd: Option<CompactString>,
     /// 0-based row of the last OSC 133 `A` (prompt start), for cutting one
@@ -213,14 +232,14 @@ pub struct CellState {
     sweep_remap: Vec<u16>,
     sweep_compact: Vec<Attrs>,
     /// Shared per-buffer state (color stack, activity, modifyOtherKeys).
-    pub buf: jetfish_screen::BufferState,
+    pub buf: jetfish_shell::BufferState,
     /// Bumped by every cell-changing edit. Metadata-only polls (title, clipboard,
     /// bell) leave it alone, so the host can skip the re-layout.
     pub(crate) content_gen: u64,
 }
 
 /// Cell-grid screen: a newtype over `Screen<CellState, CellExtend>`, keeping the
-/// cell-specific methods here and the generic shell in `jetfish_screen`.
+/// cell-specific methods here and the generic shell in `jetfish_shell`.
 #[derive(Debug)]
 pub struct CellScreen(pub Screen<CellState, CellExtend>);
 
@@ -243,8 +262,10 @@ impl CellScreen {
         self.shared.grid.y.saturating_sub(1)
     }
 
-    /// The CSI decode context: grid size, 0-based scroll region, 0-based DECSLRM
-    /// margins, origin mode.
+    /// The CSI decode context.
+    ///
+    /// Grid size, 0-based scroll region, 0-based DECSLRM margins, origin
+    /// mode.
     pub(crate) fn csi_ctx(&self) -> jetfish_command::CsiCtx {
         jetfish_command::CsiCtx {
             size: self.shared.grid,
@@ -262,11 +283,7 @@ impl CellScreen {
     /// The DEC 2048 in-band resize report (`CSI 48;lines;cols;px_lines;px_cols
     /// t`), or `None` when the mode is off. The host writes it after a resize.
     #[must_use]
-    pub fn in_band_resize_report(
-        &self,
-        pixel_w: u32,
-        pixel_h: u32,
-    ) -> Option<CompactString> {
+    pub fn in_band_resize_report(&self, pixel_w: u32, pixel_h: u32) -> Option<CompactString> {
         if !self.buf.flags.contains(TermFlags::IN_BAND_RESIZE) {
             return None;
         }
@@ -296,9 +313,11 @@ impl CellScreen {
         }
     }
 
-    /// The content generation: bumps on cell edits, not on metadata (title).
+    /// The content generation.
+    ///
+    /// Bumps on cell edits, not on metadata (title).
     #[inline]
-    pub(crate) fn content_gen(&self) -> u64 {
+    pub fn content_gen(&self) -> u64 {
         self.content_gen
     }
 
@@ -320,8 +339,9 @@ impl CellScreen {
         self.lines.len()
     }
 
-    /// The active buffer's line shapes as `(clustered, coerced)`: the
-    /// append-only storage and the random-access grid, ~15× the memory.
+    /// The active buffer's line shapes as `(clustered, coerced)`.
+    ///
+    /// The append-only storage and the random-access grid, ~15× the memory.
     #[must_use]
     pub fn line_shapes(&self) -> (usize, usize) {
         let (mut clustered, mut coerced) = (0, 0);
@@ -334,8 +354,10 @@ impl CellScreen {
         (clustered, coerced)
     }
 
-    /// The text of line `row`: printable chars plus marks, hiding the arena.
-    /// Out-of-range rows read as empty.
+    /// The text of line `row`.
+    ///
+    /// Printable chars plus marks, hiding the arena. Out-of-range rows read
+    /// as empty.
     #[must_use]
     pub fn line_text(&self, row: usize) -> String {
         self.lines
@@ -343,8 +365,9 @@ impl CellScreen {
             .map_or_else(String::new, |l| l.text(&self.text, self.offset))
     }
 
-    /// The scrollable content height: the line count minus the trailing
-    /// prefilled blanks.
+    /// The scrollable content height.
+    ///
+    /// The line count minus the trailing prefilled blanks.
     #[must_use]
     pub fn content_line_count(&self) -> usize {
         let trailing = self
@@ -356,8 +379,9 @@ impl CellScreen {
         self.line_count().saturating_sub(trailing)
     }
 
-    /// Diagnostic breakdown of the active buffer's memory: arena, line shapes,
-    /// extras, style table.
+    /// Diagnostic breakdown of the active buffer's memory.
+    ///
+    /// Arena, line shapes, extras, style table.
     #[must_use]
     pub fn memory_usage(&self) -> String {
         let (clustered, coerced) = self.line_shapes();
@@ -387,7 +411,7 @@ impl CellScreen {
 
     /// Rebuild the arena from the live clustered ranges, reclaiming the bytes
     /// left dead by out-of-order appends and coercions.
-    pub(crate) fn compact_text_arena(&mut self) {
+    pub fn compact_text_arena(&mut self) {
         // Rebuild only once the dead bytes dominate the live bytes and the
         // arena is worth reclaiming.
         if self.dead_arena_bytes() <= self.live_arena_bytes()
@@ -428,8 +452,7 @@ impl CellScreen {
         for line in &self.lines {
             if let Line::Clustered(cl) = line {
                 rebuilt.extend_from_slice(
-                    &self.text[self.offset + cl.range.start
-                        ..self.offset + cl.range.end],
+                    &self.text[self.offset + cl.range.start..self.offset + cl.range.end],
                 );
             }
         }
@@ -447,8 +470,7 @@ impl CellScreen {
                 Line::Cells(m) => m.dead_len = 0,
             }
         }
-        log!(
-            "arena",
+        info!(target: "arena",
             "compact text arena: {} -> {} bytes (dead {} reclaimed)",
             self.text.capacity(),
             rebuilt.len(),
@@ -486,7 +508,7 @@ impl CellScreen {
 
     /// The trim core. With `need_text` false the lines are dropped without
     /// building the text or collecting a `Vec` of them.
-    pub(crate) fn trim_impl(
+    pub fn trim_impl(
         &mut self,
         max_lines: usize,
         compact: bool,
@@ -587,7 +609,7 @@ impl CellScreen {
         self.buf.margin.y
     }
 
-    /// Apply an SGR attribute sequence (`CSI Ps m`) to the pen.
+    /// Applies an SGR attribute sequence (`CSI Ps m`) to the pen.
     fn sgr(&mut self, params: &[i32], sep: u16) {
         for_each_effect(self, params, sep);
     }
@@ -653,7 +675,7 @@ impl CellState {
         self.scratch.set(Flags::GRAPHEME_OPEN, false);
     }
 
-    /// Set the joiner-open flag (from `text.ends_with('\u{200D}')`).
+    /// Sets the joiner-open flag (from `text.ends_with('\u{200D}')`).
     #[inline]
     pub(crate) fn set_zwj_open(&mut self, open: bool) {
         self.scratch.set(Flags::ZWJ_OPEN, open);
@@ -665,8 +687,9 @@ impl CellState {
         self.lines.len().saturating_sub(1)
     }
 
-    /// Save the DECSC state (cursor, origin, SGR, charset, DECSCA, wrap): shared
-    /// by `DECSC` and the alt-screen switch.
+    /// Save the DECSC state (cursor, origin, SGR, charset, DECSCA, wrap).
+    ///
+    /// Shared by `DECSC` and the alt-screen switch.
     pub(crate) fn save_decsc(&mut self) {
         self.saved.x = self.cursor.x;
         self.saved.y = self.cursor.y;
@@ -699,7 +722,7 @@ impl CellState {
         );
     }
 
-    /// Reset the scroll region to the full `rows` grid and clamp the cursor.
+    /// Resets the scroll region to the full `rows` grid and clamp the cursor.
     pub(crate) fn reset_scroll_and_clamp(&mut self, rows: usize) {
         self.scroll.x = 0;
         self.scroll.y = rows.saturating_sub(1);
@@ -726,6 +749,7 @@ impl CellState {
             saved: CursorPos::new(0, 0),
             saved_flags: SavedFlags::empty(),
             saved_modes: TermFlags::empty(),
+            saved_mask: TermFlags::empty(),
             saved_pen: Attrs::DEFAULT,
             saved_scs: Scs::ascii(),
             saved_decsdca: 0,
@@ -743,7 +767,7 @@ impl CellState {
             sweep_live: Vec::new(),
             sweep_remap: Vec::new(),
             sweep_compact: Vec::new(),
-            buf: jetfish_screen::BufferState::new(cols),
+            buf: jetfish_shell::BufferState::new(cols),
             content_gen: 0,
         }
     }
@@ -825,7 +849,7 @@ impl CellState {
         }
     }
 
-    /// Run `f` over all three OSC 133 markers, the one place the list lives.
+    /// Runs `f` over all three OSC 133 markers, the one place the list lives.
     fn for_each_marker(&mut self, mut f: impl FnMut(&mut Option<usize>)) {
         f(&mut self.prompt_start_row);
         f(&mut self.output_start_row);
@@ -907,9 +931,7 @@ impl State for CellState {
         let rows = rows.max(1);
         if self.lines.len() < rows {
             self.lines.resize(rows, Line::new());
-        } else if self.lines.len() > rows
-            && self.cursor.y != self.last_line_index()
-        {
+        } else if self.lines.len() > rows && self.cursor.y != self.last_line_index() {
             // Shrink with the cursor off the bottom: drop blank padding from the
             // bottom, then the top, so content and cursor stay put.
             while self.lines.len() > rows {
@@ -954,11 +976,11 @@ impl State for CellState {
         self.reset_scroll_and_clamp(rows);
     }
 
-    fn buf(&self) -> &jetfish_screen::BufferState {
+    fn buf(&self) -> &jetfish_shell::BufferState {
         &self.buf
     }
 
-    fn buf_mut(&mut self) -> &mut jetfish_screen::BufferState {
+    fn buf_mut(&mut self) -> &mut jetfish_shell::BufferState {
         &mut self.buf
     }
 
@@ -970,12 +992,7 @@ impl State for CellState {
         &mut self.mouse
     }
 
-    fn decrqss_value(
-        &self,
-        setting: &[u8],
-        grid: Grid,
-        palette: &[u32],
-    ) -> (bool, CompactString) {
+    fn decrqss_value(&self, setting: &[u8], grid: Grid, palette: &[u32]) -> (bool, CompactString) {
         match setting {
             b"r" => {
                 let top = self.scroll.x + 1;
@@ -993,11 +1010,7 @@ impl State for CellState {
             b" q" => self.decrqss_cursor_style_value(),
             b"s" => (
                 true,
-                format_compact!(
-                    "{};{}s",
-                    self.buf.margin.x + 1,
-                    self.buf.margin.y + 1
-                ),
+                format_compact!("{};{}s", self.buf.margin.x + 1, self.buf.margin.y + 1),
             ),
             b"t" => {
                 // Tab stops, 1-based columns within the screen width.
@@ -1026,7 +1039,9 @@ bitflags::bitflags! {
     }
 }
 
-/// Push one logical line as grid rows: trim trailing blanks, split at `max`.
+/// Pushes one logical line as grid rows.
+///
+/// Trim trailing blanks, split at `max`.
 ///
 fn push_logical(
     out: &mut VecDeque<Line>,
@@ -1036,9 +1051,10 @@ fn push_logical(
     styles: &mut StyleSet,
     max: usize,
 ) {
-    while logical.last().is_some_and(|c| {
-        c.ch() == ' ' && c.attrs(styles).bg() == DEFAULT_BG_ID
-    }) {
+    while logical
+        .last()
+        .is_some_and(|c| c.ch() == ' ' && c.attrs(styles).bg() == DEFAULT_BG_ID)
+    {
         logical.pop();
     }
     if logical.is_empty() {
@@ -1073,7 +1089,11 @@ fn push_split(
     }
     let n = starts.len();
     for (ri, &start) in starts.iter().enumerate() {
-        let end = if ri + 1 < n { starts[ri + 1] } else { logical.len() };
+        let end = if ri + 1 < n {
+            starts[ri + 1]
+        } else {
+            logical.len()
+        };
         let view = Materialized {
             cells: logical.cells[start..end].to_vec(),
             extras: logical.extras.clone(),
@@ -1081,8 +1101,7 @@ fn push_split(
             dead_len: 0,
             blank: false,
         };
-        let mut line =
-            Line::from_visible_cells_clustered(&view, arena, offset, styles);
+        let mut line = Line::from_visible_cells_clustered(&view, arena, offset, styles);
         if ri + 1 < n {
             line.set_wrapped(true);
         }

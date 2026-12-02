@@ -1,10 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Combining-mark placement, intact against ZWSP-split: a GPOS anchor
-//! attaches at zero width, the breaker gives the mark its own cell.
+//! Combining-mark placement, intact against ZWSP-split.
 //!
-//! Run: `cargo run -p jetfish_text --example mark_forms`
+//! A GPOS anchor attaches at zero width, the breaker gives the mark its own
+//! cell.
+//!
+//! Run: `cargo run -p jetfish_layout --example mark_forms`
 
 mod common;
 

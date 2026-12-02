@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Lifecycle facet: PTY polling, exit, OSC events, theme, clipboard.
+//! Lifecycle facet.
+//!
+//! PTY polling, exit, OSC events, theme, clipboard.
 
 use compact_str::CompactString;
 use glam::USizeVec2;
@@ -13,8 +15,8 @@ pub trait Lifecycle {
     /// Report the detected color scheme.
     fn set_color_scheme(&mut self, _scheme: u8) {}
 
-    /// Apply a theme (the baked palette + defaults + selection highlight).
-    fn set_theme(&mut self, _theme: &jetfish_protocol::Theme) {}
+    /// Applies a theme (the baked palette + defaults + selection highlight).
+    fn set_theme(&mut self, _theme: &jetfish_color::Theme) {}
 
     /// The current default background color (viewport clear) as `[r,g,b,a]`.
     fn default_bg(&self) -> [f32; 4] {

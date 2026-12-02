@@ -1,9 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Regression probe for "selected two dots disappear": render `...` with a
-//! background-color selection (tmux copy-mode sends `\x1b[48;2;…m`, not SGR 7)
-//! and print each glyph's resolved color.
+//! Regression probe for "selected two dots disappear".
+//!
+//! Render `...` with a background-color selection (tmux copy-mode sends
+//! `\x1b[48;2;…m`, not SGR 7) and print each glyph's resolved color.
 //!
 //! Run: `cargo run -p jetfish_cell --example render_dots_selection`. Writes
 //! `/tmp/dots_selection.png` and the per-glyph positions on stdout.
@@ -12,24 +13,27 @@
 use glam::U16Vec2;
 use vello_cpu::color::PremulRgba8;
 
-use vtty::{CursorStyle, TermFlags};
-
-use jetfish_cell::{CellConfig, CellTerm};
-use jetfish_engine::{GlyphPrimitive, Primitive, Rendering, SpawnConfig};
+use jetfish_engine::{Rendering, SpawnConfig};
+use jetfish_primitive::{GlyphPrimitive, Primitive};
+use jetfish_term::{CellConfig, CellTerm};
 use jetfish_text::Raster;
+use vtty::{CursorStyle, TermFlags};
 
 fn main() {
     let mut term = CellTerm::new(
         &CellConfig {
             grid: U16Vec2::new(12, 1),
-            font: jetfish_protocol::Font {
+            font: jetfish_geometry::Font {
                 size: 14.0,
                 scale_factor: 2.0,
                 ..Default::default()
             },
             cursor_style: CursorStyle::Block,
         },
-        &SpawnConfig { cwd: None, command: None },
+        &SpawnConfig {
+            cwd: None,
+            command: None,
+        },
     )
     .unwrap();
 
@@ -49,23 +53,14 @@ fn main() {
 
     let masks: Vec<&Primitive> = glyphs
         .iter()
-        .filter(|g| {
-            g.glyph().is_some_and(GlyphPrimitive::is_outline)
-                && g.size().y > 0.0
-        })
+        .filter(|g| g.glyph().is_some_and(GlyphPrimitive::is_outline) && g.size().y > 0.0)
         .collect();
     println!("mask glyphs: {}", masks.len());
     for g in &masks {
         let g = g.glyph().unwrap();
         println!(
             "pos=({:.1},{:.1}) bearing={:.1} size=({:.1},{:.1}) color={:?} bg={:?}",
-            g.pos.x,
-            g.pos.y,
-            g.bearing_x,
-            g.size.x,
-            g.size.y,
-            g.color,
-            g.bg_color
+            g.pos.x, g.pos.y, g.bearing_x, g.size.x, g.size.y, g.color, g.bg_color
         );
     }
 
@@ -93,10 +88,8 @@ fn main() {
         let y1 = (g.pos.y + g.size.y).ceil().min(h as f32) as i32;
         for yy in y0..y1 {
             for xx in x0..x1 {
-                let u =
-                    ((xx as f32 + 0.5 - g.pos.x) / g.size.x).clamp(0.0, 1.0);
-                let v =
-                    ((yy as f32 + 0.5 - g.pos.y) / g.size.y).clamp(0.0, 1.0);
+                let u = ((xx as f32 + 0.5 - g.pos.x) / g.size.x).clamp(0.0, 1.0);
+                let v = ((yy as f32 + 0.5 - g.pos.y) / g.size.y).clamp(0.0, 1.0);
                 let sx = (g.atlas_pos.x as f32 + u * g.atlas_size.x as f32)
                     .floor()
                     .min(g.atlas_pos.x as f32 + g.atlas_size.x as f32 - 1.0)

@@ -1,15 +1,18 @@
 [package]
 name = "jetfish_text"
-description = "Font discovery, text layout, glyph rasterization, and the glyph atlas."
+description = "Font discovery, glyph rasterization, glyph atlas."
+keywords = ["font", "glyph", "text"]
+categories = ["graphics", "text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-jetfish_log.workspace = true
+log.workspace = true
+jetfish_primitive.workspace = true
 jetfish_protocol.workspace = true
-
+jetfish_geometry.workspace = true
 vtty_width.workspace = true
 
 glam.workspace = true

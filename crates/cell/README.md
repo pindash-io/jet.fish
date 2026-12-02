@@ -2,18 +2,23 @@
 
 <!-- cargo-rdme start -->
 
-The cell-grid terminal: [`CellScreen`](https://docs.rs/jetfish_cell/latest/jetfish_cell/struct.CellScreen.html) (the grid) and
-[`CellTerm`](https://docs.rs/jetfish_cell/latest/jetfish_cell/struct.CellTerm.html) (the engine shell).
+Terminal grid and vt application.
+
+`CellScreen` (the vt grid) and `CellExtend` (the extension trait
+hosts implement). The render-facing terminal lives in `jetfish_term`; the
+row storage lives in `jetfish_line`.
 
 Every module is private; the crate exposes one flat surface.
 
-- `screen`: the grid, its apply/edit passes, and the `Command` executor.
-- `line`: the `Line` row type, clustered and materialized.
-- `term`: `CellTerm` and its layout cache.
-- `backend`: the engine backend that spawns a `CellTerm`.
-- `cell_extend`: the extension trait hosts implement over the grid.
-- `url`: OSC 8 hyperlink lookup over the visible grid.
+# Features
 
+The following crate [feature flags](https://doc.rust-lang.org/cargo/reference/features.html#dependency-features) are available:
+
+- `kitty` (enabled by default): kitty graphics protocol.
+- `iterm2` (enabled by default): iTerm2 inline images.
+- `sixel` (enabled by default): DEC sixel graphics.
+- `simd` (enabled by default): SIMD parser dispatch.
+- `hotpath`: per-call hotpath instrumentation.
 <!-- cargo-rdme end -->
 
 ## License
@@ -25,3 +30,4 @@ Licensed under either of
 - MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
+

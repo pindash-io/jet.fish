@@ -1,7 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Input facet: keyboard, mouse, paste, focus, and tracking-mode queries.
+//! Input facet.
+//!
+//! Keyboard, mouse, paste, focus, and tracking-mode queries.
 
 /// Keyboard, mouse, paste, focus, and tracking-mode queries.
 pub trait Input {
@@ -10,11 +12,10 @@ pub trait Input {
     /// A key event.
     type Event;
 
-    /// Handle a key press.
-    fn handle_key(&mut self, _event: &Self::Event, _keyboard: Self::Keyboard) {
-    }
+    /// Handles a key press.
+    fn handle_key(&mut self, _event: &Self::Event, _keyboard: Self::Keyboard) {}
 
-    /// Handle a full key event with the typed text; the default forwards to
+    /// Handles a full key event with the typed text; the default forwards to
     /// [`Self::handle_key`].
     fn handle_key_event(
         &mut self,
@@ -34,15 +35,8 @@ pub trait Input {
     /// Paste text into the terminal.
     fn handle_paste(&mut self, _text: &str) {}
 
-    /// Handle a mouse event at a cell.
-    fn handle_mouse(
-        &mut self,
-        _button: vtty::MouseButton,
-        _x: u16,
-        _y: u16,
-        _pressed: bool,
-    ) {
-    }
+    /// Handles a mouse event at a cell.
+    fn handle_mouse(&mut self, _button: vtty::MouseButton, _x: u16, _y: u16, _pressed: bool) {}
 
     /// Report a focus change.
     fn report_focus(&mut self, _focused: bool) {}
@@ -79,14 +73,18 @@ pub trait Input {
         false
     }
 
-    /// Whether output is framed: explicit DEC 2026 sync, or the alt
-    /// screen's implicit post-resize frame (the "old format" TUI redraw).
+    /// Whether output is framed.
+    ///
+    /// Explicit DEC 2026 sync, or the alt screen's implicit post-resize frame
+    /// (the "old format" TUI redraw).
     fn framed_output_active(&self) -> bool {
         self.synchronized_output_active()
     }
 }
 
-/// A key event: the key, press state, and location.
+/// A key event.
+///
+/// The key, press state, and location.
 #[derive(Clone, Debug)]
 pub struct KeyEvent {
     /// The key.

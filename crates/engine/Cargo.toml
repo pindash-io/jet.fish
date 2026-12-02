@@ -1,6 +1,8 @@
 [package]
 name = "jetfish_engine"
-description = "Rendering contract: the TextEngine trait, glyph and image types, the backend."
+description = "Rendering contract: TextEngine facets, ScreenBackend factory, tuning."
+keywords = ["rendering", "terminal"]
+categories = ["graphics"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +10,9 @@ license.workspace = true
 
 [dependencies]
 jetfish_protocol.workspace = true
-jetfish_text.workspace = true
-
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
+jetfish_primitive.workspace = true
 vtty.workspace = true
 
 compact_str.workspace = true

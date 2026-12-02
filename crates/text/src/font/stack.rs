@@ -6,11 +6,13 @@
 use parley::FontFamilyName;
 use parley::fontique::GenericFamily;
 
-use jetfish_protocol::Font;
+use jetfish_geometry::Font;
 
 use super::FontManager;
 
-/// The color/emoji family: the one macOS and Linux both ship.
+/// The color/emoji family.
+///
+/// The one macOS and Linux both ship.
 pub(crate) const EMOJI_FAMILY: &str = cfg_select! {
     target_os = "macos" => "Apple Color Emoji",
     _ => "Noto Color Emoji",
@@ -29,11 +31,11 @@ pub(super) const LEGACY_MONO_FACES: &[&str] = cfg_select! {
 };
 
 impl FontManager {
-    /// The families the mono font is chosen from: the primary, the legacy
-    /// mono faces, then generic monospace. Not [`Self::font_families`].
-    pub(super) fn mono_families(
-        primary: Option<&str>,
-    ) -> impl Iterator<Item = FontFamilyName<'_>> {
+    /// The families the mono font is chosen from.
+    ///
+    /// The primary, the legacy mono faces, then generic monospace. Not
+    /// [`Self::font_families`].
+    pub(super) fn mono_families(primary: Option<&str>) -> impl Iterator<Item = FontFamilyName<'_>> {
         primary
             .into_iter()
             .chain(LEGACY_MONO_FACES.iter().copied())
@@ -43,8 +45,10 @@ impl FontManager {
             )))
     }
 
-    /// The terminal font stack: primary mono, emoji, symbol (macOS only),
-    /// generic mono, math. `text_emoji_outline` puts the emoji family last.
+    /// The terminal font stack.
+    ///
+    /// Primary mono, emoji, symbol (macOS only), generic mono, math.
+    /// `text_emoji_outline` puts the emoji family last.
     #[must_use]
     pub fn font_families(font: &Font) -> Vec<FontFamilyName<'_>> {
         let mut families = Vec::new();
@@ -67,7 +71,7 @@ impl FontManager {
     }
 
     /// [`Self::font_families`] for the compiled defaults: no primary family,
-    /// colour emoji before generic mono.
+    /// color emoji before generic mono.
     #[must_use]
     pub fn default_font_families() -> Vec<FontFamilyName<'static>> {
         static DEFAULT: Font = Font::DEFAULT;

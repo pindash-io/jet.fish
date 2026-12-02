@@ -10,12 +10,7 @@ use super::*;
 struct CustomParser;
 
 impl ImageParser for CustomParser {
-    fn parse(
-        &mut self,
-        payload: &[u8],
-        final_byte: u8,
-        ctx: ImageCtx,
-    ) -> ParseOutcome {
+    fn parse(&mut self, payload: &[u8], final_byte: u8, ctx: ImageCtx) -> ParseOutcome {
         if final_byte != b'z' || payload != b"ping" {
             return ParseOutcome::Skip;
         }
@@ -24,10 +19,7 @@ impl ImageParser for CustomParser {
                 kind: ImageKind::Kitty,
                 id: 0,
                 version: 0,
-                anchor: USizeVec2::new(
-                    ctx.cursor_col.saturating_sub(1),
-                    ctx.screen_start,
-                ),
+                anchor: USizeVec2::new(ctx.cursor_col.saturating_sub(1), ctx.screen_start),
                 cell_size: UVec2::ZERO,
                 size: UVec2::ONE,
                 cell_offset: UVec2::ZERO,
@@ -48,7 +40,11 @@ impl ImageParser for CustomParser {
 fn registry_consults_custom_parser_in_order() {
     let mut parsers = ImageParsers::default_parsers();
     parsers.push(CustomParser);
-    let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
+    let ctx = ImageCtx {
+        cursor_col: 1,
+        cursor_row: 1,
+        screen_start: 0,
+    };
     // Built-ins skip `z`; the custom parser handles it.
     let mut hit = false;
     for parser in parsers.iter_mut() {

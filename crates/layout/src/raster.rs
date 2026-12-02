@@ -1,23 +1,24 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Collect + rasterize: a parley layout to GPU glyph primitives.
+//! Collect + rasterize.
+//!
+//! A parley layout to GPU glyph primitives.
 
 use std::sync::Mutex;
 
 use glam::Vec2;
-use parley::{
-    Alignment, AlignmentOptions, FontWeight, Layout, LineHeight, StyleProperty,
-};
+use parley::{Alignment, AlignmentOptions, FontWeight, Layout, LineHeight, StyleProperty};
 use rayon::prelude::*;
 use vello_cpu::Resources;
 
-use jetfish_protocol::{Font, Result};
+use jetfish_geometry::Font;
+use jetfish_primitive::Primitive;
+use jetfish_protocol::Result;
 
-use jetfish_text::{
-    ColorBrush, FontManager, Primitive, Raster, build_runs_into,
-};
+use jetfish_text::{ColorBrush, FontManager, Raster, build_runs_into};
 
+/// Rasterizes a layout into GPU glyph primitives.
 pub fn rasterize_and_build_gpu_glyphs(
     layout: &Layout<ColorBrush>,
     res: &Mutex<Resources>,
@@ -54,14 +55,9 @@ pub fn rasterize_and_build_gpu_glyphs_into(
     cjk_cell_w: f32,
     text: &str,
 ) -> Result<bool> {
-    let runs = crate::collect::collect_glyph_runs(
-        layout,
-        viewport_top,
-        viewport_bottom,
-        cjk_cell_w,
-        text,
-    )
-    .collect::<Result<Vec<_>>>()?;
+    let runs =
+        crate::collect::collect_glyph_runs(layout, viewport_top, viewport_bottom, cjk_cell_w, text)
+            .collect::<Result<Vec<_>>>()?;
     // The resolved line height (physical px): parley's natural line height,
     // not a hardcoded 1.2×. It sizes the cell the glyphs fit into.
     let line_height = layout
@@ -93,12 +89,8 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     let mut layout_cx = layout_cx.lock()?;
     let families = FontManager::font_families(&font);
     let font_family = parley::FontFamily::from(families.as_slice());
-    let mut builder = layout_cx.ranged_builder(
-        &mut font_context,
-        PRINTABLE,
-        font.scale_factor,
-        true,
-    );
+    let mut builder =
+        layout_cx.ranged_builder(&mut font_context, PRINTABLE, font.scale_factor, true);
     builder.push_default(font_family);
     builder.push_default(FontWeight::new(font.weight));
     builder.push_default(StyleProperty::FontSize(font.size));
@@ -107,14 +99,8 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     let mut layout = builder.build(PRINTABLE);
     layout.break_all_lines(None);
     layout.set_alignment(Alignment::Start, AlignmentOptions::default());
-    let runs = crate::collect::collect_glyph_runs(
-        &layout,
-        f32::MIN,
-        f32::MAX,
-        cell_w,
-        PRINTABLE,
-    )
-    .collect::<Result<Vec<_>>>()?;
+    let runs = crate::collect::collect_glyph_runs(&layout, f32::MIN, f32::MAX, cell_w, PRINTABLE)
+        .collect::<Result<Vec<_>>>()?;
     let mut out = Vec::new();
     let res = Raster::shared().resources();
     build_runs_into(&mut out, &res, &runs, false, Vec2::new(cell_w, cell_h))?;

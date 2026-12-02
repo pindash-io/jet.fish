@@ -1,11 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! App configuration: the compiled constants and the `~/.config/jetfish`
-//! `config.toml` format. Every key is optional; absent keys keep the default.
+//! Application configuration: the compiled constants and the
+//! `~/.config/jetfish/config.toml` format. Every key is optional; absent keys
+//! keep the default.
 
-#![warn(missing_debug_implementations)]
+#![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(missing_debug_implementations)]
 
 use std::path::{Path, PathBuf};
 
@@ -13,11 +15,13 @@ use serde::Deserialize;
 
 mod debounce;
 mod font;
+mod paths;
 mod theme;
 mod window;
 
 pub use debounce::Debounce;
 pub use font::Font;
+pub use paths::{theme_dirs, user_themes_dir};
 pub use theme::ThemeConfig;
 pub use window::Window;
 
@@ -31,7 +35,9 @@ pub const POINT_TO_PX: f32 = cfg_select! {
 /// The gamma-corrected blending factor passed to the glyph shader.
 pub const GAMMA: [f32; 4] = [0.5, 0.5, 0.5, 0.3];
 
-/// The user config: the raw `config.toml` file shape with compiled defaults.
+/// The user config.
+///
+/// The raw `config.toml` file shape with compiled defaults.
 #[derive(Deserialize, Default, Debug)]
 #[serde(default)]
 pub struct Config {
@@ -56,7 +62,7 @@ impl Config {
         if let Ok(p) = std::env::var("JETFISH_CONFIG") {
             return PathBuf::from(p);
         }
-        config_base_dir().join("config.toml")
+        paths::config_base_dir().join("config.toml")
     }
 
     /// Load the config, tolerating a missing file and reporting a malformed
@@ -70,20 +76,15 @@ impl Config {
         Self::from_toml(&text, &path)
     }
 
-    /// Parse the config TOML tolerantly; invalid sections/documents fall
+    /// Parses the config TOML tolerantly; invalid sections/documents fall
     /// back to defaults.
     fn from_toml(text: &str, path: &Path) -> Self {
         let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
-            eprintln!(
-                "jetfish: ignoring invalid config {path:?}: not valid TOML"
-            );
+            println!("jetfish: ignoring invalid config {path:?}: not valid TOML");
             return Self::default();
         };
         Self {
-            theme: doc
-                .get("theme")
-                .and_then(parse_section)
-                .unwrap_or_default(),
+            theme: doc.get("theme").and_then(parse_section).unwrap_or_default(),
             font: doc.get("font").and_then(parse_section).unwrap_or_default(),
             window: doc
                 .get("window")
@@ -100,38 +101,16 @@ impl Config {
         }
     }
 
-    /// Resolve the theme from the named file + inline keys.
+    /// Resolves the theme from the named file + inline keys.
     #[must_use]
-    pub fn resolve_theme(&self) -> jetfish_protocol::Theme {
+    pub fn resolve_theme(&self) -> jetfish_color::Theme {
         self.theme.resolve(&theme_dirs())
     }
 }
 
 /// Deserialize a TOML table section into `T` (`None` on a type mismatch).
-pub(crate) fn parse_section<T: serde::de::DeserializeOwned>(
-    item: &toml_edit::Item,
-) -> Option<T> {
+pub(crate) fn parse_section<T: serde::de::DeserializeOwned>(item: &toml_edit::Item) -> Option<T> {
     toml_edit::de::from_str(&item.to_string()).ok()
-}
-
-/// The theme directory: `~/.config/jetfish/themes`.
-#[must_use]
-pub fn user_themes_dir() -> PathBuf {
-    config_base_dir().join("themes")
-}
-
-/// Theme search order: the user's directory (the only source).
-#[must_use]
-pub fn theme_dirs() -> Vec<PathBuf> {
-    vec![user_themes_dir()]
-}
-
-/// The config base directory: `$JETFISH_CONFIG_DIR` or `~/.config/jetfish`.
-fn config_base_dir() -> PathBuf {
-    if let Ok(dir) = std::env::var("JETFISH_CONFIG_DIR") {
-        return PathBuf::from(dir);
-    }
-    std::env::home_dir().unwrap_or_default().join(".config").join("jetfish")
 }
 
 #[cfg(test)]

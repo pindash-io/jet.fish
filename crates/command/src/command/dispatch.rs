@@ -4,7 +4,7 @@
 //! The `Perform` → [`Apply`] dispatch shims. CSI/ESC/OSC are screen-agnostic;
 //! print and DCS stay screen-specific.
 
-use jetfish_protocol::CursorPos;
+use jetfish_geometry::CursorPos;
 
 use crate::command::{Command, Csi, CsiCtx, Esc, Move, Osc, Osc52, Query};
 use crate::commands::Apply;
@@ -21,28 +21,13 @@ pub trait Handler<S: Apply + ?Sized> {
     fn execute(&mut self, _s: &mut S, _b: u8) {}
 
     /// A CSI sequence (`ESC [ … final`).
-    fn csi(
-        &mut self,
-        _s: &mut S,
-        _params: &[i32],
-        _sep: u16,
-        _ints: &[u8],
-        _final_byte: u8,
-    ) {
-    }
+    fn csi(&mut self, _s: &mut S, _params: &[i32], _sep: u16, _ints: &[u8], _final_byte: u8) {}
 
     /// An ESC sequence (`ESC … final`).
     fn esc(&mut self, _s: &mut S, _ints: &[u8], _byte: u8) {}
 
     /// A DCS sequence began (`ESC P …`).
-    fn dcs_hook(
-        &mut self,
-        _s: &mut S,
-        _params: &[i32],
-        _ints: &[u8],
-        _final_byte: u8,
-    ) {
-    }
+    fn dcs_hook(&mut self, _s: &mut S, _params: &[i32], _ints: &[u8], _final_byte: u8) {}
 
     /// One DCS payload byte.
     fn dcs_put(&mut self, _s: &mut S, _byte: u8) {}
@@ -59,14 +44,7 @@ pub trait Handler<S: Apply + ?Sized> {
 pub struct CsiHandler;
 
 impl<S: Apply + ?Sized> Handler<S> for CsiHandler {
-    fn csi(
-        &mut self,
-        s: &mut S,
-        params: &[i32],
-        sep: u16,
-        ints: &[u8],
-        final_byte: u8,
-    ) {
+    fn csi(&mut self, s: &mut S, params: &[i32], sep: u16, ints: &[u8], final_byte: u8) {
         s.flush();
         dispatch_csi(s, params, sep, ints, final_byte, s.decode_ctx());
     }
@@ -97,11 +75,7 @@ impl<S: Apply + ?Sized> Handler<S> for OscHandler {
 
 /// Decode + apply an OSC (`ESC ]`) command with the given clipboard policy.
 #[inline]
-pub fn dispatch_osc<S: Apply + ?Sized>(
-    s: &mut S,
-    params: &[&[u8]],
-    osc52: Osc52,
-) {
+pub fn dispatch_osc<S: Apply + ?Sized>(s: &mut S, params: &[&[u8]], osc52: Osc52) {
     let Some(cmd) = Osc::parse(params, osc52) else {
         return;
     };
@@ -185,9 +159,7 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
     match final_byte {
         // Direct SGR: plain `m` dominates full-screen TUIs.
         // And not `>4m` / `?4m` are the only `m` forms that need the full parse.
-        b'm' if !(matches!(ints.first(), Some(b'>' | b'?'))
-            && first.unwrap_or(0) == 4) =>
-        {
+        b'm' if !(matches!(ints.first(), Some(b'>' | b'?')) && first.unwrap_or(0) == 4) => {
             s.apply_sgr(params, sep);
             return;
         }
@@ -224,11 +196,7 @@ pub fn dcs_query_kind(ints: &[u8], final_byte: u8) -> Option<bool> {
 
 /// Decode a buffered DECRQSS / XTGETTCAP payload and apply the query.
 #[inline]
-pub fn apply_dcs_query<S: Apply + ?Sized>(
-    s: &mut S,
-    payload: Vec<u8>,
-    hex: bool,
-) {
+pub fn apply_dcs_query<S: Apply + ?Sized>(s: &mut S, payload: Vec<u8>, hex: bool) {
     let query = if hex {
         Query::Termcap(jetfish_protocol::hex_decode(&payload))
     } else {

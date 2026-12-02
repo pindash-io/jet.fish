@@ -13,7 +13,7 @@ use bases::Base64;
 use compact_str::CompactString;
 use glam::{USizeVec2, UVec2};
 
-use crate::{Image, ImageCtx, ImageKind};
+use crate::{Image, ImageCtx};
 
 /// A parsed iTerm2 inline image.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,7 @@ pub enum Resize {
     Auto,
 }
 
-/// Parse an `OSC 1337;File=…` parameter list; `None` when not `inline=1` or
+/// Parses an `OSC 1337;File=…` parameter list; `None` when not `inline=1` or
 /// the base64 is invalid.
 #[must_use]
 pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {
@@ -59,10 +59,11 @@ pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {
 
     // Skip the key-value parse when no `inline=` key is present: the probe
     // shape (name/size only) carries no image.
-    if !body
-        .iter()
-        .any(|p| p.strip_prefix(b"File=").unwrap_or(p).starts_with(b"inline="))
-    {
+    if !body.iter().any(|p| {
+        p.strip_prefix(b"File=")
+            .unwrap_or(p)
+            .starts_with(b"inline=")
+    }) {
         return None;
     }
 
@@ -120,8 +121,9 @@ pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {
     })
 }
 
-/// Parse an iTerm2 `width=`/`height=` value: `N` cells, `Npx` pixels,
-/// `N%` window percent, or `auto`/empty for auto.
+/// Parses an iTerm2 `width=`/`height=` value.
+///
+/// `N` cells, `Npx` pixels, `N%` window percent, or `auto`/empty for auto.
 fn parse_resize(value: &[u8]) -> Option<Resize> {
     if value.is_empty() || value == b"auto" {
         return Some(Resize::Auto);
@@ -155,21 +157,14 @@ pub(crate) fn decode_iterm2(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 #[must_use]
 pub fn place_iterm2(img: &Iterm2Image, ctx: ImageCtx) -> Option<Image> {
     let (w, h, rgba) = decode_iterm2(&img.bytes)?;
-    Some(Image {
-        kind: ImageKind::Kitty,
-        id: 0,
-        version: crate::parser::next_version(),
-        anchor: USizeVec2::new(
+    Some(Image::new_with_iterm2(
+        USizeVec2::new(
             ctx.cursor_col.saturating_sub(1),
             ctx.screen_start + ctx.cursor_row.saturating_sub(1),
         ),
-        cell_size: UVec2::ZERO,
-        size: UVec2::new(w, h),
-        cell_offset: UVec2::ZERO,
-        z_index: 0,
-        aspect: UVec2::ONE,
-        pixels: Arc::from(rgba),
-    })
+        UVec2::new(w, h),
+        Arc::from(rgba),
+    ))
 }
 
 #[cfg(test)]

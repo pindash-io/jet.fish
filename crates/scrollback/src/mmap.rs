@@ -1,8 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The log format: a 64-byte header, then `[seq][len][content]` records, with
-//! an offset index that makes a fetch a binary search.
+//! The log format.
+//!
+//! A 64-byte header, then `[seq][len][content]` records, with an offset index
+//! that makes a fetch a binary search.
 
 use std::path::Path;
 
@@ -36,7 +38,7 @@ pub struct ScrollbackLog {
 }
 
 impl ScrollbackLog {
-    /// Create a fresh archive at `path`, truncating any existing file.
+    /// Creates a fresh archive at `path`, truncating any existing file.
     pub fn create(path: &Path) -> Result<Self> {
         // `read(true)` matters: `File::create` opens write-only, which mmap
         // rejects with EACCES.
@@ -52,8 +54,7 @@ impl ScrollbackLog {
         let mut map = unsafe { MmapMut::map_mut(&file) }
             .whatever_context::<_, Error>("map scrollback log")?;
         map[..8].copy_from_slice(MAGIC);
-        map[COUNT_OFFSET..COUNT_OFFSET + 8]
-            .copy_from_slice(&0_u64.to_le_bytes()); // count
+        map[COUNT_OFFSET..COUNT_OFFSET + 8].copy_from_slice(&0_u64.to_le_bytes()); // count
         Ok(Self {
             file,
             map,
@@ -66,7 +67,11 @@ impl ScrollbackLog {
 
     /// Open an existing archive, or create a fresh one if `path` is missing.
     pub fn open_or_create(path: &Path) -> Result<Self> {
-        if path.exists() { Self::open(path) } else { Self::create(path) }
+        if path.exists() {
+            Self::open(path)
+        } else {
+            Self::create(path)
+        }
     }
 
     /// Open a fresh archive under `/tmp/jetfish-{uid}`, named by pid and a
@@ -76,16 +81,13 @@ impl ScrollbackLog {
         static DB_SEQ: AtomicU64 = AtomicU64::new(0);
         let uid = rustix::process::getuid();
         let dir = std::env::temp_dir().join(format!("jetfish-{uid}"));
-        std::fs::create_dir_all(&dir)
-            .whatever_context::<_, Error>("create scrollback dir")?;
+        std::fs::create_dir_all(&dir).whatever_context::<_, Error>("create scrollback dir")?;
         let path = dir.join(format!(
             "scrollback-{}-{}.db",
             std::process::id(),
             DB_SEQ.fetch_add(1, Ordering::Relaxed)
         ));
-        if std::env::var("JETFISH_DEBUG").is_ok() {
-            eprintln!("Scrollback db: {}", path.display());
-        }
+        log::debug!("Scrollback db: {}", path.display());
         Self::open_or_create(&path)
     }
 
@@ -101,9 +103,7 @@ impl ScrollbackLog {
         if map.len() < HDR || &map[..8] != MAGIC {
             snafu::whatever!("not a scrollback log (bad magic)");
         }
-        let count = u64::from_le_bytes(
-            map[COUNT_OFFSET..COUNT_OFFSET + 8].try_into().unwrap(),
-        );
+        let count = u64::from_le_bytes(map[COUNT_OFFSET..COUNT_OFFSET + 8].try_into().unwrap());
         // Rebuild the offset index: one scan over the records.
         let mut index = Vec::with_capacity(at(count));
         let mut off = HDR as u64;
@@ -112,7 +112,14 @@ impl ScrollbackLog {
             let len = Self::len_at(&map, off) as u64;
             off += PREFIX as u64 + len;
         }
-        Ok(Self { file, map, count, index, used: off, cold: 0 })
+        Ok(Self {
+            file,
+            map,
+            count,
+            index,
+            used: off,
+            cold: 0,
+        })
     }
 
     /// The number of archived lines.
@@ -165,8 +172,7 @@ impl ScrollbackLog {
         if Self::seq_at(&self.map, off) != seq {
             return None;
         }
-        let text =
-            std::str::from_utf8(Self::record_at(&self.map, off)).ok()?;
+        let text = std::str::from_utf8(Self::record_at(&self.map, off)).ok()?;
         Some(text.to_string())
     }
 
@@ -179,9 +185,7 @@ impl ScrollbackLog {
             if seq >= end {
                 break;
             }
-            if let Ok(text) =
-                std::str::from_utf8(Self::record_at(&self.map, off))
-            {
+            if let Ok(text) = std::str::from_utf8(Self::record_at(&self.map, off)) {
                 out.push(text.to_string());
             }
         }
@@ -191,7 +195,11 @@ impl ScrollbackLog {
     /// Mark records below `seq` cold. The watermark only advances.
     pub fn mark_cold_before(&mut self, seq: i64) {
         let i = self.lower_bound(seq);
-        let off = if i < self.index.len() { self.index[i] } else { self.used };
+        let off = if i < self.index.len() {
+            self.index[i]
+        } else {
+            self.used
+        };
         if off <= self.cold {
             return;
         }
@@ -314,8 +322,9 @@ impl ScrollbackLog {
         self.grow_to(self.used + add as u64)
     }
 
-    /// Grow the mapping so byte offset `needed` fits: double, or the minimum
-    /// 64 KiB past the header.
+    /// Grow the mapping so byte offset `needed` fits.
+    ///
+    /// Double, or the minimum 64 KiB past the header.
     fn grow_to(&mut self, needed: u64) -> Result<()> {
         if needed <= self.map.len() as u64 {
             return Ok(());
@@ -333,17 +342,15 @@ impl ScrollbackLog {
 
     /// Persist the in-memory `count` to the header.
     fn sync_count(&mut self) {
-        self.map[COUNT_OFFSET..COUNT_OFFSET + 8]
-            .copy_from_slice(&self.count.to_le_bytes());
+        self.map[COUNT_OFFSET..COUNT_OFFSET + 8].copy_from_slice(&self.count.to_le_bytes());
     }
 
-    /// Write one `(seq, content)` record at `off`, advancing `off` past it.
+    /// Writes one `(seq, content)` record at `off`, advancing `off` past it.
     fn write_record(&mut self, off: &mut u64, seq: i64, content: &str) {
         let start = at(*off);
         let len = u32::try_from(content.len()).expect("line fits u32");
         self.map[start..start + 8].copy_from_slice(&seq.to_le_bytes());
-        self.map[start + 8..start + PREFIX]
-            .copy_from_slice(&len.to_le_bytes());
+        self.map[start + 8..start + PREFIX].copy_from_slice(&len.to_le_bytes());
         self.map[start + PREFIX..start + PREFIX + content.len()]
             .copy_from_slice(content.as_bytes());
         self.index.push(*off);
@@ -367,7 +374,7 @@ impl ScrollbackLog {
     }
 }
 
-/// Convert a file offset to `usize`; values are bounded by `map.len()`.
+/// Converts a file offset to `usize`; values are bounded by `map.len()`.
 #[must_use]
 fn at(v: u64) -> usize {
     usize::try_from(v).expect("value fits usize")

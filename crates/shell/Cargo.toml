@@ -1,0 +1,30 @@
+[package]
+name = "jetfish_shell"
+description = "Main/alt dual-buffer Screen + ScreenShared context."
+keywords = ["terminal", "screen"]
+categories = ["command-line-interface"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["kitty", "iterm2", "sixel", "simd"]
+simd = ["jetfish_protocol/simd", "vtty/simd-transcode"]
+kitty = ["jetfish_command/kitty", "jetfish_image/kitty"]
+iterm2 = ["jetfish_command/iterm2", "jetfish_image/iterm2"]
+sixel = ["jetfish_image/sixel"]
+
+[dependencies]
+jetfish_command.workspace = true
+jetfish_image = { workspace = true, features = ["simple"] }
+jetfish_protocol.workspace = true
+jetfish_color.workspace = true
+jetfish_geometry.workspace = true
+vtty.workspace = true
+
+compact_str.workspace = true
+glam.workspace = true
+
+[lints]
+workspace = true

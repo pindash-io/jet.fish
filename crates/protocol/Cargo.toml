@@ -1,6 +1,8 @@
 [package]
 name = "jetfish_protocol"
-description = "Protocol primitives: SGR attributes and spans, the cell-width model, geometry, and the palette."
+description = "Screen-agnostic primitives: span/cell-width model, text helpers, hashing."
+keywords = ["terminal", "span", "width"]
+categories = ["text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,25 +11,24 @@ license.workspace = true
 [features]
 default = ["simd"]
 simd = ["vtty_width/simd", "vtty/simd-transcode"]
-hotpath = ["dep:hotpath"]
 
 [dependencies]
+jetfish_style.workspace = true
 vtty.workspace = true
 vtty_width.workspace = true
 
+glam.workspace = true
+
 bitflags.workspace = true
-color.workspace = true
 compact_str = { workspace = true, features = ["serde"] }
 foldhash.workspace = true
-glam.workspace = true
 hashbrown.workspace = true
 memchr.workspace = true
-rustix.workspace = true
 serde.workspace = true
 smallvec.workspace = true
 snafu.workspace = true
 
-hotpath = { workspace = true, optional = true }
+rustix.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

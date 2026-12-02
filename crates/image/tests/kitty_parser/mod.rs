@@ -35,9 +35,15 @@ fn kitty_file_transmission_decodes() {
     let payload = format!("a=T,f=32,t=t,i=1,s=2,v=2;{b64}");
 
     let mut parser = KittyParser::default();
-    let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
+    let ctx = ImageCtx {
+        cursor_col: 1,
+        cursor_row: 1,
+        screen_start: 0,
+    };
     match parser.parse(payload.as_bytes(), b'G', ctx) {
-        ParseOutcome::Handled(ParsedImage { image: Some(img), .. }) => {
+        ParseOutcome::Handled(ParsedImage {
+            image: Some(img), ..
+        }) => {
             assert_eq!(img.size, UVec2::new(2, 2));
             assert_eq!(img.pixels.as_ref(), &rgba[..]);
         }

@@ -31,9 +31,7 @@ pub enum Error {
 /// The protocol crate's `Result` alias.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-impl<'a, T: ?Sized> From<std::sync::PoisonError<std::sync::MutexGuard<'a, T>>>
-    for Error
-{
+impl<'a, T: ?Sized> From<std::sync::PoisonError<std::sync::MutexGuard<'a, T>>> for Error {
     fn from(_: std::sync::PoisonError<std::sync::MutexGuard<'a, T>>) -> Self {
         Self::Poisoned
     }

@@ -1,14 +1,17 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Kitty payload decoding: base64 → raw RGB/RGBA or PNG.
+//! Kitty payload decoding.
+//!
+//! Base64 → raw RGB/RGBA or PNG.
 
 use compact_str::CompactString;
 
 use crate::MAX_IMAGE_PAYLOAD;
 
-/// Decode kitty image data to RGBA pixels: base64 → raw RGB/RGBA (f=24/32) or
-/// PNG (f=100).
+/// Decode kitty image data to RGBA pixels.
+///
+/// Base64 → raw RGB/RGBA (f=24/32) or PNG (f=100).
 #[must_use]
 pub fn decode_kitty_rgba(
     data: &[u8],
@@ -19,8 +22,11 @@ pub fn decode_kitty_rgba(
 ) -> Option<(u32, u32, Vec<u8>)> {
     use bases::Base64;
     let decoded = Base64::decode(data).ok()?;
-    let decoded =
-        if compressed { zlib_decompress(&decoded)? } else { decoded };
+    let decoded = if compressed {
+        zlib_decompress(&decoded)?
+    } else {
+        decoded
+    };
     decode_kitty_raw(&decoded, format, width, height)
 }
 
@@ -67,7 +73,9 @@ pub fn decode_kitty_raw(
     Some(decoded)
 }
 
-/// Decode a kitty image by file path: the payload is the base64-encoded path.
+/// Decode a kitty image by file path.
+///
+/// The payload is the base64-encoded path.
 #[must_use]
 pub fn decode_kitty_file(
     data: &[u8],
@@ -86,7 +94,9 @@ pub fn decode_kitty_file(
 fn zlib_decompress(bytes: &[u8]) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let mut out = Vec::new();
-    flate2::read::ZlibDecoder::new(bytes).read_to_end(&mut out).ok()?;
+    flate2::read::ZlibDecoder::new(bytes)
+        .read_to_end(&mut out)
+        .ok()?;
     Some(out)
 }
 
@@ -104,10 +114,17 @@ pub(super) fn crop_rgba(
     if x >= w || y >= h || rgba.is_empty() {
         return (0, 0, Vec::new());
     }
-    let cw = if cw == 0 || x.saturating_add(cw) > w { w - x } else { cw };
-    let ch = if ch == 0 || y.saturating_add(ch) > h { h - y } else { ch };
-    let (w, x, y, cw, ch) =
-        (w as usize, x as usize, y as usize, cw as usize, ch as usize);
+    let cw = if cw == 0 || x.saturating_add(cw) > w {
+        w - x
+    } else {
+        cw
+    };
+    let ch = if ch == 0 || y.saturating_add(ch) > h {
+        h - y
+    } else {
+        ch
+    };
+    let (w, x, y, cw, ch) = (w as usize, x as usize, y as usize, cw as usize, ch as usize);
     let mut out = Vec::with_capacity(cw.saturating_mul(ch).saturating_mul(4));
     for row in y..y + ch {
         let start = (row * w + x) * 4;

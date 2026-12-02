@@ -11,8 +11,7 @@ const FILE: &str = "log.bin";
 /// A fresh archive in a unique temp dir, plus the dir for cleanup.
 /// Reopen the archive at `dir.join(file)`.
 fn temp_log(name: &str) -> (ScrollbackLog, PathBuf) {
-    let dir = std::env::temp_dir()
-        .join(format!("jetfish-mmap-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jetfish-mmap-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(FILE);
     let _ = std::fs::remove_file(&path);
@@ -68,7 +67,8 @@ fn append_head_retained_caps_the_archive_but_advances_the_offset() {
 
     // Unlimited: everything is kept, continuing the global sequence.
     let mut seq = 5_i64;
-    log.append_head_retained("x\ny\nz", &mut seq, i64::MAX).unwrap();
+    log.append_head_retained("x\ny\nz", &mut seq, i64::MAX)
+        .unwrap();
     assert_eq!(log.fetch_range(5, 8), ["x", "y", "z"]);
     assert_eq!(seq, 8);
 
@@ -187,7 +187,8 @@ fn clear_then_append_reopens_consistently() {
 #[test]
 fn mark_cold_before_advances_watermark() {
     let (mut log, dir) = temp_log("cold");
-    log.insert_batch(&[(10, "a"), (11, "bb"), (12, "ccc")]).unwrap();
+    log.insert_batch(&[(10, "a"), (11, "bb"), (12, "ccc")])
+        .unwrap();
     assert_eq!(log.cold_offset(), 0);
 
     // Mark everything before seq 12 cold: the watermark lands on the

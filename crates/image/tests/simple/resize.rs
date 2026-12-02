@@ -39,14 +39,14 @@ fn wide_image_scales_to_max_width() {
     assert_eq!(&out[4..], &[0, 255, 0, 255]);
 }
 
-/// Transparent pixels must not smear colour into an opaque neighbour.
+/// Transparent pixels must not smear color into an opaque neighbour.
 #[test]
 fn transparent_pixels_do_not_smear() {
     // 2×1: fully-transparent red next to opaque white.
     let px = [255, 0, 0, 0, 255, 255, 255, 255];
     let (out, w, h) = scale_down_rgba(&px, 2, 1, 1, 1).expect("must scale");
     assert_eq!((w, h), (1, 1));
-    // Alpha-weighted colour = white (the transparent red contributes 0).
+    // Alpha-weighted color = white (the transparent red contributes 0).
     assert_eq!(&out[..3], &[255, 255, 255]);
     assert_eq!(out[3], 127); // (0 + 255) / 2
 }
@@ -85,16 +85,8 @@ fn simd_matches_scalar_reference() {
             }
             let oidx = ((dy * nw + dx) * 4) as usize;
             assert_eq!(out[oidx], (acc[0] / count) as u8, "r at ({dx},{dy})");
-            assert_eq!(
-                out[oidx + 1],
-                (acc[1] / count) as u8,
-                "g at ({dx},{dy})"
-            );
-            assert_eq!(
-                out[oidx + 2],
-                (acc[2] / count) as u8,
-                "b at ({dx},{dy})"
-            );
+            assert_eq!(out[oidx + 1], (acc[1] / count) as u8, "g at ({dx},{dy})");
+            assert_eq!(out[oidx + 2], (acc[2] / count) as u8, "b at ({dx},{dy})");
             assert_eq!(out[oidx + 3], 255, "a at ({dx},{dy})");
         }
     }
