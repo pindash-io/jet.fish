@@ -1,183 +1,69 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! PTY / layout logging, gated by `JETFISH_LOG`, plus the fastrace span
-//! plumbing. Log lines flow through the [`log`] facade; spans through
-//! [`Trace::begin`].
-//!
-//! - `JETFISH_LOG=1`              -> logs to stderr.
-//! - `JETFISH_LOG=/path/to/file`  -> logs to that file (created/truncated).
-//! - unset / empty / `0`          -> disabled.
+//! The logger installer, the span reporter, the root-span guard, and
+//! [`escape_bytes`].
 
 use std::fmt::Write as _;
-use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
 
 use compact_str::CompactString;
+use fastrace::collector::{Config, ConsoleReporter};
+use logforth::bridge::log::LogBridge;
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
-static WRITER: OnceLock<Mutex<Box<dyn Write + Send>>> = OnceLock::new();
-static START: OnceLock<Instant> = OnceLock::new();
+/// Installs the logger and the span reporter.
+///
+/// A second call is a no-op (the global logger and the span reporter are
+/// already installed).
+pub fn init() {
+    fastrace::set_reporter(ConsoleReporter, Config::default());
 
-/// The `JETFISH_LOG` line sink.
-#[derive(Debug)]
-pub struct Log;
+    let rustlog = logforth::filter::rustlog::RustLogFilterBuilder::from_default_env()
+        .expect("invalid RUST_LOG")
+        .build();
 
-impl Log {
-    /// Initialize the sink from `JETFISH_LOG` (idempotent). Also hands
-    /// fastrace the reporter, so spans land in the same sink.
-    pub fn init() {
-        let raw = std::env::var("JETFISH_LOG").unwrap_or_default();
-        let enabled = !raw.is_empty() && raw != "0";
-        ENABLED.store(enabled, Ordering::Relaxed);
-        if !enabled {
-            return;
-        }
+    let logger = logforth::builder()
+        .filter(rustlog)
+        .append(
+            logforth::append::WithContext::new(logforth::append::Stderr::new())
+                .context(logforth::context::fastrace::FastraceContext::new()),
+        )
+        .append(logforth::append::fastrace::FastraceEvent::new())
+        .build();
 
-        let _ = log::set_logger(&SinkLogger);
-        log::set_max_level(log::LevelFilter::Trace);
-        START.get_or_init(Instant::now);
-        let writer: Box<dyn Write + Send> = if raw == "1" {
-            Box::new(std::io::stderr())
-        } else {
-            match std::fs::File::create(&raw) {
-                Ok(f) => {
-                    println!("jetfish log: writing to {raw}");
-                    Box::new(std::io::BufWriter::new(f))
-                }
-                Err(e) => {
-                    println!(
-                        "jetfish log: cannot open {raw}: {e}; falling back to \
-                         stderr"
-                    );
-                    Box::new(std::io::stderr())
-                }
-            }
-        };
-        let _ = WRITER.set(Mutex::new(writer));
-
-        fastrace::set_reporter(
-            Reporter,
-            fastrace::collector::Config::default()
-                .report_interval(std::time::Duration::from_millis(50)),
-        );
-    }
-
-    /// Whether logging is active.
-    #[inline]
-    #[must_use]
-    pub fn enabled() -> bool {
-        ENABLED.load(Ordering::Relaxed)
-    }
-
-    /// Report every collected span before the process exits. Without it the
-    /// last `report_interval` of spans never reaches the sink.
-    pub fn flush() {
-        if Self::enabled() {
-            fastrace::flush();
-        }
-    }
-
-    /// Writes one line; no-op unless logging is on.
-    #[inline]
-    fn line(scope: &str, msg: &str) {
-        if Self::enabled()
-            && let Some(w) = WRITER.get()
-            && let Ok(mut w) = w.lock()
-        {
-            let _ = writeln!(w, "[{:>8}ms] {scope} {msg}", elapsed_ms());
-            let _ = w.flush();
-        }
-    }
+    let _ = LogBridge::new(logger).try_install();
 }
 
-/// The [`log`] facade sink: writes every record as a line, gated by
-/// `JETFISH_LOG`.
-struct SinkLogger;
-
-impl log::Log for SinkLogger {
-    fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
-        Log::enabled()
-    }
-
-    fn log(&self, record: &log::Record<'_>) {
-        if Log::enabled() {
-            Log::line(record.target(), &record.args().to_string());
-        }
-    }
-
-    fn flush(&self) {}
+/// Reports every collected span before the process exits.
+///
+/// Without it, the last report cycle of spans never reaches the reporter.
+pub fn flush() {
+    fastrace::flush();
 }
 
-/// A root-span guard, reported on drop. Type-erased because
-/// `fastrace::LocalParentGuard` is not nameable.
-#[allow(
-    missing_debug_implementations,
-    reason = "the guard wraps a type-erased fastrace span"
-)]
+/// A root-span guard, reported on drop.
+#[expect(missing_debug_implementations, reason = "`LocalParentGuard` is not `Debug`")]
 pub struct TraceFrame {
-    _guard: Option<Box<dyn std::any::Any>>,
-    _root: Option<fastrace::Span>,
+    _guard: fastrace::local::LocalParentGuard,
+    _root: fastrace::Span,
 }
 
 impl TraceFrame {
-    /// Begin a root span for one frame; no-op when tracing is off.
+    /// Begins a root span for one frame.
     #[must_use]
     pub fn new(name: &'static str) -> Self {
-        if !Log::enabled() {
-            return Self {
-                _guard: None,
-                _root: None,
-            };
-        }
         let root = fastrace::Span::root(name, fastrace::prelude::SpanContext::random());
         let guard = root.set_local_parent();
         Self {
             // `_guard` is declared first so it drops before `_root` (struct
             // fields drop in declaration order), popping the local parent
             // before the root span finishes.
-            _guard: Some(Box::new(guard)),
-            _root: Some(root),
+            _guard: guard,
+            _root: root,
         }
     }
 }
 
-/// The fastrace reporter.
-///
-/// Spans and their events become log lines.
-struct Reporter;
-
-impl fastrace::collector::Reporter for Reporter {
-    fn report(&mut self, spans: Vec<fastrace::collector::SpanRecord>) {
-        if !Log::enabled() {
-            return;
-        }
-        for span in &spans {
-            let dur_ms = span.duration_ns as f64 / 1_000_000.0;
-            let mut line = format!("span {} dur={dur_ms:.2}ms", span.name);
-            for (k, v) in &span.properties {
-                let _ = write!(line, " {k}={v}");
-            }
-            Log::line("trace", &line);
-            for ev in &span.events {
-                let mut eline = format!("  event {}", ev.name);
-                for (k, v) in &ev.properties {
-                    let _ = write!(eline, " {k}={v}");
-                }
-                Log::line("trace", &eline);
-            }
-        }
-    }
-}
-
-/// Milliseconds since logging was first enabled.
-fn elapsed_ms() -> u128 {
-    START.get_or_init(Instant::now).elapsed().as_millis()
-}
-
-/// Render a byte slice as a compact, printable/escaped string.
+/// Renders a byte slice as a compact, printable or escaped string.
 #[must_use]
 #[inline]
 pub fn escape_bytes(bytes: &[u8]) -> CompactString {
@@ -198,4 +84,44 @@ pub fn escape_bytes(bytes: &[u8]) -> CompactString {
         }
     }
     s.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn printable_ascii_passes_through() {
+        assert_eq!(escape_bytes(b"abc 123 ~").as_str(), "abc 123 ~");
+    }
+
+    #[test]
+    fn control_bytes_get_their_short_forms() {
+        // The four a terminal log has to stay greppable: a raw `ESC` would
+        // swallow the rest of the line in any terminal that renders it.
+        assert_eq!(escape_bytes(b"\x1b[0m").as_str(), "\\x1b[0m");
+        assert_eq!(escape_bytes(b"\r\n\t\x07\0").as_str(), "\\r\\n\\t\\a\\0");
+    }
+
+    #[test]
+    fn a_backslash_is_escaped_so_the_output_round_trips() {
+        assert_eq!(escape_bytes(b"\\\\").as_str(), "\\\\\\\\");
+    }
+
+    #[test]
+    fn other_bytes_become_hex() {
+        assert_eq!(escape_bytes(&[0xff, 0x80, 0x01]).as_str(), "\\xff\\x80\\x01");
+    }
+
+    #[test]
+    fn multibyte_text_escapes_per_byte() {
+        // "é" is two UTF-8 bytes; the escape is per byte, so the log stays
+        // ASCII and a reader can still see the raw payload.
+        assert_eq!(escape_bytes("é".as_bytes()).as_str(), "\\xc3\\xa9");
+    }
+
+    #[test]
+    fn empty_input_stays_empty() {
+        assert_eq!(escape_bytes(b"").as_str(), "");
+    }
 }
