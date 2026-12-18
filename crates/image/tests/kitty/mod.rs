@@ -7,7 +7,7 @@ use bases::Base64;
 use glam::{USizeVec2, UVec2};
 
 use super::KittyParser;
-use super::{decode_kitty_rgba, parse_kitty_meta};
+use super::{KittyMeta, decode_kitty_rgba};
 use crate::parser::{ImageCtx, ImageParser, ParseOutcome, ParsedImage};
 
 #[test]
@@ -24,17 +24,17 @@ fn u1_materializes_a_virtual_placement() {
 
     // `a=t` transmits a 2×2 RGBA image id 1.
     let transmit = format!("a=t,f=32,s=2,v=2,i=1;{b64}");
-    assert!(matches!(
+    core::assert_matches!(
         parser.parse(transmit.as_bytes(), b'G', ctx),
         ParseOutcome::Handled(_)
-    ));
+    );
 
     // `a=p,U=1` registers a virtual placement id 7 with a 4×2 box.
     let place = "a=p,U=1,i=1,p=7,c=4,r=2,z=-1;";
-    assert!(matches!(
+    core::assert_matches!(
         parser.parse(place.as_bytes(), b'G', ctx),
         ParseOutcome::Handled(_)
-    ));
+    );
 
     let img = parser
         .materialize_placeholder(1, 7, USizeVec2::new(3, 5))
@@ -98,8 +98,7 @@ fn capability_query_acks_in_kitty_format() {
 #[test]
 fn parses_header_fields() {
     // `a=t` transmits (stores) only, with the full header field set.
-    let (meta, data) = parse_kitty_meta(b"a=t,f=24,s=10,v=10,i=42,p=7,C=1,X=3,Y=4,z=-1;").unwrap();
-    assert!(data.is_empty());
+    let meta = KittyMeta::new(b"a=t,f=24,s=10,v=10,i=42,p=7,C=1,X=3,Y=4,z=-1");
     assert_eq!(meta.id, 42);
     assert_eq!(meta.action, 't');
     assert_eq!(meta.size, UVec2::new(10, 10));
@@ -111,7 +110,7 @@ fn parses_header_fields() {
     assert!(!meta.unicode_placeholder);
 
     // U=1 selects the Unicode placeholder placement model.
-    let (meta, _) = parse_kitty_meta(b"a=T,f=32,s=1,v=1,U=1;").unwrap();
+    let meta = KittyMeta::new(b"a=T,f=32,s=1,v=1,U=1");
     assert!(meta.unicode_placeholder);
 }
 
@@ -119,7 +118,7 @@ fn parses_header_fields() {
 fn parses_cell_dimensions() {
     // jcode (and other clients) send cell dimensions `c=`/`r=` instead of
     // pixel dimensions `s=`/`v=`. Both forms must parse.
-    let (meta, _) = parse_kitty_meta(b"a=T,f=100,c=40,r=12,m=0;").unwrap();
+    let meta = KittyMeta::new(b"a=T,f=100,c=40,r=12,m=0");
     assert_eq!(meta.cell_size, UVec2::new(40, 12));
     assert_eq!(meta.size, UVec2::ZERO);
 }
@@ -138,7 +137,7 @@ fn decodes_raw_rgba() {
 
 #[test]
 fn decodes_raw_rgb_expands_alpha() {
-    // f=24 has no alpha channel → α becomes 255.
+    // f=24 has no alpha channel: α becomes 255.
     let rgb = [255_u8, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
     let b64 = Base64::encode(&rgb);
     let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 24, 2, 2, false).unwrap();

@@ -1,15 +1,18 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Image resizing for the host's fixed-size texture uploads.
+//! Box-filter image resizing in simd, for the host's fixed-size texture
+//! uploads.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
 
-use fearless_simd::{Level, Simd};
-use fearless_simd::{dispatch, prelude::*, u32x4};
+use vtty_simd::fearless_simd::prelude::*;
+use vtty_simd::fearless_simd::{Simd, u8x16, u32x4};
+use vtty_simd::{Scanner, dispatch};
 
-/// Box-filter downscale of RGBA pixels to fit `max_w × max_h`, preserving
-/// aspect; alpha averages premultiplied. `None` when it already fits.
+/// Downscales RGBA pixels with a box filter to fit `max_w × max_h`,
+/// preserving aspect; alpha averages premultiplied. `None`
+/// when it already fits.
 #[must_use]
 pub fn scale_down_rgba(
     pixels: &[u8],
@@ -18,22 +21,16 @@ pub fn scale_down_rgba(
     max_w: u32,
     max_h: u32,
 ) -> Option<(Arc<[u8]>, u32, u32)> {
-    let (w, h, nw, nh) = crate::scale_fit(width, height, max_w, max_h)?;
+    let (w, h, nw, nh) = crate::decode::scale_fit(width, height, max_w, max_h)?;
     let mut out = vec![0_u8; (nw * nh * 4) as usize];
-    let level = Level::try_detect().unwrap_or_else(Level::baseline);
-    dispatch!(level, simd => scale_simd(simd, pixels, w, h, nw, nh, &mut out));
+    dispatch!(Scanner::DEFAULT.level, simd => scale_simd(simd, pixels, w, h, nw, nh, &mut out));
     Some((Arc::from(out), nw, nh))
 }
 
-/// One box-summed output pixel.
-///
-/// Average the premultiplied RGBA over the source box `[sx0..sx1) ×
-/// [sy0..sy1)` (four pixels per simd lane).
+/// Box-summed downscale: for every output pixel, averages the premultiplied
+/// RGBA over the source box `[sx0..sx1) × [sy0..sy1)`, four pixels per simd
+/// lane.
 #[inline(always)]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the SIMD box bounds form one cohesive call"
-)]
 fn scale_simd<S: Simd>(
     simd: S,
     pixels: &[u8],
@@ -43,7 +40,7 @@ fn scale_simd<S: Simd>(
     nh: u32,
     out: &mut [u8],
 ) {
-    let mask = u32x4::splat(simd, 0xFF);
+    let mask = u32x4::splat(simd, 0xff);
     for dy in 0..nh {
         let sy0 = dy * height / nh;
         let sy1 = (dy + 1) * height / nh;
@@ -53,44 +50,18 @@ fn scale_simd<S: Simd>(
             // Premultiplied channel sums. The four u32 lanes accumulate
             // four independent pixels; the scalar tail covers the rest.
             let mut r = u32x4::splat(simd, 0);
-            let mut g = u32x4::splat(simd, 0);
-            let mut b = u32x4::splat(simd, 0);
-            let mut a = u32x4::splat(simd, 0);
+            let mut g = r;
+            let mut b = r;
+            let mut a = r;
             let mut tail = [0_u64; 4];
             for sy in sy0..sy1 {
                 let row = &pixels[(sy * width) as usize * 4..];
                 let mut sx = sx0;
                 while sx + 4 <= sx1 {
                     let base = sx as usize * 4;
-                    let px = u32x4::simd_from(
-                        simd,
-                        [
-                            u32::from_le_bytes([
-                                row[base],
-                                row[base + 1],
-                                row[base + 2],
-                                row[base + 3],
-                            ]),
-                            u32::from_le_bytes([
-                                row[base + 4],
-                                row[base + 5],
-                                row[base + 6],
-                                row[base + 7],
-                            ]),
-                            u32::from_le_bytes([
-                                row[base + 8],
-                                row[base + 9],
-                                row[base + 10],
-                                row[base + 11],
-                            ]),
-                            u32::from_le_bytes([
-                                row[base + 12],
-                                row[base + 13],
-                                row[base + 14],
-                                row[base + 15],
-                            ]),
-                        ],
-                    );
+                    // One 16-byte load of four packed RGBA pixels, bitcast
+                    // to four u32 lanes (little-endian RGBA).
+                    let px = u8x16::from_slice(simd, &row[base..base + 16]).bitcast::<u32x4<S>>();
                     let alpha = (px >> 24) & mask;
                     r += (px & mask) * alpha;
                     g += ((px >> 8) & mask) * alpha;
@@ -123,5 +94,95 @@ fn scale_simd<S: Simd>(
 }
 
 #[cfg(test)]
-#[path = "../../tests/simple/resize.rs"]
-mod tests;
+mod tests {
+    use super::scale_down_rgba;
+
+    /// 2×2 image downscaled to fit 1×1 halves each axis.
+    #[test]
+    fn scales_down_and_averages_rgba() {
+        // 2×2 opaque: red, green / blue, white.
+        let px = [
+            255, 0, 0, 255, //
+            0, 255, 0, 255, //
+            0, 0, 255, 255, //
+            255, 255, 255, 255,
+        ];
+        let (out, w, h) = scale_down_rgba(&px, 2, 2, 1, 1).expect("must scale");
+        assert_eq!((w, h), (1, 1));
+        // Average of the four corners = (127, 127, 127) (integer 510/4).
+        assert_eq!(&out[..3], &[127, 127, 127]);
+        assert_eq!(out[3], 255);
+    }
+
+    /// Already-fitting images return `None` (no resize).
+    #[test]
+    fn fits_images_are_untouched() {
+        let px = [1, 2, 3, 4];
+        assert!(scale_down_rgba(&px, 1, 1, 512, 512).is_none());
+    }
+
+    /// Wide image scales by width; the aspect ratio is preserved.
+    #[test]
+    fn wide_image_scales_to_max_width() {
+        // 4×2 opaque green.
+        let px = [0, 255, 0, 255].repeat(4 * 2);
+        let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
+        assert_eq!((w, h), (2, 1));
+        // Both output pixels average the whole green row: opaque green.
+        assert_eq!(&out[..4], &[0, 255, 0, 255]);
+        assert_eq!(&out[4..], &[0, 255, 0, 255]);
+    }
+
+    /// Transparent pixels must not smear color into an opaque neighbour.
+    #[test]
+    fn transparent_pixels_do_not_smear() {
+        // 2×1: fully-transparent red next to opaque white.
+        let px = [255, 0, 0, 0, 255, 255, 255, 255];
+        let (out, w, h) = scale_down_rgba(&px, 2, 1, 1, 1).expect("must scale");
+        assert_eq!((w, h), (1, 1));
+        // Alpha-weighted color = white (the transparent red contributes 0).
+        assert_eq!(&out[..3], &[255, 255, 255]);
+        assert_eq!(out[3], 127); // (0 + 255) / 2
+    }
+
+    /// Simd path (a multi-row, non-4-multiple box) must match a naive
+    /// scalar reference on an odd-sized downscale.
+    #[test]
+    fn simd_matches_scalar_reference() {
+        let (w, h) = (7_u32, 5_u32);
+        let mut px = vec![0_u8; (w * h * 4) as usize];
+        for i in 0..(w * h) as usize {
+            px[i * 4] = (i as u8).wrapping_mul(37);
+            px[i * 4 + 1] = (i as u8).wrapping_mul(91);
+            px[i * 4 + 2] = (i as u8).wrapping_mul(13);
+            px[i * 4 + 3] = 255;
+        }
+        let (out, nw, nh) = scale_down_rgba(&px, w, h, 3, 2).expect("must scale");
+        assert_eq!((nw, nh), (2, 2));
+        // Naive box-filter reference (straight alpha, all opaque).
+        for dy in 0..nh {
+            let sy0 = dy * h / nh;
+            let sy1 = (dy + 1) * h / nh;
+            for dx in 0..nw {
+                let sx0 = dx * w / nw;
+                let sx1 = (dx + 1) * w / nw;
+                let mut acc = [0_u64; 3];
+                let mut count = 0_u64;
+                for sy in sy0..sy1 {
+                    for sx in sx0..sx1 {
+                        let idx = ((sy * w + sx) * 4) as usize;
+                        acc[0] += u64::from(px[idx]);
+                        acc[1] += u64::from(px[idx + 1]);
+                        acc[2] += u64::from(px[idx + 2]);
+                        count += 1;
+                    }
+                }
+                let oidx = ((dy * nw + dx) * 4) as usize;
+                assert_eq!(out[oidx], (acc[0] / count) as u8, "r at ({dx},{dy})");
+                assert_eq!(out[oidx + 1], (acc[1] / count) as u8, "g at ({dx},{dy})");
+                assert_eq!(out[oidx + 2], (acc[2] / count) as u8, "b at ({dx},{dy})");
+                assert_eq!(out[oidx + 3], 255, "a at ({dx},{dy})");
+            }
+        }
+    }
+}

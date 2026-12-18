@@ -7,12 +7,11 @@ mod decode;
 mod meta;
 mod parser;
 
-pub use decode::{decode_kitty_file, decode_kitty_raw, decode_kitty_rgba};
-pub use meta::parse_kitty_meta;
+#[cfg(feature = "std")]
+pub use decode::decode_kitty_file;
+pub use decode::{decode_kitty_raw, decode_kitty_rgba};
 pub use meta::{KittyImage, KittyMeta};
-pub use parser::KittyParser;
-pub use parser::place_kitty;
+pub use parser::{KittyParser, place_kitty};
 
 #[cfg(test)]
-#[path = "../../tests/kitty/mod.rs"]
 mod tests;

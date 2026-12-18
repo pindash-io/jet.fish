@@ -1,32 +1,38 @@
 [package]
 name = "jetfish_image"
-description = "Image protocol decoders: Sixel, kitty graphics, iTerm2."
-keywords = ["sixel", "kitty", "terminal"]
-categories = ["parsing"]
+description = "Sixel, kitty graphics, and iTerm2 inline image decoders."
+keywords = ["image", "iterm2", "kitty", "sixel", "terminal"]
+categories = ["graphics", "no-std", "parsing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
-default = ["kitty", "iterm2", "sixel", "simple"]
-kitty = ["dep:bases", "dep:flate2", "dep:hashbrown"]
+default = ["std", "kitty", "iterm2", "sixel", "simple"]
+std = []
+kitty = ["dep:bases", "dep:compact_str", "dep:hashbrown", "dep:miniz_oxide"]
 iterm2 = ["dep:bases", "dep:compact_str"]
-sixel = ["dep:fearless_simd"]
-simple = ["dep:png", "dep:fearless_simd"]
-png = ["dep:image", "image/png"]
-jpeg = ["dep:image", "image/jpeg"]
-gif = ["dep:image", "image/gif"]
-webp = ["dep:image", "image/webp"]
+sixel = ["dep:vtty_simd", "dep:color", "vtty_simd/simd"]
+simple = ["std", "dep:png", "dep:vtty_simd", "vtty_simd/simd"]
+png = ["std", "dep:image", "image/png"]
+jpeg = ["std", "dep:image", "image/jpeg"]
+gif = ["std", "dep:image", "image/gif"]
+webp = ["std", "dep:image", "image/webp"]
 
 [dependencies]
-fearless_simd = { workspace = true, optional = true }
+vtty_simd = { workspace = true, optional = true }
+
 glam.workspace = true
 hashbrown = { workspace = true, optional = true }
-
 bases = { workspace = true, optional = true }
+color = { workspace = true, optional = true }
 compact_str = { workspace = true, optional = true }
-flate2 = { workspace = true, optional = true }
+miniz_oxide = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
 
