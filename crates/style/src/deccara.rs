@@ -1,31 +1,24 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DECCARA / DECRARA rectangle attribute ops (DEC STD 070). [`rect_attr_mask`]
-//! normalizes the SGR params; [`apply_rect_flags`] applies them to span flags.
+//! `DECCARA` / `DECRARA` rectangle attribute ops, per DEC STD 070.
+//! [`rect_attr_mask`] normalizes the `SGR` params; [`apply_rect_flags`]
+//! applies them to span flags.
 
 use vtty::SgrFlags;
 
-/// The four DECCARA/DECRARA attributes (bold, underline, blink, reverse):
-/// the same bits as [`SgrFlags`].
-const ATTR_ALL: SgrFlags = SgrFlags::from_bits_retain(
-    SgrFlags::BOLD.bits()
-        | SgrFlags::UNDERLINE.bits()
-        | SgrFlags::BLINK.bits()
-        | SgrFlags::INVERSE.bits(),
-);
+/// The four `DECCARA`/`DECRARA` attributes (bold, underline, blink, reverse),
+/// matching the [`SgrFlags`] bits.
+const ATTR_ALL: SgrFlags =
+    SgrFlags::BOLD.union(SgrFlags::UNDERLINE).union(SgrFlags::BLINK).union(SgrFlags::INVERSE);
 
-/// DECCARA/DECRARA: normalize the SGR params into `(mask, value)`, `None` for
-/// a no-op.
+/// Normalizes `DECCARA`/`DECRARA` `SGR` params into `(mask, value)`,
+/// or `None` for a no-op.
 #[must_use]
 pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFlags)> {
     if attrs.is_empty() {
-        // DECCARA: clear all four; DECRARA: no-op.
-        return if set {
-            Some((ATTR_ALL, SgrFlags::DEFAULT))
-        } else {
-            None
-        };
+        // `DECCARA`: clear all four; `DECRARA`: no-op.
+        return if set { Some((ATTR_ALL, SgrFlags::DEFAULT)) } else { None };
     }
     let mut mask = SgrFlags::DEFAULT;
     let mut value = SgrFlags::DEFAULT;
@@ -36,11 +29,11 @@ pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFl
         i += 1;
         if a == 0 {
             if set {
-                // SGR 0 clears all four.
+                // `SGR 0` clears all four.
                 mask = ATTR_ALL;
                 value = SgrFlags::DEFAULT;
             } else {
-                // DECRARA 0 toggles all four.
+                // `DECRARA` 0 toggles all four.
                 mask = mask.union(ATTR_ALL);
             }
             any = true;
@@ -55,7 +48,7 @@ pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFl
             (true, 24) => (SgrFlags::UNDERLINE, false),
             (true, 25) => (SgrFlags::BLINK, false),
             (true, 27) => (SgrFlags::INVERSE, false),
-            // DECRARA ignores resets (vte: `DECRARA 3;23` == `DECRARA 3`).
+            // `DECRARA` ignores resets (vte: `DECRARA 3;23` == `DECRARA 3`).
             _ => continue,
         };
         mask = mask.union(flag);
@@ -74,7 +67,8 @@ pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFl
     None
 }
 
-/// DECCARA: set the masked flags to `value`; DECRARA: toggle them.
+/// `DECCARA` sets the masked flags to `value`; `DECRARA` toggles them.
+#[must_use]
 pub const fn apply_rect_flags(
     flags: SgrFlags,
     mask: SgrFlags,
@@ -89,5 +83,24 @@ pub const fn apply_rect_flags(
 }
 
 #[cfg(test)]
-#[path = "../tests/deccara/mod.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rect_attr_mask_normalizes_set_and_toggle() {
+        // `DECCARA` 1 (bold): mask bold, value bold.
+        assert_eq!(rect_attr_mask(&[1], true), Some((SgrFlags::BOLD, SgrFlags::BOLD)));
+        // `DECCARA` 22 (not bold): mask bold, value 0.
+        assert_eq!(rect_attr_mask(&[22], true), Some((SgrFlags::BOLD, SgrFlags::DEFAULT)));
+        // `DECCARA` empty: clear all four.
+        assert_eq!(rect_attr_mask(&[], true), Some((ATTR_ALL, SgrFlags::DEFAULT)));
+        // `DECCARA` 0: clear all four.
+        assert_eq!(rect_attr_mask(&[0], true), Some((ATTR_ALL, SgrFlags::DEFAULT)));
+        // `DECRARA` empty: no-op.
+        assert_eq!(rect_attr_mask(&[], false), None);
+        // `DECRARA` 0: toggle all four.
+        assert_eq!(rect_attr_mask(&[0], false), Some((ATTR_ALL, SgrFlags::DEFAULT)));
+        // `DECRARA` 1: toggle bold only (resets ignored).
+        assert_eq!(rect_attr_mask(&[1, 22], false), Some((SgrFlags::BOLD, SgrFlags::DEFAULT)));
+    }
+}
