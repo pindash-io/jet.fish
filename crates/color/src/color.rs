@@ -3,15 +3,17 @@
 
 //! ANSI / xterm color helpers.
 //!
-//! Wire formats (packing, `rgb:` parsing, OSC 10/11/4 replies) live in
-//! `vtty_core::color` and SGR resolution in [`jetfish_style`]; this module keeps
-//! the palette-side math.
+//! Keeps the palette-side math, wire formats (packing, `rgb:` parsing,
+//! `OSC 10/11/4` replies) live in `vtty_core::color`, and `SGR` resolution in
+//! [`jetfish_style`].
 
 use vtty::indexed_rgb;
 
-/// The standard xterm 256-color extension (16..=255).
-///
-/// The 6×6×6 cube plus a 24-step grayscale ramp.
+use super::cielab::{lab_to_rgb, lerp_lab, rgb_to_lab};
+
+/// Returns the standard xterm 256-color extension (16..=255), the 6×6×6 cube
+/// followed by a 24-step grayscale ramp.
+#[must_use]
 pub const fn standard_xterm_extended() -> [u32; 240] {
     let mut pal = [0_u32; 240];
     let mut i = 0;
@@ -22,12 +24,10 @@ pub const fn standard_xterm_extended() -> [u32; 240] {
     pal
 }
 
-/// Generate the full 256-color palette from a base16 theme; `bg`/`fg` anchor
+/// Generates the full 256-color palette from a base16 theme; `bg`/`fg` anchor
 /// the cube's two achromatic corners.
 #[must_use]
 pub fn generate_256_palette(base16: &[u32; 16], bg: u32, fg: u32, harmonious: bool) -> [u32; 256] {
-    use super::cielab::{lab_to_rgb, lerp_lab, rgb_to_lab};
-
     let mut base8_lab = [
         rgb_to_lab(bg),
         rgb_to_lab(base16[1]),
@@ -40,7 +40,7 @@ pub fn generate_256_palette(base16: &[u32; 16], bg: u32, fg: u32, harmonious: bo
     ];
 
     // Light themes (foreground darker than background) need their achromatic
-    // cube corners swapped so 16 → black and 231 → white.
+    // cube corners swapped so 16: black and 231: white.
     let is_light_theme = base8_lab[7][0] < base8_lab[0][0];
     if is_light_theme && !harmonious {
         base8_lab.swap(0, 7);
@@ -80,5 +80,27 @@ pub fn generate_256_palette(base16: &[u32; 16], bg: u32, fg: u32, harmonious: bo
 }
 
 #[cfg(test)]
-#[path = "../tests/palette/color.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    /// Locks the standard xterm extension to its known cube/grayscale values
+    /// (independent of `indexed_rgb`), so the two can never silently drift.
+    #[test]
+    fn extended_palette_is_standard_xterm() {
+        let ext = standard_xterm_extended();
+        // Cube corners: index 16 = (0,0,0), 21 = (0,0,5), 196 = (5,0,0).
+        assert_eq!(ext[0], 0x000000ff); // 16: black
+        assert_eq!(ext[5], 0x0000ffff); // 21: blue
+        assert_eq!(ext[180], 0xff0000ff); // 196: red
+        assert_eq!(ext[215], 0xffffffff); // 231: white
+        // Grayscale ramp: index 232 = 0x08, 255 = 0xee.
+        assert_eq!(ext[216], 0x080808ff); // 232
+        assert_eq!(ext[239], 0xeeeeeeff); // 255
+        // A mid-cube value: index 100 = (2,2,0), (135, 135, 0).
+        assert_eq!(ext[100 - 16], 0x878700ff); // 100
+        // And the whole extension is the `indexed_rgb` table (the dedup).
+        for (i, &v) in ext.iter().enumerate() {
+            assert_eq!(v, indexed_rgb((i + 16) as u8));
+        }
+    }
+}

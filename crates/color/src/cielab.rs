@@ -4,31 +4,30 @@
 //! CIELAB with a D65 reference white.
 
 use color::{Chromaticity, ColorSpace, ColorSpaceLayout, OpaqueColor, Srgb, XyzD65};
-
 use vtty::{rgba_to_u32, u32_to_array};
 
-/// CIE D65 white point (standard 2° observer).
+/// The X tristimulus of the CIE D65 white point (standard 2° observer).
 const XN: f32 = 0.95047;
+/// The Z tristimulus of the CIE D65 white point (standard 2° observer).
 const ZN: f32 = 1.08883;
 
-/// `(6/29)³`: the CIELAB linear/knee threshold.
+/// The cube of the CIELAB knee, `(6/29)³`: above it the companding is cubic.
 const DELTA3: f32 = 216.0 / 24389.0;
+/// The CIELAB knee, `6/29`.
 const DELTA: f32 = 6.0 / 29.0;
 
-/// CIELAB (L\*a\*b\*) color space.
+/// The CIELAB (L\*a\*b\*) color space.
 #[derive(Clone, Copy, Debug)]
 pub struct Cielab;
 
 impl ColorSpace for Cielab {
     const LAYOUT: ColorSpaceLayout = ColorSpaceLayout::Rectangular;
 
-    /// CIELAB is referenced against D65, like sRGB.
-    ///
-    /// Explicit rather than the trait default, so `_absolute` conversions
-    /// stay consistent.
+    /// CIELAB is referenced against D65, like sRGB; explicit rather than
+    /// the trait default, so `_absolute` conversions stay consistent.
     const WHITE_POINT: Chromaticity = Chromaticity::D65;
 
-    /// Lab white: `L = 100`, `a = b = 0`.
+    /// The Lab white point, `L = 100`, `a = b = 0`.
     const WHITE_COMPONENTS: [f32; 3] = [100.0, 0.0, 0.0];
 
     fn to_linear_srgb([l, a, b]: [f32; 3]) -> [f32; 3] {
@@ -56,51 +55,67 @@ impl ColorSpace for Cielab {
     }
 }
 
-/// sRGB `0xRRGGBB` → CIELAB D65 `[L, a, b]`.
+/// Converts sRGB `0xRRGGBB` to CIELAB D65 `[L, a, b]`.
 #[inline]
 pub(crate) fn rgb_to_lab(rgb: u32) -> [f32; 3] {
     let [r, g, b] = u32_to_array(rgb);
-    OpaqueColor::<Srgb>::from_rgb8(r, g, b)
-        .convert::<Cielab>()
-        .components
+    OpaqueColor::<Srgb>::from_rgb8(r, g, b).convert::<Cielab>().components
 }
 
-/// CIELAB D65 `[L, a, b]` → sRGB `0xRRGGBBAA`.
+/// Converts CIELAB D65 `[L, a, b]` to sRGB `0xRRGGBBAA`.
 #[inline]
 pub(crate) fn lab_to_rgb(lab: [f32; 3]) -> u32 {
     let [r, g, b] = OpaqueColor::<Cielab>::new(lab).convert::<Srgb>().components;
     rgba_to_u32([r, g, b, 1.0])
 }
 
-/// Linear interpolation in CIELAB D65.
+/// Interpolates linearly in CIELAB D65.
 #[inline]
 pub(crate) fn lerp_lab(t: f32, a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    OpaqueColor::<Cielab>::new(a)
-        .lerp_rect(OpaqueColor::<Cielab>::new(b), t)
-        .components
+    OpaqueColor::<Cielab>::new(a).lerp_rect(OpaqueColor::<Cielab>::new(b), t).components
 }
 
-/// Forward companding: `t^(1/3)` above the knee, linear below it. Not
-/// `const`, because [`f32::cbrt`] is not const-stable.
+/// Applies forward companding, `t^(1/3)` above the knee and linear below it.
+/// Not `const`, because [`f32::cbrt`] is not const-stable.
 #[inline]
 fn lab_f(t: f32) -> f32 {
-    if t > DELTA3 {
-        t.cbrt()
-    } else {
-        t / (3.0 * DELTA * DELTA) + 4.0 / 29.0
-    }
+    if t > DELTA3 { t.cbrt() } else { t / (3.0 * DELTA * DELTA) + 4.0 / 29.0 }
 }
 
-/// Inverse CIELAB companding.
+/// Applies the inverse CIELAB companding.
 #[inline]
 const fn lab_f_inv(t: f32) -> f32 {
-    if t > DELTA {
-        t * t * t
-    } else {
-        3.0 * DELTA * DELTA * (t - 4.0 / 29.0)
-    }
+    if t > DELTA { t * t * t } else { 3.0 * DELTA * DELTA * (t - 4.0 / 29.0) }
 }
 
 #[cfg(test)]
-#[path = "../tests/palette/cielab.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    fn assert_close(got: u32, want: u32) {
+        for shift in (8..32).step_by(8) {
+            let d = (i32::from(((got >> shift) & 0xff) as u8)
+                - i32::from(((want >> shift) & 0xff) as u8))
+            .abs();
+            assert!(d <= 2, "got {got:06x} want {want:06x}");
+        }
+    }
+
+    #[test]
+    fn lab_roundtrip_is_accurate() {
+        for c in [
+            0x000000ff, 0xffffffff, 0x100f0fff, 0xfffcf0ff, 0xaf3029ff, 0x205ea6ff, 0x879a39ff,
+            0x3aa99fff,
+        ] {
+            assert_close(lab_to_rgb(rgb_to_lab(c)), c);
+        }
+    }
+
+    #[test]
+    fn cielab_is_a_color_space() {
+        // The crate machinery should round-trip through the trait.
+        let lab = OpaqueColor::<Srgb>::new([1.0, 0.0, 0.0]).convert::<Cielab>();
+        let back = lab.convert::<Srgb>();
+        assert!(back.difference(OpaqueColor::<Srgb>::new([1.0, 0.0, 0.0])) < 1e-3);
+    }
+}

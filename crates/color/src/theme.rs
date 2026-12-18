@@ -7,49 +7,52 @@ use alloc::sync::Arc;
 
 use vtty::u32_to_array;
 
-use super::state::Palette;
+use super::palette::Palette;
 
-/// Selection highlight colors (OSC 17 fg / OSC 19 bg). Generic over the color
-/// representation; the screen shell uses `u32` (raw 0xRRGGBBAA).
-#[derive(Debug, Default, Clone, Copy)]
+/// The selection highlight colors (`OSC 17` fg / `OSC 19` bg). Generic
+/// over the color representation; the screen shell uses `u32` (raw 0xRRGGBBAA).
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Highlight<T = u32> {
-    /// OSC 17: selection foreground.
+    /// The selection foreground (`OSC 17`).
     pub fg: Option<T>,
-    /// OSC 19: selection background.
+    /// The selection background (`OSC 19`).
     pub bg: Option<T>,
 }
 
-/// The three terminal default colors.
-///
-/// SGR 39 foreground, SGR 49 background, and the OSC 12 cursor color. Generic
-/// over the color representation.
-#[derive(Debug, Clone, Copy)]
+/// The three terminal default colors — `SGR 39` foreground, `SGR 49`
+/// background and the `OSC 12` cursor color — generic over the
+/// color representation.
+#[derive(Clone, Copy, Debug)]
 pub struct Defaults<T> {
-    /// SGR 39: default foreground.
+    /// The default foreground (`SGR 39`).
     pub fg: T,
-    /// SGR 49: default background.
+    /// The default background (`SGR 49`).
     pub bg: T,
-    /// OSC 12: default cursor color (defaults to [`Self::fg`]).
+    /// The default cursor color (`OSC 12`), defaults to [`Self::fg`].
     pub cursor: T,
 }
 
 impl Default for Defaults<u32> {
-    /// Power-on defaults: the engine theme (cream on dark), so the raw
-    /// [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
+    /// Returns the power-on defaults (the engine theme, dark on cream), so
+    /// the raw [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
+    #[inline]
     fn default() -> Self {
         let fg = super::base16::DEFAULT_FG;
-        Self {
-            fg,
-            bg: super::base16::DEFAULT_BG,
-            cursor: fg,
-        }
+        Self { fg, bg: super::base16::DEFAULT_BG, cursor: fg }
     }
 }
 
-/// All shared color state in one place.
+/// The shared color state (the baked palette, the three defaults,
+/// the selection highlight and the host-detected scheme).
 ///
-/// The baked palette, the three defaults, the selection highlight and the
-/// host-detected scheme.
+/// # Examples
+///
+/// ```
+/// use jetfish_color::Theme;
+///
+/// let theme = Theme::default();
+/// assert_eq!(theme.detected_scheme, None);
+/// ```
 #[derive(Clone, Debug)]
 pub struct Theme {
     /// The default palette (baked xterm-256 + defaults). Shared via `Arc`;
@@ -57,14 +60,16 @@ pub struct Theme {
     pub palette: Arc<Palette>,
     /// The three default colors (fg/bg/cursor), raw 0xRRGGBBAA.
     pub defaults: Defaults<u32>,
-    /// Selection highlight colors (OSC 17 fg / OSC 19 bg).
+    /// The selection highlight colors (`OSC 17` fg / `OSC 19` bg).
     pub highlight: Highlight<u32>,
-    /// Host-reported color scheme (`Some(1)` dark, `Some(2)` light); `None`
-    /// until reported, then derived from the default background luminance.
+    /// The host-reported color scheme (`Some(1)` dark, `Some(2)` light);
+    /// `None` until reported, then derived from the default
+    /// background luminance.
     pub detected_scheme: Option<u8>,
 }
 
 impl Default for Theme {
+    #[inline]
     fn default() -> Self {
         Self {
             palette: Arc::new(Palette::default()),
@@ -76,7 +81,7 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// A themed instance from the resolved 16 ANSI colors + defaults.
+    /// Creates a themed instance from the resolved 16 ANSI colors + defaults.
     #[must_use]
     pub fn themed(
         ansi: &[u32; 16],
@@ -107,17 +112,38 @@ impl Theme {
     }
 }
 
-/// The effective scheme (`1` dark, `2` light).
+/// Returns the effective color scheme (`1` dark, `2` light).
 ///
-/// Host-reported when set, else derived from the default background's
-/// relative luminance.
+/// Host-reported when set, else derived from the default
+/// background's relative luminance.
 #[must_use]
-pub fn color_scheme(detected: Option<u8>, default_bg: u32) -> u8 {
-    detected.unwrap_or_else(|| {
-        let [r, g, b] = u32_to_array(default_bg);
-        // sRGB relative luminance (Rec. 709 weights) scaled by 10000: integer
-        // arithmetic avoids the float division.
-        let lum = 2126 * r as u32 + 7152 * g as u32 + 722 * b as u32;
-        if lum < 1_280_000 { 1 } else { 2 }
-    })
+pub const fn color_scheme(detected: Option<u8>, default_bg: u32) -> u8 {
+    match detected {
+        Some(scheme) => scheme,
+        None => {
+            let [r, g, b] = u32_to_array(default_bg);
+            // sRGB relative luminance (Rec. 709 weights) scaled by 10000: integer
+            // arithmetic avoids the float division.
+            let lum = 2126 * r as u32 + 7152 * g as u32 + 722 * b as u32;
+            // Half the max scaled luminance (~0.5): dark below, light above.
+            if lum < 1_280_000 { 1 } else { 2 }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_scheme_prefers_host_when_reported() {
+        assert_eq!(color_scheme(Some(1), 0x000000ff), 1);
+        assert_eq!(color_scheme(Some(2), 0xffffffff), 2);
+    }
+
+    #[test]
+    fn color_scheme_derives_from_luminance() {
+        assert_eq!(color_scheme(None, 0x000000ff), 1, "near-black is dark");
+        assert_eq!(color_scheme(None, 0xfffcf0ff), 2, "cream is light");
+    }
 }

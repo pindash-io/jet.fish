@@ -1,19 +1,20 @@
 [package]
 name = "jetfish_color"
-description = "Terminal color system: Palette, base16/xterm tables, Theme."
-keywords = ["color", "palette", "terminal"]
+description = "Terminal color system, palette and theme."
+keywords = ["ansi", "color", "palette", "terminal", "theme"]
 categories = ["graphics", "no-std"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
-jetfish_style.workspace = true
 vtty.workspace = true
-
 color.workspace = true
-
 hashbrown.workspace = true
 smallvec.workspace = true
 
