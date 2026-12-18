@@ -1,16 +1,20 @@
 [package]
 name = "jetfish_style"
-description = "SGR text attributes: Attrs, Style, SgrFlags."
-keywords = ["sgr", "ansi", "terminal"]
-categories = ["no-std"]
+description = "SGR text attributes and color resolution."
+keywords = ["ansi", "sgr", "style", "terminal"]
+categories = ["no-std", "text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
+jetfish_color.workspace = true
 vtty.workspace = true
-
 smallvec.workspace = true
 
 [lints]
