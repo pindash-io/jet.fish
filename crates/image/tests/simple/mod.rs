@@ -4,12 +4,12 @@
 use super::{decode_png, gray_alpha_to_rgba, gray_to_rgba, rgb_to_rgba};
 
 fn xorshift_bytes() -> impl FnMut() -> u8 {
-    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
     move || {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        (state & 0xFF) as u8
+        (state & 0xff) as u8
     }
 }
 
@@ -29,12 +29,12 @@ fn rgb_to_rgba_expands_and_pads() {
 #[test]
 fn rgb_to_rgba_simd_matches_scalar() {
     // Deterministic xorshift64 byte stream.
-    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
     let mut next = || {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        (state & 0xFF) as u8
+        (state & 0xff) as u8
     };
     // Every tail length, then larger sizes that run the simd main loop
     // many times.
@@ -54,7 +54,7 @@ fn rgb_to_rgba_simd_matches_scalar() {
             o[..3].copy_from_slice(i);
             o[3] = 255;
         }
-        assert_eq!(simd_out, scalar_out, "RGB→RGBA mismatch at {n} px");
+        assert_eq!(simd_out, scalar_out, "RGB-RGBA mismatch at {n} px");
     }
 }
 
@@ -79,7 +79,7 @@ fn rgb_to_rgba_simd_matches_scalar_on_cowboy() {
         o[..3].copy_from_slice(i);
         o[3] = 255;
     }
-    assert_eq!(simd_out, scalar_out, "RGB→RGBA mismatch on cowboy");
+    assert_eq!(simd_out, scalar_out, "RGB-RGBA mismatch on cowboy");
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn gray_to_rgba_simd_matches_scalar() {
             o[..3].fill(*g);
             o[3] = 255;
         }
-        assert_eq!(simd_out, scalar_out, "gray→RGBA mismatch at {n} px");
+        assert_eq!(simd_out, scalar_out, "gray-RGBA mismatch at {n} px");
     }
 }
 
@@ -115,7 +115,7 @@ fn gray_alpha_to_rgba_simd_matches_scalar() {
             o[..3].fill(i[0]);
             o[3] = i[1];
         }
-        assert_eq!(simd_out, scalar_out, "gray+α→RGBA mismatch at {n} px");
+        assert_eq!(simd_out, scalar_out, "gray+α-RGBA mismatch at {n} px");
     }
 }
 

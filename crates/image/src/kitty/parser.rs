@@ -3,37 +3,38 @@
 
 //! Kitty image storage, placement, and the `m=` chunk-reassembly buffer.
 
-use std::collections::VecDeque;
-use std::fmt::Write as _;
-use std::sync::Arc;
+use alloc::collections::VecDeque;
+use alloc::format;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::fmt::Write as _;
 
 use glam::{USizeVec2, UVec2};
 use hashbrown::HashMap;
 
 use super::decode::crop_rgba;
-use super::meta::parse_kitty_meta;
 use super::meta::{KittyImage, KittyMeta};
 use crate::MAX_IMAGE_PAYLOAD;
 use crate::parser::{Image, ImageCtx, ImageParser, ParseOutcome, ParsedImage, VirtualPlacement};
 
-/// Kitty graphics (`DCS q` legacy / `APC _G` modern).
+/// A kitty graphics parser (`DCS q` legacy / `APC _G` modern).
 ///
-/// The stored images and the `m=` chunk-reassembly buffer.
+/// Stored images and the `m=` chunk-reassembly buffer.
 #[derive(Default, Debug)]
 pub struct KittyParser {
     images: HashMap<u32, (KittyMeta, Vec<u8>)>,
     order: VecDeque<u32>,
     stored_bytes: usize,
     pending: Option<(KittyMeta, Vec<u8>)>,
-    /// `a=p,U=1` virtual placements, keyed by placement id (`p=`).
+    /// The `a=p,U=1` virtual placements, keyed by placement id (`p=`).
     virtual_placements: HashMap<u32, VirtualPlacement>,
     /// The most recent placement id per image id.
     latest_placements: HashMap<u32, u32>,
 }
 
 impl KittyParser {
-    /// Insert into the upload cache (still base64), evicting fifo past
-    /// `MAX_IMAGE_PAYLOAD × 4`; decode waits for placement.
+    /// Inserts into the upload cache, still base64, evicting fifo past
+    /// `MAX_IMAGE_PAYLOAD × 4`. Decoding waits for placement.
     fn cache_insert(&mut self, meta: KittyMeta, base64: Vec<u8>) {
         let id = meta.id;
         let size = base64.len();
@@ -54,7 +55,7 @@ impl KittyParser {
         }
     }
 
-    /// A handled outcome carrying only an acknowledgement reply.
+    /// Returns the handled outcome carrying only an acknowledgement reply.
     fn ack_handled(&self, meta: &KittyMeta, ok: bool) -> ParseOutcome {
         ParseOutcome::Handled(ParsedImage {
             reply: Some(self.ack(meta, ok)),
@@ -62,8 +63,8 @@ impl KittyParser {
         })
     }
 
-    /// A handled outcome placing one image (cursor advance is the kitty
-    /// `C=0` default, gated on a declared cell size).
+    /// Returns the handled outcome placing one image (cursor advance is
+    /// the kitty `C=0` default, gated on a declared cell size).
     fn image_handled(&self, meta: &KittyMeta, image: Image) -> ParseOutcome {
         ParseOutcome::Handled(ParsedImage {
             image: Some(image),
@@ -73,7 +74,7 @@ impl KittyParser {
         })
     }
 
-    /// Store, place, or probe depending on the transmission action.
+    /// Stores, place, or probe depending on the transmission action.
     fn place(&mut self, meta: KittyMeta, base64: Vec<u8>, ctx: ImageCtx) -> ParseOutcome {
         match meta.action {
             // Transmit only: store the still-base64 payload, no display.
@@ -130,8 +131,7 @@ impl KittyParser {
                             }
                             self.order.retain(|&id| id != meta.id);
                         }
-                        self.virtual_placements
-                            .retain(|_, vp| vp.image_id != meta.id);
+                        self.virtual_placements.retain(|_, vp| vp.image_id != meta.id);
                         self.latest_placements.remove(&meta.id);
                         let placement = (meta.placement_id != 0).then_some(meta.placement_id);
                         (false, placement, Some(meta.id))
@@ -173,10 +173,10 @@ impl KittyParser {
         self.latest_placements.insert(meta.id, meta.placement_id);
     }
 
-    /// Materialize a `U=1` virtual placement.
+    /// Materializes a `U=1` virtual placement.
     ///
-    /// Builds the full image, aspect-fitted to its `c × r` box, anchored at
-    /// the placeholder cell.
+    /// Builds the full image, aspect-fitted to its `c × r` box, anchored
+    /// at the placeholder cell.
     fn materialize(
         &mut self,
         image_id: u32,
@@ -200,7 +200,7 @@ impl KittyParser {
         ))
     }
 
-    /// Builds the kitty acknowledgement (`Gi=<id>[,p=<pid>];ok|enoent`).
+    /// Builds the kitty acknowledgement (`Gi=<id>[,p=<pid>];ok|enoent`)
     /// `q` gates it: 0 = noisy, 1 = errors only, 2 = silent; id 0 never acks.
     fn ack(&self, meta: &KittyMeta, ok: bool) -> Vec<u8> {
         if meta.id == 0 || meta.quiet == 2 || (ok && meta.quiet == 1) {
@@ -226,9 +226,10 @@ impl ImageParser for KittyParser {
         if final_byte != b'G' && !(final_byte == b'q' && payload.contains(&b'=')) {
             return ParseOutcome::Skip;
         }
-        let Some((meta, data)) = parse_kitty_meta(payload) else {
+        let Some((header, data)) = payload.split_once(|&b| b == b';') else {
             return ParseOutcome::Skip;
         };
+        let meta = KittyMeta::new(header);
         if meta.more {
             // `m=1`: append the chunk's base64; the start chunk's header is
             // authoritative, and the buffer is capped across payloads.
@@ -273,16 +274,13 @@ impl ImageParser for KittyParser {
         }
         let latest = self.latest_placements.get(&image_id).copied()?;
         self.virtual_placements.get(&latest).copied().or_else(|| {
-            self.virtual_placements
-                .values()
-                .find(|vp| vp.image_id == image_id)
-                .copied()
+            self.virtual_placements.values().find(|vp| vp.image_id == image_id).copied()
         })
     }
 }
-/// Place a decoded kitty image at `ctx`'s cursor.
-///
-/// Crop the source rectangle, then position it in the grid. `None` when the
+
+/// Places a decoded kitty image at `ctx`'s cursor, cropping the source
+/// rectangle and then positioning it in the grid. `None` when the
 /// payload does not decode.
 #[must_use]
 pub fn place_kitty(img: &KittyImage, ctx: ImageCtx) -> Option<Image> {
@@ -292,23 +290,12 @@ pub fn place_kitty(img: &KittyImage, ctx: ImageCtx) -> Option<Image> {
 
 /// Builds the placed [`Image`] for a decoded payload.
 fn display(meta: &KittyMeta, w: u32, h: u32, rgba: &[u8], ctx: ImageCtx) -> Image {
-    let (cw, ch, cropped) = crop_rgba(
-        rgba,
-        w,
-        h,
-        meta.src.x,
-        meta.src.y,
-        meta.src_size.x,
-        meta.src_size.y,
-    );
+    let (cw, ch, cropped) =
+        crop_rgba(rgba, w, h, meta.src.x, meta.src.y, meta.src_size.x, meta.src_size.y);
     let col = ctx.cursor_col.saturating_sub(1);
     let viewport_row = ctx.cursor_row.saturating_sub(1);
     Image::new_with_kitty(
-        if meta.placement_id != 0 {
-            meta.placement_id
-        } else {
-            meta.id
-        },
+        if meta.placement_id != 0 { meta.placement_id } else { meta.id },
         USizeVec2::new(col, ctx.screen_start + viewport_row),
         meta.cell_size,
         UVec2::new(cw, ch),

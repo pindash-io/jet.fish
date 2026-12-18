@@ -3,7 +3,7 @@
 
 use super::scale_down_rgba;
 
-/// A 2×2 image downscaled to fit 1×1 halves each axis.
+/// 2×2 image downscaled to fit 1×1 halves each axis.
 #[test]
 fn scales_down_and_averages_rgba() {
     // 2×2 opaque: red, green / blue, white.
@@ -27,14 +27,14 @@ fn fits_images_are_untouched() {
     assert!(scale_down_rgba(&px, 1, 1, 512, 512).is_none());
 }
 
-/// A wide image scales by width; the aspect ratio is preserved.
+/// Wide image scales by width; the aspect ratio is preserved.
 #[test]
 fn wide_image_scales_to_max_width() {
     // 4×2 opaque green.
     let px = [0, 255, 0, 255].repeat(4 * 2);
     let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
     assert_eq!((w, h), (2, 1));
-    // Both output pixels average the whole green row → opaque green.
+    // Both output pixels average the whole green row: opaque green.
     assert_eq!(&out[..4], &[0, 255, 0, 255]);
     assert_eq!(&out[4..], &[0, 255, 0, 255]);
 }
@@ -51,7 +51,7 @@ fn transparent_pixels_do_not_smear() {
     assert_eq!(out[3], 127); // (0 + 255) / 2
 }
 
-/// The simd path (a multi-row, non-4-multiple box) must match a naive
+/// Simd path (a multi-row, non-4-multiple box) must match a naive
 /// scalar reference on an odd-sized downscale.
 #[test]
 fn simd_matches_scalar_reference() {

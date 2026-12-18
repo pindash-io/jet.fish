@@ -6,7 +6,7 @@ use super::decode_sixel;
 #[test]
 fn decodes_simple_image() {
     // `#0;2;100;0;0` defines color 0 as red (100% r), then `~` (0x7e)
-    // draws all 6 vertical pixels → a 1×6 red line.
+    // draws all 6 vertical pixels: a 1×6 red line.
     let img = decode_sixel(b"#0;2;100;0;0~").unwrap();
     assert_eq!((img.width, img.height), (1, 6));
     assert_eq!(img.pixels.len(), 24);
