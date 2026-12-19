@@ -1,76 +1,85 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The atlas-sampled glyph.
+//! Atlas-sampled glyph.
 
 use glam::{U16Vec2, Vec2};
 
-/// How the glyph shader draws an atlas slot. `u32` like the vertex field, so
-/// the primitive has no padding.
+/// How the glyph shader samples the atlas slot.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GlyphKind {
-    /// Outline glyph: samples the atlas alpha channel.
+    /// Outline glyph, samples the atlas alpha channel.
     Outline = 0,
-    /// COLR glyph: RGBA passthrough.
-    Color = 1,
-    /// Embedded bitmap glyph (PNG / CBDT): RGBA passthrough, like [`Self::Color`].
+    /// COLR glyph, RGBA passthrough.
+    Colr = 1,
+    /// Embedded bitmap glyph (PNG / CBDT): RGBA passthrough, like [`Self::Colr`].
     Bitmap = 2,
 }
 
 impl GlyphKind {
-    /// The shader's `kind`. `Bitmap` is drawn like [`Self::Color`] (both
-    /// straight-alpha RGBA), so it maps onto it.
+    /// Returns the shader's `kind`; `Bitmap` maps to [`Self::Colr`].
     #[must_use]
     pub const fn kind(self) -> u32 {
         match self {
             Self::Outline => 0,
-            Self::Color | Self::Bitmap => 1,
+            Self::Colr | Self::Bitmap => 1,
         }
     }
 }
 
-/// A glyph quad.
-///
-/// An atlas slot placed on screen.
-#[derive(Clone, Copy, PartialEq, Debug)]
+/// A glyph quad, an atlas slot placed on screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlyphPrimitive {
-    /// Quad origin (top-left) in logical px.
+    /// The quad origin (top-left) in physical px.
     pub pos: Vec2,
-    /// Quad dimensions (width, height) in logical px.
+    /// The quad dimensions (width, height) in physical px.
     pub size: Vec2,
-    /// Left-side bearing (pen to ink origin). The color pass recovers the
-    /// pen as `pos.x - bearing_x`, not by rounding the cell.
-    pub bearing_x: f32,
-    /// Atlas slot origin (x, y) in texels.
+    /// The resolved 0-based cell column, cached so the color/cursor pass need
+    /// not re-derive it from the quad position.
+    pub cell_col: u32,
+    /// Whether the glyph advance is a full monospace cell; a proportional
+    /// glyph is `false`.
+    pub mono: bool,
+    /// Whether the glyph came from a proportional fallback font; its ink
+    /// bounds its selection/background right edge.
+    pub proportional: bool,
+    /// The packed end, `render_x + advance`, where the next packed glyph
+    /// starts; the cursor sits here after the last glyph.
+    pub packed_end: f32,
+    /// The display advance, `packed_end - render_x`; the selection and
+    /// cursor both use `[packed_end - advance, packed_end)`.
+    pub advance: f32,
+    /// The glyph's cell span (0 for a mark; a 0-cell spacing sign like a
+    /// Khmer ោ still has a positive `advance`).
+    pub cells: u8,
+    /// The atlas slot origin (x, y) in texels.
     pub atlas_pos: U16Vec2,
-    /// Atlas slot size (natural, unscaled).
-    ///
-    /// Uv sampling when the on-screen quad is scaled to the cell grid (wide
-    /// CJK/emoji glyphs).
+    /// The atlas slot size (natural, unscaled); UV sampling uses it when
+    /// scaling to the cell grid.
     pub atlas_size: U16Vec2,
     /// The glyph ink, packed `0xRRGGBBAA`.
     pub color: u32,
-    /// Background behind the glyph, packed; zero is the cell background.
+    /// The background behind the glyph, packed `0xRRGGBBAA`; zero is the cell
+    /// background.
     pub bg_color: u32,
-    /// How the glyph shader draws the slot.
+    /// The glyph kind.
     pub kind: GlyphKind,
-    /// Atlas page the glyph rasterized into.
+    /// The atlas page the glyph rasterized into.
     pub page_index: u32,
 }
 
 impl GlyphPrimitive {
-    /// An atlas-sampled glyph at `pos` with the given atlas slot, color, and
-    /// page.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "a glyph quad is exactly these eight facts"
-    )]
+    /// Creates an atlas-sampled glyph quad.
     #[must_use]
     pub const fn new(
         pos: Vec2,
         size: Vec2,
-        bearing_x: f32,
+        cell_col: u32,
+        mono: bool,
+        proportional: bool,
+        packed_end: f32,
+        advance: f32,
         atlas_pos: U16Vec2,
         atlas_size: U16Vec2,
         color: u32,
@@ -80,7 +89,12 @@ impl GlyphPrimitive {
         Self {
             pos,
             size,
-            bearing_x,
+            cell_col,
+            mono,
+            proportional,
+            packed_end,
+            advance,
+            cells: 0,
             atlas_pos,
             atlas_size,
             color,
@@ -90,7 +104,8 @@ impl GlyphPrimitive {
         }
     }
 
-    /// Whether this is an outline glyph (alpha mask) rather than RGBA.
+    /// Returns `true` if this is an outline glyph (alpha mask) rather than
+    /// RGBA.
     #[must_use]
     pub const fn is_outline(&self) -> bool {
         matches!(self.kind, GlyphKind::Outline)

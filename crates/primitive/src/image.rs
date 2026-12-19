@@ -1,32 +1,27 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The image quad.
+//! Image quad.
 
 use glam::{U16Vec2, Vec2};
 
-/// An image quad. Sixel / kitty / iTerm2 images live in their own texture, not
-/// the glyph atlas, and are drawn 1:1 in device pixels.
-#[derive(Clone, Copy, PartialEq, Debug)]
+/// An image quad, drawn 1:1 in device pixels from its own texture.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImagePrimitive {
-    /// Quad origin (top-left) in logical px.
+    /// The quad origin (top-left) in physical px.
     pub pos: Vec2,
-    /// Quad dimensions (width, height) in logical px.
+    /// The quad dimensions (width, height) in physical px.
     pub size: Vec2,
-    /// Texture origin (x, y) in texels.
+    /// The texture origin (x, y) in texels.
     pub uv_pos: U16Vec2,
-    /// Texture size (width, height) in texels.
+    /// The texture size (width, height) in texels.
     pub uv_size: U16Vec2,
 }
 
 impl ImagePrimitive {
-    /// An image quad sampling `uv` at `pos`.
+    /// Creates an image quad at `pos` with `size`, sampling `uv_pos`/`uv_size`.
+    #[must_use]
     pub const fn new(pos: Vec2, size: Vec2, uv_pos: U16Vec2, uv_size: U16Vec2) -> Self {
-        Self {
-            pos,
-            size,
-            uv_pos,
-            uv_size,
-        }
+        Self { pos, size, uv_pos, uv_size }
     }
 }
