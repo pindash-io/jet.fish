@@ -6,7 +6,7 @@ use super::decode_sixel;
 #[test]
 fn decodes_simple_image() {
     // `#0;2;100;0;0` defines color 0 as red (100% r), then `~` (0x7e)
-    // draws all 6 vertical pixels: a 1×6 red line.
+    // draws all 6 vertical pixels: a 1x6 red line.
     let img = decode_sixel(b"#0;2;100;0;0~").unwrap();
     assert_eq!((img.width, img.height), (1, 6));
     assert_eq!(img.pixels.len(), 24);
@@ -37,7 +37,7 @@ fn decodes_repeat_and_newline() {
 
 #[test]
 fn honors_raster_attributes() {
-    // `"1;1;4;6` declares a 4×6 image with square (1:1) pixels, larger
+    // `"1;1;4;6` declares a 4x6 image with square (1:1) pixels, larger
     // than the actual `~` data (one sixel), so the extra columns are black.
     let img = decode_sixel(b"\"1;1;4;6#0;2;100;0;0~").unwrap();
     assert_eq!((img.width, img.height), (4, 6));
@@ -50,7 +50,7 @@ fn honors_raster_attributes() {
 #[test]
 fn undefined_color_zero_is_transparent() {
     // yazi-style sixel: no `#0` definition, the transparent background is
-    // drawn with color 0. Drawing only `#0` sixels must yield α=0.
+    // drawn with color 0. Drawing only `#0` sixels must yield alpha=0.
     let img = decode_sixel(b"#1;2;100;0;0#0~").unwrap();
     assert_eq!((img.width, img.height), (1, 6));
     for px in img.pixels.chunks(4) {

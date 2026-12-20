@@ -9,17 +9,17 @@
 //! # Features
 //!
 //! - `kitty` (default): the kitty graphics protocol (`DCS q` / `APC _G`).
-//! - `iterm2` (default): iTerm2 inline images (`OSC 1337;File=…`).
+//! - `iterm2` (default): iTerm2 inline images (`OSC 1337;File=...`).
 //! - `sixel` (default): DEC sixel graphics (`DCS q`).
 //! - `simple` (default): a lightweight PNG decoder plus a SIMD box resize
 //!   (implies `std`).
 //! - `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate
 //!   (each implies `std`).
-//! - `std` (default): the standard library; required by `simple`, the format
+//! - `std` (default): the standard library, required by `simple`, the format
 //!   features, and `decode_kitty_file`.
 //!
-//! A decode backend is required — `simple` or one of the
-//! `png`/`jpeg`/`gif`/`webp` features — since the kitty and iTerm2 parsers
+//! A decode backend is required (`simple` or one of the
+//! `png`/`jpeg`/`gif`/`webp` features) since the kitty and iTerm2 parsers
 //! decode PNG payloads through it.
 //!
 //! # Examples

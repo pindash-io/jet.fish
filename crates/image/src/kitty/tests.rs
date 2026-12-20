@@ -14,11 +14,11 @@ fn u1_materializes_a_virtual_placement() {
     let mut parser = KittyParser::default();
     let ctx = ImageCtx { cursor_col: 1, cursor_row: 1, screen_start: 0 };
 
-    // `a=t` transmits a 2×2 RGBA image id 1.
+    // `a=t` transmits a 2x2 RGBA image id 1.
     let transmit = format!("a=t,f=32,s=2,v=2,i=1;{b64}");
     core::assert_matches!(parser.parse(transmit.as_bytes(), b'G', ctx), ParseOutcome::Handled(_));
 
-    // `a=p,U=1` registers a virtual placement id 7 with a 4×2 box.
+    // `a=p,U=1` registers a virtual placement id 7 with a 4x2 box.
     let place = "a=p,U=1,i=1,p=7,c=4,r=2,z=-1;";
     core::assert_matches!(parser.parse(place.as_bytes(), b'G', ctx), ParseOutcome::Handled(_));
 
@@ -99,7 +99,7 @@ fn parses_cell_dimensions() {
 
 #[test]
 fn decodes_raw_rgba() {
-    // 2×2 RGBA, uncompressed (kitty f=32 stores bytes directly).
+    // 2x2 RGBA, uncompressed (kitty f=32 stores bytes directly).
     let rgba = [255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
     let b64 = Base64::encode(&rgba);
     let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 32, 2, 2, false).unwrap();
@@ -109,7 +109,7 @@ fn decodes_raw_rgba() {
 
 #[test]
 fn decodes_raw_rgb_expands_alpha() {
-    // f=24 has no alpha channel: α becomes 255.
+    // f=24 has no alpha channel: alpha becomes 255.
     let rgb = [255_u8, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
     let b64 = Base64::encode(&rgb);
     let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 24, 2, 2, false).unwrap();

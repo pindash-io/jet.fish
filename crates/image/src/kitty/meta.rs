@@ -55,7 +55,7 @@ pub struct KittyMeta {
     pub placement_id: u32,
     /// The cursor movement policy (`C=`).
     ///
-    /// `false` (`C=1`) = leave the cursor; `true` (default `C=0`) = move
+    /// `false` (`C=1`) = leave the cursor. `true` (default `C=0`) = move
     /// right `c` / down `r-1` after placement.
     pub cursor_move: bool,
     /// The pixel offset within the starting cell (`X=`/`Y=`, uppercase).
@@ -187,7 +187,7 @@ impl Default for KittyMeta {
 /// Control header plus the base64-decoded payload bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KittyImage {
-    /// The control header (`a=`, `f=`, `s=`, `v=`, `i=`, …).
+    /// The control header (`a=`, `f=`, `s=`, `v=`, `i=`, ...).
     pub meta: KittyMeta,
     /// The decoded payload bytes.
     ///

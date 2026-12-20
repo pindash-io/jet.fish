@@ -14,10 +14,10 @@ use super::image::SixelImage;
 /// The maximum image dimensions, to bound the decode allocation.
 const MAX_DIMENSION: u32 = 4096;
 
-/// Decodes a sixel payload; `None` for an empty/invalid stream.
+/// Decodes a sixel payload. `None` for an empty/invalid stream.
 ///
 /// `simd` is the dispatch token the caller obtained via
-/// [`dispatch!`](vtty_simd::dispatch); the per-run fill never re-detects
+/// [`dispatch!`](vtty_simd::dispatch). The per-run fill never re-detects
 /// the level.
 #[must_use]
 pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
@@ -56,7 +56,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
                     }
                 }
                 let rgb = palette[idx];
-                // An undefined `#0` is transparent (α=0); otherwise opaque.
+                // An undefined `#0` is transparent (alpha=0); otherwise opaque.
                 let alpha = if idx == 0 && !bg_is_color { 0 } else { 255 };
                 color = [rgb[0], rgb[1], rgb[2], alpha];
             }
@@ -100,9 +100,9 @@ struct RasterAttrs {
     aspect_x: u16,
     /// The pixel aspect denominator (`Pad`).
     aspect_y: u16,
-    /// The width in pixels (`Ph`); 0 = unset.
+    /// The width in pixels (`Ph`). 0 = unset.
     width: u32,
-    /// The height in pixels (`Pv`); 0 = unset.
+    /// The height in pixels (`Pv`). 0 = unset.
     height: u32,
 }
 
@@ -173,7 +173,7 @@ fn scan_bounds(mut data: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// Computes `(width, height, aspect_x, aspect_y)`: the raster attributes (P2)
-/// win; otherwise the P1 bounds scan of `data` supplies them. Clamped to
+/// win. Otherwise the P1 bounds scan of `data` supplies them. Clamped to
 /// [`MAX_DIMENSION`].
 fn dimensions(attrs: Option<RasterAttrs>, data: &[u8]) -> Option<(u32, u32, u16, u16)> {
     let (width, height) = match attrs {
@@ -192,7 +192,7 @@ fn dimensions(attrs: Option<RasterAttrs>, data: &[u8]) -> Option<(u32, u32, u16,
 }
 
 /// Writes one sixel (6 vertical pixels) across `n` columns, clamped to
-/// the buffer bounds; each row is a contiguous simd broadcast.
+/// the buffer bounds. Each row is a contiguous simd broadcast.
 #[inline]
 fn put_sixel_run<S: Simd>(
     simd: S,
@@ -276,7 +276,7 @@ const fn parse_semicolon_num(data: &[u8]) -> Option<(u32, usize)> {
     }
 }
 
-/// Parses `;colorspace;c1;c2;c3` into `[r, g, b]` and the consumed count; the
+/// Parses `;colorspace;c1;c2;c3` into `[r, g, b]` and the consumed count. The
 /// colorspace is `1` = HLS (hue, lightness, saturation) or `2` = RGB.
 fn parse_color(data: &[u8]) -> Option<([u8; 3], usize)> {
     let mut pos = 0;

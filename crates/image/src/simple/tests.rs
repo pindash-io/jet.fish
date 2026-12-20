@@ -100,14 +100,14 @@ fn gray_alpha_to_rgba_simd_matches_scalar() {
             o[..3].fill(i[0]);
             o[3] = i[1];
         }
-        assert_eq!(simd_out, scalar_out, "gray+α-RGBA mismatch at {n} px");
+        assert_eq!(simd_out, scalar_out, "gray+alpha-RGBA mismatch at {n} px");
     }
 }
 
 #[test]
 fn decode_png_preserves_transparent_background() {
     // cowboy.png is an RGBA sprite with a transparent background; the
-    // transparent pixels must decode as α=0, not opaque black.
+    // transparent pixels must decode as alpha=0, not opaque black.
     let png = include_bytes!("../../tests/fixtures/cowboy.png");
     let (w, h, rgba) = decode_png(png).unwrap();
     assert_eq!((w, h), (80, 80));
@@ -118,7 +118,7 @@ fn decode_png_preserves_transparent_background() {
 
 #[test]
 fn decode_png_grayscale_and_alpha() {
-    // 2×1 grayscale+alpha: gray is replicated into RGB, alpha preserved.
+    // 2x1 grayscale+alpha: gray is replicated into RGB, alpha preserved.
     let mut data = Vec::new();
     {
         let mut enc = png::Encoder::new(std::io::Cursor::new(&mut data), 2, 1);

@@ -10,8 +10,8 @@ use vtty_simd::fearless_simd::prelude::*;
 use vtty_simd::fearless_simd::{Simd, u8x16, u32x4};
 use vtty_simd::{Scanner, dispatch};
 
-/// Downscales RGBA pixels with a box filter to fit `max_w × max_h`,
-/// preserving aspect; alpha averages premultiplied. `None`
+/// Downscales RGBA pixels with a box filter to fit `max_w x max_h`,
+/// preserving aspect. Alpha averages premultiplied. `None`
 /// when it already fits.
 #[must_use]
 pub fn scale_down_rgba(
@@ -28,7 +28,7 @@ pub fn scale_down_rgba(
 }
 
 /// Box-summed downscale: for every output pixel, averages the premultiplied
-/// RGBA over the source box `[sx0..sx1) × [sy0..sy1)`, four pixels per simd
+/// RGBA over the source box `[sx0..sx1) x [sy0..sy1)`, four pixels per simd
 /// lane.
 #[inline(always)]
 fn scale_simd<S: Simd>(
@@ -97,10 +97,10 @@ fn scale_simd<S: Simd>(
 mod tests {
     use super::scale_down_rgba;
 
-    /// 2×2 image downscaled to fit 1×1 halves each axis.
+    /// 2x2 image downscaled to fit 1x1 halves each axis.
     #[test]
     fn scales_down_and_averages_rgba() {
-        // 2×2 opaque: red, green / blue, white.
+        // 2x2 opaque: red, green / blue, white.
         let px = [
             255, 0, 0, 255, //
             0, 255, 0, 255, //
@@ -121,10 +121,10 @@ mod tests {
         assert!(scale_down_rgba(&px, 1, 1, 512, 512).is_none());
     }
 
-    /// Wide image scales by width; the aspect ratio is preserved.
+    /// Wide image scales by width. The aspect ratio is preserved.
     #[test]
     fn wide_image_scales_to_max_width() {
-        // 4×2 opaque green.
+        // 4x2 opaque green.
         let px = [0, 255, 0, 255].repeat(4 * 2);
         let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
         assert_eq!((w, h), (2, 1));
@@ -136,7 +136,7 @@ mod tests {
     /// Transparent pixels must not smear color into an opaque neighbour.
     #[test]
     fn transparent_pixels_do_not_smear() {
-        // 2×1: fully-transparent red next to opaque white.
+        // 2x1: fully-transparent red next to opaque white.
         let px = [255, 0, 0, 0, 255, 255, 255, 255];
         let (out, w, h) = scale_down_rgba(&px, 2, 1, 1, 1).expect("must scale");
         assert_eq!((w, h), (1, 1));
