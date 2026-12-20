@@ -5,12 +5,12 @@
 
 use smallvec::SmallVec;
 
-/// A sorted set of 0-based horizontal tab-stop columns.
+/// The sorted set of 0-based horizontal tab-stop columns.
 #[derive(Debug, Clone)]
 pub struct TabStops(SmallVec<usize, 8>);
 
 impl TabStops {
-    /// Power-on default: every 8 columns, first at 8 (never 0).
+    /// The power-on default, every 8 columns and first at 8 (never 0).
     #[must_use]
     pub fn new(cols: usize) -> Self {
         Self((8..cols).step_by(8).collect())
@@ -18,7 +18,7 @@ impl TabStops {
 
     /// HTS / CTC-set.
     ///
-    /// Add a stop at 0-based `pos` (idempotent, stays sorted).
+    /// Adds a stop at 0-based `pos`, idempotently, keeping the set sorted.
     pub fn set(&mut self, pos: usize) {
         if self.0.contains(&pos) {
             return;
@@ -29,7 +29,7 @@ impl TabStops {
 
     /// TBC 0 / CTC-clear.
     ///
-    /// Remove the stop at 0-based `pos`.
+    /// Removes the stop at 0-based `pos`.
     pub fn remove(&mut self, pos: usize) {
         // `partition_point` locates the stop in the sorted set, matching
         // `next`/`prev`; a miss returns fast.
@@ -42,17 +42,17 @@ impl TabStops {
 
     /// TBC 1 / CTC 4.
     ///
-    /// Drop every stop at/right of 0-based `pos`.
+    /// Drops every stop at or right of 0-based `pos`.
     pub fn remove_from(&mut self, pos: usize) {
         self.0.retain(|s| *s < pos);
     }
 
-    /// TBC 3 / CTC 5: drop every stop.
+    /// Drops every stop (TBC 3 / CTC 5).
     pub fn clear(&mut self) {
         self.0.clear();
     }
 
-    /// TBC (`CSI Ps g`) at 0-based `pos`.
+    /// `TBC` (`CSI Ps g`) at 0-based `pos`.
     ///
     /// 0 clears the stop, 3 clears all.
     pub fn tab_clear(&mut self, mode: u8, pos: usize) {
@@ -63,10 +63,9 @@ impl TabStops {
         }
     }
 
-    /// CTC (`CSI Ps W`) at the 0-based cursor `pos`.
+    /// `CTC` (`CSI Ps W`) at the 0-based cursor `pos`.
     ///
-    /// 0/1 set, 2/3 clear current, 4 clear to the right, 5 clear all
-    /// (ECMA-48).
+    /// 0/1 set, 2/3 clear current, 4 clear to the right, 5 clear all (ECMA-48).
     pub fn tab_control(&mut self, mode: u8, pos: usize) {
         match mode {
             0 | 1 => self.set(pos),
@@ -77,7 +76,7 @@ impl TabStops {
         }
     }
 
-    /// The first stop strictly after 0-based `pos`, or `None`.
+    /// Returns the first stop strictly after 0-based `pos`, or `None`.
     #[must_use]
     #[inline]
     pub fn next(&self, pos: usize) -> Option<usize> {
@@ -85,7 +84,7 @@ impl TabStops {
         self.0.get(i).copied()
     }
 
-    /// The last stop strictly before 0-based `pos`, or `None`.
+    /// Returns the last stop strictly before 0-based `pos`, or `None`.
     #[must_use]
     #[inline]
     pub fn prev(&self, pos: usize) -> Option<usize> {
@@ -93,16 +92,16 @@ impl TabStops {
         if i == 0 { None } else { Some(self.0[i - 1]) }
     }
 
-    /// The next stop after `pos`, clamped to `limit`; `None` at/right of
-    /// `limit` (CHT stops there).
+    /// Returns the next stop after `pos`, clamped to `limit`; `None` at
+    /// or right of `limit` (CHT stops there).
     #[must_use]
     #[inline]
     pub fn next_clamped(&self, pos: usize, limit: usize) -> Option<usize> {
         (pos < limit).then(|| self.next(pos).map_or(limit, |s| s.min(limit)))
     }
 
-    /// The last stop before `pos`, clamped to `limit`; `None` at/left of
-    /// `limit` (CBT stops there).
+    /// Returns the last stop before `pos`, clamped to `limit`; `None` at
+    /// or left of `limit` (CBT stops there).
     #[must_use]
     #[inline]
     pub fn prev_clamped(&self, pos: usize, limit: usize) -> Option<usize> {
@@ -127,5 +126,32 @@ impl core::ops::DerefMut for TabStops {
 }
 
 #[cfg(test)]
-#[path = "../tests/tabstops/mod.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn next_clamped_stops_at_the_limit() {
+        let tabs = TabStops::new(40); // stops at 8, 16, 24, 32
+        // A stop inside the limit.
+        assert_eq!(tabs.next_clamped(0, 30), Some(8));
+        // When no stop follows `pos` but the limit lies inside, use the
+        // limit.
+        assert_eq!(tabs.next_clamped(33, 34), Some(34));
+        // A stop beyond the limit is clamped to it.
+        assert_eq!(tabs.next_clamped(20, 25), Some(24));
+        // At or right of the limit, return `None` (CHT stops).
+        assert_eq!(tabs.next_clamped(25, 25), None);
+    }
+
+    #[test]
+    fn prev_clamped_stops_at_the_limit() {
+        let tabs = TabStops::new(40); // stops at 8, 16, 24, 32
+        // A stop inside the limit.
+        assert_eq!(tabs.prev_clamped(20, 4), Some(16));
+        // When no stop precedes `pos` but the limit lies inside, use the
+        // limit.
+        assert_eq!(tabs.prev_clamped(4, 2), Some(2));
+        // At or left of the limit, return `None` (CBT stops).
+        assert_eq!(tabs.prev_clamped(2, 2), None);
+    }
+}

@@ -4,29 +4,57 @@
 //! Resolved font metrics passed to shaping and rasterization.
 
 use compact_str::CompactString;
+#[cfg(feature = "serde")]
 use serde::Deserialize;
 
+/// The presentation of emoji-capable glyphs.
+///
+/// In CSS, this corresponds to the `font-variant-emoji` property:
+/// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-emoji>.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
+pub enum EmojiPresentationStyle {
+    /// Color emoji (emoji presentation).
+    #[default]
+    Emoji,
+    /// Monochrome outline (text presentation).
+    Text,
+}
+
 /// The resolved font parameters the shaping/rasterization layers need.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(default = "Font::default")]
+///
+/// # Examples
+///
+/// ```
+/// use jetfish_geometry::Font;
+///
+/// let font = Font { size: 14.0, ..Default::default() };
+/// assert_eq!(font.size, 14.0);
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct Font {
-    /// Base font size in logical pixels.
+    /// The base font size in logical pixels.
     pub size: f32,
-    /// Line height relative to the font size.
+    /// The line height relative to the font size.
     pub line_height: f32,
-    /// Regular font weight (400).
+    /// The regular font weight (400).
     pub weight: f32,
-    /// Bold font weight (700).
+    /// The bold font weight (700).
     pub bold_weight: f32,
-    /// Physical-to-logical pixel scale (2.0 on `HiDPI`).
+    /// The physical-to-logical pixel scale (2.0 on `HiDPI`).
     pub scale_factor: f32,
-    /// The primary font family name; `None` auto-discovers the OS monospace.
+    /// The primary font family name.
+    ///
+    /// `None` auto-discovers the OS monospace.
     pub family: Option<CompactString>,
-    /// OpenType ligatures + contextual alternates.
+    /// The OpenType ligatures + contextual alternates.
     pub ligatures: bool,
-    /// Text-default emoji-capable glyphs render as their mono outline instead
-    /// of color emoji.
-    pub text_emoji_outline: bool,
+    /// The presentation of emoji-capable glyphs.
+    #[cfg_attr(feature = "serde", serde(default, deserialize_with = "de_or_default"))]
+    pub emoji_presentation: EmojiPresentationStyle,
 }
 
 impl Font {
@@ -39,12 +67,23 @@ impl Font {
         scale_factor: 2.0,
         family: None,
         ligatures: true,
-        text_emoji_outline: false,
+        emoji_presentation: EmojiPresentationStyle::Emoji,
     };
 }
 
 impl Default for Font {
+    #[inline]
     fn default() -> Self {
         Self::DEFAULT
     }
+}
+
+/// Deserializes `T`, falling back to `T::default()` on error.
+#[cfg(feature = "serde")]
+fn de_or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    T::deserialize(deserializer).or_else(|_| Ok(T::default()))
 }
