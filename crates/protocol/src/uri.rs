@@ -1,10 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! URL-percent decoding and OSC 7 working-directory URIs.
+//! URL-percent decoding and `OSC 7` working-directory URIs.
 
-/// Percent-decode a URL-encoded byte string (`%xx` → byte). Invalid escapes
-/// (`%` not followed by two hex digits) are kept literally.
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// Percent-decodes a URL-encoded byte string.
+///
+/// `%xx` decodes to a byte; invalid escapes (`%` not followed by two hex
+/// digits) are kept literally.
 #[must_use]
 pub fn percent_decode(bytes: &[u8]) -> String {
     const fn hex(b: u8) -> Option<u8> {
@@ -23,10 +28,7 @@ pub fn percent_decode(bytes: &[u8]) -> String {
     }
     for part in parts {
         let decoded = match part {
-            [h, l, ..] => match (hex(*h), hex(*l)) {
-                (Some(h), Some(l)) => Some(h << 4 | l),
-                _ => None,
-            },
+            [h, l, ..] => hex(*h).zip(hex(*l)).map(|(h, l)| h << 4 | l),
             _ => None,
         };
         match decoded {
@@ -42,16 +44,3 @@ pub fn percent_decode(bytes: &[u8]) -> String {
     }
     String::from_utf8_lossy(&out).into_owned()
 }
-
-/// The filesystem path of an OSC 7 `file://host/path` payload (drops the
-/// scheme/hostname and percent-decodes; `None` for a non-`file` scheme).
-#[must_use]
-pub fn cwd_path(payload: &str) -> Option<std::path::PathBuf> {
-    let rest = payload.strip_prefix("file://")?;
-    let path = rest.find('/').map(|i| &rest[i..])?;
-    Some(std::path::PathBuf::from(percent_decode(path.as_bytes())))
-}
-
-#[cfg(test)]
-#[path = "../tests/uri/mod.rs"]
-mod tests;

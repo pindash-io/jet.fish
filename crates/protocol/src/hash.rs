@@ -10,10 +10,10 @@ use core::hash::BuildHasher;
 
 pub use foldhash::fast::{FixedState, FoldHasher};
 
-/// `hashbrown` map with the deterministic foldhash hasher.
+/// A `hashbrown` map with the deterministic foldhash hasher.
 pub type HashMap<K, V> = hashbrown::HashMap<K, V, FixedState>;
 
-/// `hashbrown` set with the deterministic foldhash hasher.
+/// A `hashbrown` set with the deterministic foldhash hasher.
 pub type HashSet<K> = hashbrown::HashSet<K, FixedState>;
 
 /// A fresh deterministic cache-key hasher.

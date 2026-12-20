@@ -1,16 +1,20 @@
 [package]
 name = "jetfish_protocol"
-description = "Screen-agnostic primitives: span/cell-width model, text helpers, hashing."
-keywords = ["terminal", "span", "width"]
-categories = ["text-processing"]
+description = "Screen-agnostic terminal primitives."
+keywords = ["cell", "span", "terminal", "text", "width"]
+categories = ["no-std", "text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = ["simd"]
-simd = ["vtty_width/simd", "vtty/simd-transcode"]
+simd = ["vtty/simd_transcode", "vtty_width/simd"]
 
 [dependencies]
 jetfish_style.workspace = true
@@ -18,7 +22,6 @@ vtty.workspace = true
 vtty_width.workspace = true
 
 glam.workspace = true
-
 bitflags.workspace = true
 compact_str = { workspace = true, features = ["serde"] }
 foldhash.workspace = true
@@ -28,13 +31,15 @@ serde.workspace = true
 smallvec.workspace = true
 snafu.workspace = true
 
-rustix.workspace = true
-
 [dev-dependencies]
 criterion.workspace = true
 
 [[bench]]
 name = "attrs"
+harness = false
+
+[[bench]]
+name = "joins"
 harness = false
 
 [lints]
