@@ -22,6 +22,6 @@ use compact_str::CompactString;
 pub struct Hyperlink {
     /// The link target.
     pub uri: CompactString,
-    /// The `id=` parameter, if any (groups overlapping links).
+    /// The `id=` parameter, if any, which groups overlapping links.
     pub id: Option<CompactString>,
 }

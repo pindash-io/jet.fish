@@ -1,10 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Fast deterministic hashing (foldhash) for cache keys and maps.
+//! Fast deterministic hashing, foldhash for cache keys and maps.
 //!
-//! `SipHash`'s per-call setup is wasted when a collision only costs a
-//! redundant re-layout.
+//! A collision only costs a redundant re-layout.
 
 use core::hash::BuildHasher;
 

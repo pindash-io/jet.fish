@@ -3,7 +3,7 @@
 
 //! Pure byte-offset text helpers.
 //!
-//! Char boundaries and line splitting; cell widths live in [`crate::width`].
+//! Char boundaries and line splitting. Cell widths live in [`crate::width`].
 
 use alloc::vec::Vec;
 use core::range::Range;
@@ -44,7 +44,7 @@ pub fn semantic_word_bounds(line: &str, col: usize) -> (usize, usize) {
     (left_col, right_col)
 }
 
-/// Returns the byte ranges of every line (split on `\n`).
+/// Returns the byte ranges of every line, split on `\n`.
 #[must_use]
 pub fn text_line_ranges(text: &str) -> Vec<Range<usize>> {
     let newlines = memchr::memchr_iter(b'\n', text.as_bytes()).count();
@@ -59,7 +59,7 @@ pub fn text_line_ranges(text: &str) -> Vec<Range<usize>> {
 }
 
 /// Returns the byte offset of the start of the `line_index`-th line
-/// (0-based).
+/// , 0-based.
 #[must_use]
 #[inline]
 pub fn line_start_byte(text: &str, line_index: usize) -> usize {
