@@ -1,10 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `Attrs` packed (`u64`) versus its 5-field mirror.
+//! `Attrs` packed as `u64` versus its 5-field mirror.
 //!
-//! Compares hash, equality and field access against the unpacked struct
-//! (`flags`, `underline`, `underline_color`, `fg`, `bg`).
+//! Compares hash, equality and field access against the unpacked struct,
+//! `flags`, `underline`, `underline_color`, `fg`, and `bg`.
 #![allow(missing_docs, reason = "criterion-generated bench entrypoints")]
 #![allow(
     clippy::cast_possible_truncation,
@@ -20,7 +20,7 @@ use vtty::{ColorId, SgrFlags, UnderlineStyle};
 
 /// Unpacked mirror.
 ///
-/// Same data, named fields (12 bytes versus `Attrs`' 8).
+/// Same data, named fields, 12 bytes versus `Attrs`' 8.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Unpacked {
     fg: ColorId,

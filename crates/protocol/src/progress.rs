@@ -9,12 +9,12 @@ pub enum Progress {
     /// No progress bar is shown.
     #[default]
     Hidden,
-    /// `OSC 9;4;0`: begin, indeterminate; the terminal animates it.
+    /// `OSC 9;4;0` begins an indeterminate bar. The terminal animates it.
     Indeterminate,
-    /// `OSC 9;4;1;<n>`: determinate progress, percent `0..=100`.
+    /// `OSC 9;4;1;<n>` is determinate progress, percent `0..=100`.
     Percent(u8),
-    /// `OSC 9;4;2`: completed.
+    /// `OSC 9;4;2` completes.
     Done,
-    /// `OSC 9;4;3`: errored.
+    /// `OSC 9;4;3` errors.
     Error,
 }

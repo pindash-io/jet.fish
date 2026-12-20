@@ -14,9 +14,9 @@ use crate::new_hasher;
 /// A styled byte range over `state.text`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Span {
-    /// The half-open byte range into `state.text` (`&text[span.range]`).
+    /// The half-open byte range into `state.text`, `&text[span.range]`.
     pub range: Range<usize>,
-    /// The raw `SGR` style (fg / bg / flags / underline style + color).
+    /// The raw `SGR` style, fg, bg, flags, underline style, and color.
     pub style: Style,
 }
 
@@ -28,8 +28,8 @@ impl Span {
     }
 
     /// Returns `true` if `index` falls inside this span's `[start, end)` range.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn contains(&self, index: usize) -> bool {
         self.range.contains(&index)
     }
@@ -38,8 +38,8 @@ impl Span {
     ///
     /// `SGR 5` blink paints the background while the blink phase is off.
     /// `blink` is the caller's phase, so this stays `const` and pure.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn effective_fg(&self, blink: bool) -> ColorId {
         if !blink && self.style.flags.contains(SgrFlags::BLINK) {
             self.style.bg
@@ -50,7 +50,7 @@ impl Span {
 }
 
 /// A sorted `SGR` color spans list with byte-index lookups
-/// (`Vec<Span>` wrapper).
+/// , `Vec<Span>` wrapper.
 ///
 /// # Examples
 ///
@@ -71,10 +71,10 @@ impl Spans {
     }
 
     /// Returns the span covering `index`, or `None` in a gap.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn span_at(&self, index: usize) -> Option<&Span> {
-        // The covering span (if any) is the last one starting at or before
+        // The covering span, if any is the last one starting at or before
         // `index`.
         let idx = self.partition_point(|sp| sp.range.start <= index);
         let sp = self.get(idx.checked_sub(1)?)?;
@@ -90,7 +90,7 @@ impl Spans {
 
     /// Returns the foreground palette id + decoration flags at `index`.
     ///
-    /// `blink` is the caller's `SGR`-5 blink phase (kept pure here).
+    /// `blink` is the caller's `SGR`-5 blink phase, kept pure here.
     #[must_use]
     #[inline]
     pub fn style_at(
@@ -105,8 +105,8 @@ impl Spans {
         }
     }
 
-    /// Returns the full `SgrFlags` at `index` (including inverse/blink,
-    /// which [`Spans::style_at`] drops).
+    /// Returns the full `SgrFlags` at `index`, including inverse/blink, which
+    /// [`Spans::style_at`] drops.
     #[must_use]
     #[inline]
     pub fn flags_at(&self, index: usize) -> SgrFlags {
@@ -150,8 +150,8 @@ impl Spans {
         h.finish()
     }
 
-    /// Hashes only the shaping-relevant properties (boundaries + bold/italic/
-    /// dim), so a color-only change reuses the shaped layout.
+    /// Hashes only the shaping-relevant properties, boundaries + bold/italic/ dim,
+    /// so a color-only change reuses the shaped layout.
     #[must_use]
     pub fn shape_hash_for_range(&self, start: usize, end: usize) -> u64 {
         use core::hash::{Hash, Hasher};

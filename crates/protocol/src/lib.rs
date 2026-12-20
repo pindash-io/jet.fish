@@ -23,7 +23,7 @@
 //! use core::time::Duration;
 //!
 //! let d = Debounce::DEFAULT;
-//! // A small burst (a keypress) is always interactive.
+//! // A small burst, a keypress is always interactive.
 //! assert!(d.is_interactive(Duration::from_millis(0), 10));
 //! // A large burst with no quiet gap is a continuous stream.
 //! assert!(!d.is_interactive(Duration::from_millis(0), 1000));
@@ -31,7 +31,7 @@
 //!
 //! # Features
 //!
-//! - `simd` (enabled by default): SIMD parser and width dispatch.
+//! - `simd`, enabled by default, SIMD parser and width dispatch.
 
 #![no_std]
 #![forbid(unsafe_code)]

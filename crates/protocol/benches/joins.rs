@@ -26,7 +26,7 @@ fn old_joins_following(c: char) -> bool {
     )
 }
 
-/// ASCII (the hot path: every printable byte).
+/// ASCII, the hot path, every printable byte.
 fn ascii_corpus() -> Vec<char> {
     (0x20..=0x7E).map(|cp| char::from_u32(cp).unwrap()).collect()
 }

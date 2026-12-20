@@ -8,8 +8,8 @@ use alloc::vec::Vec;
 
 /// Percent-decodes a URL-encoded byte string.
 ///
-/// `%xx` decodes to a byte; invalid escapes (`%` not followed by two hex
-/// digits) are kept literally.
+/// `%xx` decodes to a byte. Invalid escapes, `%` not followed by two hex
+/// digits, are kept literally.
 #[must_use]
 pub fn percent_decode(bytes: &[u8]) -> String {
     const fn hex(b: u8) -> Option<u8> {
@@ -21,7 +21,7 @@ pub fn percent_decode(bytes: &[u8]) -> String {
         }
     }
     let mut out = Vec::with_capacity(bytes.len());
-    // Split on `%`: a valid `%xx` prefix decodes; an invalid `%` is literal.
+    // Split on `%`. A valid `%xx` prefix decodes, and an invalid `%` is literal.
     let mut parts = bytes.split(|&b| b == b'%');
     if let Some(first) = parts.next() {
         out.extend(first);

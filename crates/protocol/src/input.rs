@@ -3,7 +3,7 @@
 
 //! Key/mouse report encoding and alt-screen mode flags.
 //!
-//! The key model lives in `vtty_core` beside `KittyFlags`; the winit encoders
+//! The key model lives in `vtty_core` beside `KittyFlags`. The winit encoders
 //! live in `jetfish_runtime`.
 
 use alloc::vec::Vec;
@@ -15,7 +15,7 @@ bitflags::bitflags! {
     /// The two flags carried by an alt-screen enter or leave.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct AltScreenSwitch: u8 {
-        /// Save or restore the cursor (the `DECSC` half of `?1049`).
+        /// Save or restore the cursor, the `DECSC` half of `?1049`.
         const SAVE = 1;
         /// Clears the grid on entry or exit.
         const CLEAR = 2;
@@ -24,7 +24,7 @@ bitflags::bitflags! {
 
 /// Selects the press encoding.
 ///
-/// Kitty flags first, then `DECCKM` (`?1h`, `SS3 A`), else
+/// Kitty flags first, then `DECCKM`, `?1h` and `SS3 A`, else
 /// the legacy `CSI` form.
 #[must_use]
 pub const fn select_press_encoding(keyboard_flags: u8, application_cursor: bool) -> KeyEncoding {
@@ -39,7 +39,7 @@ pub const fn select_press_encoding(keyboard_flags: u8, application_cursor: bool)
 
 /// Encodes a mouse event under `tracking`.
 ///
-/// `DEC 1016` converts cells to pixels; returns `None` when tracking is off.
+/// `DEC 1016` converts cells to pixels. Returns `None` when tracking is off.
 #[must_use]
 pub fn encode_mouse_report(
     button: MouseButton,
@@ -60,21 +60,20 @@ pub fn encode_mouse_report(
 
 /// Decodes an alt-screen toggle into enter/leave flags.
 ///
-/// Handles `CSI ?47/1047/1049 h/l`; returns `None` when `mode` is not one of
-/// them.
+/// Handles `CSI ?47/1047/1049 h/l`. Returns `None` for any other mode.
 #[must_use]
 pub fn alt_screen_action(mode: TermFlags, on: bool) -> Option<AltScreenSwitch> {
     if mode.contains(TermFlags::ALT_SCREEN) {
-        // 47: persistent grid, never saves the cursor or clears.
+        // Mode 47 is a persistent grid, never saves the cursor or clears.
         return Some(AltScreenSwitch::empty());
     }
     if mode.contains(TermFlags::ALT_SCREEN_1047) {
-        // 1047: clears on exit (save = `false`, clear = !on).
+        // Mode 1047 clears on exit, save false and clear not on.
         return Some(if on { AltScreenSwitch::empty() } else { AltScreenSwitch::CLEAR });
     }
     if mode.contains(TermFlags::ALT_SCREEN_1049) {
-        // 1049: saves/restores the cursor, clears on entry (save = `true`,
-        // clear = on).
+        // Mode 1049 saves/restores the cursor, clears on entry, save true
+        // and clear on.
         return Some(if on {
             AltScreenSwitch::SAVE | AltScreenSwitch::CLEAR
         } else {
@@ -90,8 +89,8 @@ mod tests {
 
     use super::select_press_encoding;
 
-    /// `DECCKM` (`?1h`) must select the application-cursor form for a legacy
-    /// press; kitty flags always win, and the `DECCKM`-off form is `CSI`.
+    /// `DECCKM`, `?1h`, must select the application-cursor form for a legacy
+    /// press. Kitty flags always win, and the `DECCKM`-off form is `CSI`.
     #[test]
     fn press_encoding_respects_decckm() {
         assert_eq!(select_press_encoding(0, false), KeyEncoding::Legacy);
