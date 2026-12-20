@@ -2,18 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! `DECCARA` / `DECRARA` rectangle attribute ops, per DEC STD 070.
+//!
 //! [`rect_attr_mask`] normalizes the `SGR` params; [`apply_rect_flags`]
 //! applies them to span flags.
 
 use vtty::SgrFlags;
 
-/// The four `DECCARA`/`DECRARA` attributes (bold, underline, blink, reverse),
-/// matching the [`SgrFlags`] bits.
+/// The four `DECCARA`/`DECRARA` attributes.
+///
+/// Bold, underline, blink, reverse, matching the [`SgrFlags`] bits.
 const ATTR_ALL: SgrFlags =
     SgrFlags::BOLD.union(SgrFlags::UNDERLINE).union(SgrFlags::BLINK).union(SgrFlags::INVERSE);
 
-/// Normalizes `DECCARA`/`DECRARA` `SGR` params into `(mask, value)`,
-/// or `None` for a no-op.
+/// Normalizes `DECCARA`/`DECRARA` `SGR` params into `(mask, value)`.
+///
+/// `None` for a no-op.
 #[must_use]
 pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFlags)> {
     if attrs.is_empty() {
@@ -67,7 +70,7 @@ pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFl
     None
 }
 
-/// `DECCARA` sets the masked flags to `value`; `DECRARA` toggles them.
+/// Sets the masked flags to `value` (`DECCARA`), or toggles them (`DECRARA`).
 #[must_use]
 pub const fn apply_rect_flags(
     flags: SgrFlags,

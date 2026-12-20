@@ -3,7 +3,7 @@
 
 //! ANSI / xterm color helpers.
 //!
-//! Palette-side math lives here; the wire formats (packing, `rgb:` parsing,
+//! Palette-side math lives here. The wire formats (packing, `rgb:` parsing,
 //! `OSC 10/11/4` replies) live in [`vtty`], and `SGR` resolution lives in
 //! `jetfish_style`.
 

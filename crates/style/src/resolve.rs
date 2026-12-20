@@ -3,34 +3,37 @@
 
 //! SGR color resolution: a [`Style`] plus a palette resolve to the packed fg/bg.
 
-use jetfish_color::Palette;
+use jetfish_color::{ColorPair, Palette};
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, blend_faint};
 
 use crate::style::Style;
 
-/// Resolves the effective fg/bg after faint/invisible/inverse; `DECSCNM`
-/// is applied separately via [`reverse_colors`].
-#[inline]
+/// Resolves the effective fg/bg after faint/invisible/inverse.
+///
+/// `DECSCNM` is applied separately via [`reverse_colors`].
 #[must_use]
+#[inline]
 pub const fn apply_sgr_effects(
     fg: u32,
     bg: u32,
     dim: bool,
     invisible: bool,
     inverse: bool,
-) -> (u32, u32) {
+) -> ColorPair {
     let fg = match (invisible, dim) {
         (true, _) => bg,
         (false, true) => blend_faint(fg, bg),
         (false, false) => fg,
     };
-    if inverse { (bg, fg) } else { (fg, bg) }
+    if inverse { ColorPair::new(bg, fg) } else { ColorPair::new(fg, bg) }
 }
 
-/// `DECSCNM` reverse video, swapping only the reserved default ids and leaving
-/// indexed and RGB colors untouched.
-#[inline]
+/// `DECSCNM` reverse video.
+///
+/// Swaps only the reserved default ids, leaving indexed and RGB colors
+/// untouched.
 #[must_use]
+#[inline]
 pub const fn reverse_colors(fg: ColorId, bg: ColorId, reverse: bool) -> (ColorId, ColorId) {
     if !reverse {
         return (fg, bg);
@@ -40,16 +43,18 @@ pub const fn reverse_colors(fg: ColorId, bg: ColorId, reverse: bool) -> (ColorId
     (fg, bg)
 }
 
-/// `SGR 1` (bold) maps the 8 normal ANSI fg colors to their bright half
-/// (id + 8) when `bright` is set.
-#[inline]
+/// `SGR 1` (bold) maps the 8 normal ANSI fg colors to their bright half.
+///
+/// Adds 8 to the id when `bright` is set.
 #[must_use]
+#[inline]
 pub const fn bold_to_bright(fg: ColorId, bold: bool, bright: bool) -> ColorId {
     if bold && bright && fg.0 < 8 { ColorId(fg.0 + 8) } else { fg }
 }
 
-/// Resolves a cell or span's fg/bg RGB in canonical order (reverse, bold,
-/// bright, resolve, then faint/invisible/inverse).
+/// Resolves a cell or span's fg/bg RGB in canonical order.
+///
+/// Reverse, bold, bright, resolve, then faint/invisible/inverse.
 #[must_use]
 #[inline]
 pub fn resolve_colors(
@@ -59,7 +64,7 @@ pub fn resolve_colors(
     engine_fg: u32,
     engine_bg: u32,
     bold_is_bright: bool,
-) -> (u32, u32) {
+) -> ColorPair {
     let (fg, bg) = reverse_colors(style.fg, style.bg, reverse);
     let fg = bold_to_bright(fg, style.flags.contains(SgrFlags::BOLD), bold_is_bright);
     let fg = palette.resolve(fg, engine_fg, engine_bg);
@@ -82,15 +87,15 @@ mod tests {
         let fg = 0xff0000ff;
         let bg = 0x000000ff;
         // No effects: unchanged.
-        assert_eq!(apply_sgr_effects(fg, bg, false, false, false), (fg, bg));
+        assert_eq!(apply_sgr_effects(fg, bg, false, false, false), ColorPair::new(fg, bg));
         // Invisible paints the fg with the bg.
-        assert_eq!(apply_sgr_effects(fg, bg, false, true, false), (bg, bg));
+        assert_eq!(apply_sgr_effects(fg, bg, false, true, false), ColorPair::new(bg, bg));
         // Faint blends the fg toward the bg.
-        let (dimmed, kept) = apply_sgr_effects(fg, bg, true, false, false);
+        let ColorPair { fg: dimmed, bg: kept } = apply_sgr_effects(fg, bg, true, false, false);
         assert_ne!(dimmed, fg);
         assert_eq!(kept, bg);
         // Inverse swaps.
-        assert_eq!(apply_sgr_effects(fg, bg, false, false, true), (bg, fg));
+        assert_eq!(apply_sgr_effects(fg, bg, false, false, true), ColorPair::new(bg, fg));
     }
 
     #[test]
@@ -100,12 +105,12 @@ mod tests {
             reverse_colors(DEFAULT_FG_ID, DEFAULT_BG_ID, false),
             (DEFAULT_FG_ID, DEFAULT_BG_ID)
         );
-        // On: a default id crosses to the other default …
+        // On: a default id crosses to the other default ...
         assert_eq!(
             reverse_colors(DEFAULT_FG_ID, DEFAULT_BG_ID, true),
             (DEFAULT_BG_ID, DEFAULT_FG_ID)
         );
-        // … while an indexed or RGB color is left as it is, so reverse video
+        // ... while an indexed or RGB color is left as it is, so reverse video
         // does not recolour a palette the theme chose deliberately.
         let red = ColorId(1);
         let blue = ColorId(4);
@@ -131,7 +136,7 @@ mod tests {
     fn resolve_colors_lifts_bold_to_bright() {
         let palette = Palette::new();
         let style = Style::colors(ColorId(1), DEFAULT_BG_ID, SgrFlags::BOLD);
-        let (fg, _) = resolve_colors(&palette, style, false, 0, 0, true);
+        let ColorPair { fg, .. } = resolve_colors(&palette, style, false, 0, 0, true);
         assert_eq!(fg, palette.resolve(ColorId(9), 0, 0), "bold fg 1 resolves to bright 9");
     }
 }
