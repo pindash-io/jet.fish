@@ -2,8 +2,27 @@
 
 <!-- cargo-rdme start -->
 
-App configuration: the compiled constants and the `~/.config/jetfish`
-`config.toml` format. Every key is optional; absent keys keep the default.
+Application configuration and its config.toml loading.
+
+Compiled constants and the `~/.config/jetfish/config.toml` format, which
+`$JETFISH_CONFIG` overrides. Every key is optional; absent keys keep the
+default.
+
+# Features
+
+- `serde` (enabled by default): `config.toml` loading (`Config::load`) and
+  the `Deserialize` impls.
+
+# Examples
+
+[`Config::default`](https://docs.rs/jetfish_config/latest/jetfish_config/struct.Config.html#method.default) is a working config:
+
+```rust
+use jetfish_config::Config;
+
+let config = Config::default();
+assert!(!config.bold_is_bright);
+```
 
 <!-- cargo-rdme end -->
 
@@ -11,8 +30,8 @@ App configuration: the compiled constants and the `~/.config/jetfish`
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](../../LICENSE-APACHE) or
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
   <https://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](../../LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.

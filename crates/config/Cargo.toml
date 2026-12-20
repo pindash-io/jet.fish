@@ -1,12 +1,26 @@
 [package]
 name = "jetfish_config"
-description = "App configuration: compiled constants + config.toml loading."
+description = "Application configuration and its config.toml loading."
 keywords = ["config", "toml"]
 categories = ["config"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["serde"]
+serde = [
+    "dep:serde",
+    "compact_str/serde",
+    "dep:toml_edit",
+    "toml_edit/serde",
+    "jetfish_geometry/serde",
+]
 
 [dependencies]
 jetfish_protocol.workspace = true
@@ -14,9 +28,9 @@ jetfish_color.workspace = true
 jetfish_geometry.workspace = true
 vtty.workspace = true
 
-compact_str = { workspace = true, features = ["serde"] }
-serde = { workspace = true, features = ["derive"] }
-toml_edit = { workspace = true, features = ["serde"] }
+compact_str = { workspace = true }
+serde = { workspace = true, features = ["derive"], optional = true }
+toml_edit = { workspace = true, optional = true }
 
 [lints]
 workspace = true

@@ -3,32 +3,27 @@
 
 //! Window settings.
 //!
-//! The [`Window`] config section.
-
-use serde::Deserialize;
+//! [`Window`] section, opacity and the padding between the edge and
+//! the grid.
 
 use jetfish_geometry::Padding;
 
-/// Window settings.
-#[derive(Deserialize, Debug)]
-#[serde(default)]
+/// The window section.
+///
+/// Holds the opacity and the padding between the edge and the grid.
+#[derive(Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct Window {
-    /// Opacity 0.0..=1.0.
-    #[serde(default = "default_opacity")]
+    /// The opacity (0.0..=1.0).
     pub opacity: f32,
     /// The gap between the window edge and the text grid (logical px).
     pub padding: Padding,
 }
 
 impl Default for Window {
+    #[inline]
     fn default() -> Self {
-        Self {
-            opacity: 1.0,
-            padding: Padding::default(),
-        }
+        Self { opacity: 1.0, padding: Padding::default() }
     }
-}
-
-const fn default_opacity() -> f32 {
-    1.0
 }
