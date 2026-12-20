@@ -9,32 +9,48 @@ use vtty::u32_to_array;
 
 use super::palette::Palette;
 
-/// The selection highlight colors (`OSC 17` fg / `OSC 19` bg). Generic
-/// over the color representation; the screen shell uses `u32` (raw 0xRRGGBBAA).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Highlight<T = u32> {
-    /// The selection foreground (`OSC 17`).
-    pub fg: Option<T>,
-    /// The selection background (`OSC 19`).
-    pub bg: Option<T>,
-}
-
-/// The three terminal default colors — `SGR 39` foreground, `SGR 49`
-/// background and the `OSC 12` cursor color — generic over the
-/// color representation.
-#[derive(Clone, Copy, Debug)]
-pub struct Defaults<T> {
-    /// The default foreground (`SGR 39`).
+/// A foreground/background pair, generic over the color representation.
+///
+/// `Colors<u32>` is a resolved pair of packed `0xRRGGBBAA`; `Colors<Option<u32>>`
+/// is an optional override (the selection highlight `OSC 17`/`OSC 19` and the
+/// themed defaults `OSC 10`/`OSC 11`), where `None` falls back to the engine
+/// default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Colors<T> {
+    /// The foreground color.
     pub fg: T,
-    /// The default background (`SGR 49`).
+    /// The background color.
     pub bg: T,
-    /// The default cursor color (`OSC 12`), defaults to [`Self::fg`].
-    pub cursor: T,
 }
 
-impl Default for Defaults<u32> {
-    /// Returns the power-on defaults (the engine theme, dark on cream), so
-    /// the raw [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
+/// A resolved foreground/background pair, packed `0xRRGGBBAA`.
+pub type ColorPair = Colors<u32>;
+
+impl<T> Colors<T> {
+    /// Constructs a pair from a foreground and background.
+    #[must_use]
+    pub const fn new(fg: T, bg: T) -> Self {
+        Self { fg, bg }
+    }
+}
+
+/// The three terminal default colors.
+///
+/// `SGR 39` foreground, `SGR 49` background, and the `OSC 12` cursor color.
+#[derive(Clone, Copy, Debug)]
+pub struct Defaults {
+    /// The default foreground (`SGR 39`).
+    pub fg: u32,
+    /// The default background (`SGR 49`).
+    pub bg: u32,
+    /// The default cursor color (`OSC 12`), defaults to [`Self::fg`].
+    pub cursor: u32,
+}
+
+impl Default for Defaults {
+    /// Returns the power-on defaults (the engine theme, dark on cream).
+    ///
+    /// The raw [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
     #[inline]
     fn default() -> Self {
         let fg = super::base16::DEFAULT_FG;
@@ -55,16 +71,19 @@ impl Default for Defaults<u32> {
 /// ```
 #[derive(Clone, Debug)]
 pub struct Theme {
-    /// The default palette (baked xterm-256 + defaults). Shared via `Arc`;
-    /// each buffer keeps an optional themed override ([`Palette`]).
+    /// The default palette (baked xterm-256 + defaults).
+    ///
+    /// Shared via `Arc`; each buffer keeps an optional themed override
+    /// ([`Palette`]).
     pub palette: Arc<Palette>,
     /// The three default colors (fg/bg/cursor), raw 0xRRGGBBAA.
-    pub defaults: Defaults<u32>,
+    pub defaults: Defaults,
     /// The selection highlight colors (`OSC 17` fg / `OSC 19` bg).
-    pub highlight: Highlight<u32>,
-    /// The host-reported color scheme (`Some(1)` dark, `Some(2)` light);
-    /// `None` until reported, then derived from the default
-    /// background luminance.
+    pub highlight: Colors<Option<u32>>,
+    /// The host-reported color scheme.
+    ///
+    /// `Some(1)` dark, `Some(2)` light; `None` until reported, then derived
+    /// from the default background luminance.
     pub detected_scheme: Option<u8>,
 }
 
@@ -74,7 +93,7 @@ impl Default for Theme {
         Self {
             palette: Arc::new(Palette::default()),
             defaults: Defaults::default(),
-            highlight: Highlight::default(),
+            highlight: Colors::default(),
             detected_scheme: None,
         }
     }

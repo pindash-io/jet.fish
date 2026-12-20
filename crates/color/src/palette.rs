@@ -1,22 +1,28 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dynamic terminal color palette, addressed by [`vtty::ColorId`]; RGB
-//! truecolors are interned on insertion.
+//! Dynamic terminal color palette, addressed by [`vtty::ColorId`].
+//!
+//! RGB truecolors are interned on insertion.
 
 use hashbrown::HashMap;
 use smallvec::SmallVec;
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, rgba_to_u32, u32_to_rgba};
 
 use crate::base16::{DEFAULT_BG, DEFAULT_FG, base16_palette};
-use crate::color::{generate_256_palette, standard_xterm_extended};
+use crate::theme::{ColorPair, Colors, Defaults};
+use crate::xterm::{generate_256_palette, standard_xterm_extended};
 
-/// The number of overridable xterm entries (256 = 16 base16 + 240 extended);
-/// the two reserved default ids ([`DEFAULT_FG_ID`], [`DEFAULT_BG_ID`]) follow.
+/// The number of overridable xterm entries.
+///
+/// 256 = 16 base16 + 240 extended; the two reserved default ids
+/// ([`DEFAULT_FG_ID`], [`DEFAULT_BG_ID`]) follow.
 const XTERM_ENTRIES: usize = 256;
 
-/// The default palette entries: 16 base16 + 240 xterm extended + 2 unset
-/// defaults, computed at compile time.
+/// The default palette entries.
+///
+/// 16 base16 + 240 xterm extended + 2 unset defaults, computed at compile
+/// time.
 pub const DEFAULT_PALETTE: [u32; XTERM_ENTRIES + 2] = {
     let mut palette = [0_u32; XTERM_ENTRIES + 2];
     let (base16, tail) = palette.split_at_mut(16);
@@ -27,26 +33,20 @@ pub const DEFAULT_PALETTE: [u32; XTERM_ENTRIES + 2] = {
     palette
 };
 
-/// The themed default colors (`OSC 10/11`), `None` = engine default.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct DefaultColors {
-    /// The themed default foreground (`OSC 10`).
-    pub fg: Option<u32>,
-    /// The themed default background (`OSC 11`).
-    pub bg: Option<u32>,
-}
-
-/// A process-wide dynamic palette, addressed as 0..=255 for xterm colors,
-/// 256/257 for the default fg/bg, and 258 and up for interned RGB truecolors.
+/// A process-wide dynamic palette.
+///
+/// Addressed as 0..=255 for xterm colors, 256/257 for the default fg/bg, and
+/// 258 and up for interned RGB truecolors.
 #[derive(Debug, Clone)]
 pub struct Palette {
-    /// The packed `0xRRGGBBAA` entries (256 xterm + 2 defaults inline,
-    /// interned RGBs spill to the heap).
+    /// The packed `0xRRGGBBAA` entries.
+    ///
+    /// 256 xterm + 2 defaults inline; interned RGBs spill to the heap.
     entries: SmallVec<u32, 258>,
     /// The RGB-to-id map (exact, collision-free).
     intern: HashMap<u32, u16>,
     /// The themed default colors (`OSC 10/11`), `None` = engine default.
-    default_colors: DefaultColors,
+    default_colors: Colors<Option<u32>>,
     /// The `OSC 4` override mask, one bit per overridable entry.
     mask: [u64; 4],
 }
@@ -69,7 +69,7 @@ impl Palette {
         Self {
             entries: SmallVec::from(DEFAULT_PALETTE),
             intern: HashMap::default(),
-            default_colors: DefaultColors::default(),
+            default_colors: Colors::default(),
             mask: [0; 4],
         }
     }
@@ -140,24 +140,27 @@ impl Palette {
         }
     }
 
-    /// Resolves a palette id to a packed `0xRRGGBBAA`, falling back to `engine_fg`/
-    /// `engine_bg` for the reserved default ids.
+    /// Resolves a palette id to a packed `0xRRGGBBAA`.
+    ///
+    /// Falls back to `engine_fg`/`engine_bg` for the reserved default ids.
     #[must_use]
     #[inline]
     pub fn resolve_packed(&self, id: ColorId, engine_fg: [f32; 4], engine_bg: [f32; 4]) -> u32 {
         self.resolve(id, rgba_to_u32(engine_fg), rgba_to_u32(engine_bg))
     }
 
-    /// Resolves a palette id to `[r, g, b, a]`, falling back to `engine_fg`/
-    /// `engine_bg` for the reserved default ids.
+    /// Resolves a palette id to `[r, g, b, a]`.
+    ///
+    /// Falls back to `engine_fg`/`engine_bg` for the reserved default ids.
     #[must_use]
     #[inline]
     pub fn resolve_rgba(&self, id: ColorId, engine_fg: [f32; 4], engine_bg: [f32; 4]) -> [f32; 4] {
         u32_to_rgba(self.resolve(id, rgba_to_u32(engine_fg), rgba_to_u32(engine_bg)))
     }
 
-    /// Returns the raw entry for an id (defaults resolve to
-    /// `None` until themed).
+    /// Returns the raw entry for an id.
+    ///
+    /// Defaults resolve to `None` until themed.
     #[must_use]
     #[inline]
     pub fn get(&self, id: ColorId) -> Option<u32> {
@@ -174,29 +177,46 @@ impl Palette {
     }
 
     /// Returns the raw entries (id: packed `0xRRGGBBAA`).
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn entries(&self) -> &[u32] {
         &self.entries
     }
 
     /// Returns the themed default foreground (`OSC 10`), if set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn default_fg(&self) -> Option<u32> {
         self.default_colors.fg
     }
 
     /// Returns the themed default background (`OSC 11`), if set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn default_bg(&self) -> Option<u32> {
         self.default_colors.bg
     }
 
-    /// Replaces the 16 ANSI colors wholesale (the theme's base16). Unlike
-    /// `OSC 4` these are theme defaults, so the user-override mask stays
-    /// untouched.
+    /// Resolves the default fg/bg pair, falling back to `defaults`.
+    #[must_use]
+    #[inline]
+    pub const fn default_pair(&self, defaults: &Defaults) -> ColorPair {
+        ColorPair::new(
+            match self.default_colors.fg {
+                Some(fg) => fg,
+                None => defaults.fg,
+            },
+            match self.default_colors.bg {
+                Some(bg) => bg,
+                None => defaults.bg,
+            },
+        )
+    }
+
+    /// Replaces the 16 ANSI colors wholesale (the theme's base16).
+    ///
+    /// Unlike `OSC 4` these are theme defaults, so the user-override mask
+    /// stays untouched.
     pub fn set_ansi(&mut self, ansi: &[u32; 16]) {
         let Some(base16) = self.entries.first_chunk_mut::<16>() else {
             return;
@@ -225,8 +245,10 @@ impl Palette {
         self.mask_unset(idx);
     }
 
-    /// Resets all xterm entries to their baked defaults and drops interned
-    /// truecolors (`OSC 104`); the `OSC 10/11` defaults are untouched.
+    /// Resets all xterm entries to their baked defaults.
+    ///
+    /// Drops interned truecolors (`OSC 104`); the `OSC 10/11` defaults are
+    /// untouched.
     pub fn reset(&mut self) {
         self.entries.truncate(DEFAULT_PALETTE.len());
         self.entries.copy_from_slice(&DEFAULT_PALETTE);
@@ -244,8 +266,9 @@ impl Palette {
         self.default_colors.bg = rgb;
     }
 
-    /// Returns `true` when no truecolor has been interned, i.e. the palette
-    /// holds only the 256 xterm colors and the two defaults.
+    /// Returns `true` when no truecolor has been interned.
+    ///
+    /// The palette holds only the 256 xterm colors and the two defaults.
     #[must_use]
     pub const fn is_default(&self) -> bool {
         self.entries.len() == DEFAULT_PALETTE.len()

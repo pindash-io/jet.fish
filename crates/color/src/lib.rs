@@ -36,12 +36,12 @@ extern crate alloc;
 
 pub mod base16;
 mod cielab;
-mod color;
 mod palette;
 mod theme;
+mod xterm;
 
 pub use base16::{DEFAULT_BG, DEFAULT_FG, base16_palette};
 pub use cielab::Cielab;
-pub use color::{generate_256_palette, standard_xterm_extended};
-pub use palette::{DEFAULT_PALETTE, DefaultColors, Palette};
-pub use theme::{Defaults, Highlight, Theme, color_scheme};
+pub use palette::{DEFAULT_PALETTE, Palette};
+pub use theme::{ColorPair, Colors, Defaults, Theme, color_scheme};
+pub use xterm::{generate_256_palette, standard_xterm_extended};
