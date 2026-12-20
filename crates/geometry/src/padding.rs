@@ -3,32 +3,37 @@
 
 //! Window padding.
 //!
-//! The gap between the window edge and the text grid.
+//! Gap between the window edge and the text grid.
 
 /// The four window paddings, in logical pixels.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
-#[serde(default)]
+///
+/// # Examples
+///
+/// ```
+/// use jetfish_geometry::Padding;
+///
+/// let padding = Padding { top: 4.0, right: 8.0, bottom: 4.0, left: 8.0 };
+/// assert_eq!(padding.left, 8.0);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct Padding {
-    /// Top padding (logical px).
+    /// The top padding (logical px).
     pub top: f32,
-    /// Right padding (logical px).
+    /// The right padding (logical px).
     pub right: f32,
-    /// Bottom padding (logical px).
+    /// The bottom padding (logical px).
     pub bottom: f32,
-    /// Left padding (logical px).
+    /// The left padding (logical px).
     pub left: f32,
 }
 
 impl Padding {
-    /// Zero padding on every side.
-    pub const ZERO: Self = Self {
-        top: 0.0,
-        right: 0.0,
-        bottom: 0.0,
-        left: 0.0,
-    };
+    /// The zero padding on every side.
+    pub const ZERO: Self = Self { top: 0.0, right: 0.0, bottom: 0.0, left: 0.0 };
 
-    /// Each side clamped to non-negative.
+    /// Returns the padding with each side clamped to non-negative.
     #[must_use]
     pub const fn clamped(self) -> Self {
         Self {
@@ -41,12 +46,8 @@ impl Padding {
 }
 
 impl Default for Padding {
+    #[inline]
     fn default() -> Self {
-        Self {
-            top: 10.0,
-            right: 10.0,
-            bottom: 10.0,
-            left: 10.0,
-        }
+        Self { top: 10.0, right: 10.0, bottom: 10.0, left: 10.0 }
     }
 }
