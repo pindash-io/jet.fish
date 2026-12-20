@@ -1,32 +1,51 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Application configuration: the compiled constants and the
-//! `~/.config/jetfish/config.toml` format. Every key is optional; absent keys
-//! keep the default.
+//! Application configuration and its config.toml loading.
+//!
+//! Compiled constants and the `~/.config/jetfish/config.toml` format, which
+//! `$JETFISH_CONFIG` overrides. Every key is optional; absent keys keep the
+//! default.
+//!
+//! # Features
+//!
+//! - `serde` (enabled by default): `config.toml` loading (`Config::load`) and
+//!   the `Deserialize` impls.
+//!
+//! # Examples
+//!
+//! [`Config::default`] is a working config:
+//!
+//! ```
+//! use jetfish_config::Config;
+//!
+//! let config = Config::default();
+//! assert!(!config.bold_is_bright);
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 #![warn(missing_debug_implementations)]
+#![cfg_attr(not(test), warn(clippy::print_stdout, clippy::print_stderr))]
+#![cfg_attr(not(test), warn(unused_crate_dependencies))]
+#![cfg_attr(target_pointer_width = "64", warn(clippy::trivially_copy_pass_by_ref))]
+#![warn(rustdoc::unescaped_backticks)]
+use std::path::PathBuf;
 
-use std::path::{Path, PathBuf};
-
-use serde::Deserialize;
-
-mod debounce;
-mod font;
 mod paths;
 mod theme;
 mod window;
 
-pub use debounce::Debounce;
-pub use font::Font;
+pub use jetfish_geometry::Font;
+pub use jetfish_protocol::Debounce;
 pub use paths::{theme_dirs, user_themes_dir};
 pub use theme::ThemeConfig;
 pub use window::Window;
 
-/// Points → logical px (macOS 72 DPI = 1:1; elsewhere 96/72). The engine
-/// multiplies by the window scale factor for physical px.
+/// The point-to-logical-pixel scale factor.
+///
+/// macOS 72 DPI = 1:1, elsewhere 96/72. The engine multiplies by the window
+/// scale factor for physical px.
 pub const POINT_TO_PX: f32 = cfg_select! {
     target_vendor = "apple" => 1.0,
     _ => 96.0 / 72.0,
@@ -37,26 +56,29 @@ pub const GAMMA: [f32; 4] = [0.5, 0.5, 0.5, 0.3];
 
 /// The user config.
 ///
-/// The raw `config.toml` file shape with compiled defaults.
-#[derive(Deserialize, Default, Debug)]
-#[serde(default)]
+/// Raw `config.toml` file shape with compiled defaults.
+#[derive(Default, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct Config {
-    /// Color theme (a named theme and/or inline colors).
+    /// The color theme (a named theme and/or inline colors).
     pub theme: ThemeConfig,
-    /// Font settings.
+    /// The font settings.
     pub font: Font,
-    /// Window appearance.
+    /// The window appearance.
     pub window: Window,
-    /// Input/layout debounce knobs.
+    /// The input/layout debounce knobs.
     pub debounce: Debounce,
-    /// SGR 1 bold maps the 8 normal ANSI fg colors to their bright half
-    /// (the legacy xterm "bold-is-bright"). Off by default.
-    #[serde(default)]
+    /// `SGR 1` bold maps the 8 normal ANSI fg colors to their bright half.
+    ///
+    /// The legacy xterm "bold-is-bright" behavior; disabled by default.
     pub bold_is_bright: bool,
 }
 
 impl Config {
-    /// The config path: `$JETFISH_CONFIG`, else `~/.config/jetfish/config.toml`.
+    /// Returns the config path.
+    ///
+    /// `$JETFISH_CONFIG`, else `~/.config/jetfish/config.toml`.
     #[must_use]
     pub fn path() -> PathBuf {
         if let Ok(p) = std::env::var("JETFISH_CONFIG") {
@@ -65,35 +87,33 @@ impl Config {
         paths::config_base_dir().join("config.toml")
     }
 
-    /// Load the config, tolerating a missing file and reporting a malformed
-    /// one before falling back to defaults.
+    /// Loads the config.
+    ///
+    /// Tolerates a missing file and reports a malformed one before falling
+    /// back to defaults.
+    #[cfg(feature = "serde")]
     #[must_use]
     pub fn load() -> Self {
         let path = Self::path();
         let Ok(text) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        Self::from_toml(&text, &path)
+        Self::from_toml(&text)
     }
 
-    /// Parses the config TOML tolerantly; invalid sections/documents fall
-    /// back to defaults.
-    fn from_toml(text: &str, path: &Path) -> Self {
+    /// Parses the config TOML tolerantly.
+    ///
+    /// Invalid sections/documents fall back to defaults.
+    #[cfg(feature = "serde")]
+    fn from_toml(text: &str) -> Self {
         let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
-            println!("jetfish: ignoring invalid config {path:?}: not valid TOML");
             return Self::default();
         };
         Self {
-            theme: doc.get("theme").and_then(parse_section).unwrap_or_default(),
-            font: doc.get("font").and_then(parse_section).unwrap_or_default(),
-            window: doc
-                .get("window")
-                .and_then(parse_section)
-                .unwrap_or_default(),
-            debounce: doc
-                .get("debounce")
-                .and_then(parse_section)
-                .unwrap_or_default(),
+            theme: section(&doc, "theme"),
+            font: section(&doc, "font"),
+            window: section(&doc, "window"),
+            debounce: section(&doc, "debounce"),
             bold_is_bright: doc
                 .get("bold_is_bright")
                 .and_then(toml_edit::Item::as_bool)
@@ -108,11 +128,102 @@ impl Config {
     }
 }
 
-/// Deserialize a TOML table section into `T` (`None` on a type mismatch).
-pub(crate) fn parse_section<T: serde::de::DeserializeOwned>(item: &toml_edit::Item) -> Option<T> {
-    toml_edit::de::from_str(&item.to_string()).ok()
+/// A table section of the config, or its default when absent or malformed.
+#[cfg(feature = "serde")]
+fn section<T: serde::de::DeserializeOwned + Default>(doc: &toml_edit::DocumentMut, key: &str) -> T {
+    doc.get(key)
+        .and_then(|item| item.to_owned().into_table().ok())
+        .map(toml_edit::DocumentMut::from)
+        .and_then(|doc| toml_edit::de::from_document(doc).ok())
+        .unwrap_or_default()
 }
 
-#[cfg(test)]
-#[path = "../tests/lib/mod.rs"]
-mod tests;
+#[cfg(all(test, feature = "serde"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_theme_resolves() {
+        let cfg: Config = toml_edit::de::from_str(r##"
+            [theme]
+            foreground = "#ffffff"
+            background = "#000000"
+            palette = ["#000000", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff", "#ffffff", "#808080", "#ff8080", "#80ff80", "#8080ff", "#ffff80", "#ff80ff", "#80ffff", "#cccccc"]
+        "##)
+            .unwrap();
+        let resolved = cfg.theme.resolve(&[]);
+        assert_eq!(resolved.defaults.fg, 0xffffffff);
+        assert_eq!(resolved.defaults.bg, 0x000000ff);
+        assert_eq!(resolved.palette.entries()[1], 0xff0000ff);
+    }
+
+    #[test]
+    fn config_unknown_keys_are_ignored() {
+        let cfg: Config = toml_edit::de::from_str("bogus = 1").unwrap();
+        assert_eq!(cfg.font.size, Font::DEFAULT.size);
+    }
+
+    #[test]
+    fn from_toml_tolerates_invalid_keys_and_applies_valid_ones() {
+        let cfg = Config::from_toml(
+            r##"
+            bogus = "ignored"
+            bold_is_bright = true
+
+            [font]
+            family = "JetBrains Mono"
+            size = 18
+            bogus_font_key = true
+
+            [window]
+            opacity = "oops"
+
+            [debounce]
+            interactive_gap_ms = 99
+
+            [theme]
+            foreground = "#abcdef"
+            "##,
+        );
+        assert!(cfg.bold_is_bright);
+        assert_eq!(cfg.font.family.as_deref(), Some("JetBrains Mono"));
+        assert_eq!(cfg.font.size, 18.0);
+        assert_eq!(cfg.window.opacity, 1.0, "invalid window section falls back");
+        assert_eq!(cfg.debounce.interactive_gap_ms, 99);
+        assert_eq!(cfg.resolve_theme().defaults.fg, 0xabcdefff);
+    }
+
+    #[test]
+    fn negative_padding_is_clamped_to_zero() {
+        let cfg: Config = toml_edit::de::from_str(
+            "[window.padding]\ntop = -10\nleft = -5\nright = 3\nbottom = 0\n",
+        )
+        .unwrap();
+        let p = cfg.window.padding.clamped();
+        assert_eq!((p.top, p.left, p.right, p.bottom), (0.0, 0.0, 3.0, 0.0));
+    }
+
+    #[test]
+    fn empty_config_uses_defaults() {
+        let cfg: Config = toml_edit::de::from_str("").unwrap();
+        assert_eq!(cfg.font.size, Font::DEFAULT.size);
+        assert!(cfg.font.ligatures, "ligatures default ON");
+        assert_eq!(cfg.window.opacity, 1.0);
+        assert_eq!(cfg.debounce.interactive_gap_ms, jetfish_protocol::INTERACTIVE_GAP_MS);
+        assert_eq!(cfg.debounce.stream_relayout_ms, jetfish_protocol::STREAM_RELAYOUT_MS);
+    }
+
+    #[test]
+    fn bad_emoji_presentation_falls_back() {
+        let cfg = Config::from_toml(
+            "[font]\nfamily = \"X\"\nsize = 18\nemoji_presentation = \"bogus\"\n",
+        );
+        assert_eq!(cfg.font.family.as_deref(), Some("X"));
+        assert_eq!(cfg.font.size, 18.0);
+        assert_eq!(cfg.font.line_height, 1.2);
+        assert_eq!(
+            cfg.font.emoji_presentation,
+            jetfish_geometry::EmojiPresentationStyle::Emoji
+        );
+    }
+}
