@@ -3,16 +3,17 @@
 
 //! ANSI / xterm color helpers.
 //!
-//! Keeps the palette-side math, wire formats (packing, `rgb:` parsing,
-//! `OSC 10/11/4` replies) live in `vtty_core::color`, and `SGR` resolution in
-//! [`jetfish_style`].
+//! Palette-side math lives here; the wire formats (packing, `rgb:` parsing,
+//! `OSC 10/11/4` replies) live in [`vtty`], and `SGR` resolution lives in
+//! `jetfish_style`.
 
 use vtty::indexed_rgb;
 
 use super::cielab::{lab_to_rgb, lerp_lab, rgb_to_lab};
 
-/// Returns the standard xterm 256-color extension (16..=255), the 6×6×6 cube
-/// followed by a 24-step grayscale ramp.
+/// Returns the standard xterm 256-color extension (16..=255).
+///
+/// The 6x6x6 cube followed by a 24-step grayscale ramp.
 #[must_use]
 pub const fn standard_xterm_extended() -> [u32; 240] {
     let mut pal = [0_u32; 240];
@@ -24,8 +25,9 @@ pub const fn standard_xterm_extended() -> [u32; 240] {
     pal
 }
 
-/// Generates the full 256-color palette from a base16 theme; `bg`/`fg` anchor
-/// the cube's two achromatic corners.
+/// Generates the full 256-color palette from a base16 theme.
+///
+/// `bg`/`fg` anchor the cube's two achromatic corners.
 #[must_use]
 pub fn generate_256_palette(base16: &[u32; 16], bg: u32, fg: u32, harmonious: bool) -> [u32; 256] {
     let mut base8_lab = [
@@ -83,8 +85,9 @@ pub fn generate_256_palette(base16: &[u32; 16], bg: u32, fg: u32, harmonious: bo
 mod tests {
     use super::*;
 
-    /// Locks the standard xterm extension to its known cube/grayscale values
-    /// (independent of `indexed_rgb`), so the two can never silently drift.
+    /// Locks the standard xterm extension to its known cube/grayscale values.
+    ///
+    /// Independent of `indexed_rgb`, so the two can never silently drift.
     #[test]
     fn extended_palette_is_standard_xterm() {
         let ext = standard_xterm_extended();

@@ -6,15 +6,19 @@
 use color::{Chromaticity, ColorSpace, ColorSpaceLayout, OpaqueColor, Srgb, XyzD65};
 use vtty::{rgba_to_u32, u32_to_array};
 
-/// The X tristimulus of the CIE D65 white point (standard 2° observer).
+/// The X tristimulus of the CIE D65 white point (standard 2-degree observer).
 const XN: f32 = 0.95047;
-/// The Z tristimulus of the CIE D65 white point (standard 2° observer).
+/// The Z tristimulus of the CIE D65 white point (standard 2-degree observer).
 const ZN: f32 = 1.08883;
 
-/// The cube of the CIELAB knee, `(6/29)³`: above it the companding is cubic.
+/// The cube of the CIELAB knee, `(6/29)^3`: above it the companding is cubic.
 const DELTA3: f32 = 216.0 / 24389.0;
 /// The CIELAB knee, `6/29`.
 const DELTA: f32 = 6.0 / 29.0;
+/// Three times the knee squared, `3*(6/29)^2`: the linear segment's denominator.
+const THREE_DELTA2: f32 = 3.0 * DELTA * DELTA;
+/// The linear segment's offset, `4/29`.
+const LINEAR_OFFSET: f32 = 4.0 / 29.0;
 
 /// The CIELAB (L\*a\*b\*) color space.
 #[derive(Clone, Copy, Debug)]
@@ -23,8 +27,10 @@ pub struct Cielab;
 impl ColorSpace for Cielab {
     const LAYOUT: ColorSpaceLayout = ColorSpaceLayout::Rectangular;
 
-    /// CIELAB is referenced against D65, like sRGB; explicit rather than
-    /// the trait default, so `_absolute` conversions stay consistent.
+    /// CIELAB is referenced against D65, like sRGB.
+    ///
+    /// Explicit rather than the trait default, so `_absolute` conversions
+    /// stay consistent.
     const WHITE_POINT: Chromaticity = Chromaticity::D65;
 
     /// The Lab white point, `L = 100`, `a = b = 0`.
@@ -75,17 +81,19 @@ pub(crate) fn lerp_lab(t: f32, a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     OpaqueColor::<Cielab>::new(a).lerp_rect(OpaqueColor::<Cielab>::new(b), t).components
 }
 
-/// Applies forward companding, `t^(1/3)` above the knee and linear below it.
-/// Not `const`, because [`f32::cbrt`] is not const-stable.
+/// Applies forward companding.
+///
+/// `t^(1/3)` above the knee and linear below it. Not `const`, because
+/// [`f32::cbrt`] is not const-stable.
 #[inline]
 fn lab_f(t: f32) -> f32 {
-    if t > DELTA3 { t.cbrt() } else { t / (3.0 * DELTA * DELTA) + 4.0 / 29.0 }
+    if t > DELTA3 { t.cbrt() } else { t / THREE_DELTA2 + LINEAR_OFFSET }
 }
 
 /// Applies the inverse CIELAB companding.
 #[inline]
 const fn lab_f_inv(t: f32) -> f32 {
-    if t > DELTA { t * t * t } else { 3.0 * DELTA * DELTA * (t - 4.0 / 29.0) }
+    if t > DELTA { t * t * t } else { THREE_DELTA2 * (t - LINEAR_OFFSET) }
 }
 
 #[cfg(test)]
