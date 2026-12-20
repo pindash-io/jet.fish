@@ -1,16 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! ESC (`ESC x`) decoder.
+//! `ESC` (`ESC x`) decoder.
 
 use smallvec::SmallVec;
-
 use vtty::{Charset, Event};
 
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
 use super::{CharsetMarker, Command, Move, Query};
 
-/// A raw ESC dispatch (`ESC x`).
+/// A raw `ESC` dispatch (`ESC x`).
 #[derive(Debug)]
 pub struct Esc<'a> {
     /// The intermediate bytes (`(`, `)`, `*`, `+`, `#`).
@@ -24,11 +23,7 @@ impl EncodeSeq for Esc<'_> {
         let mut intermediates = SmallVec::new();
         intermediates.extend_from_slice_copy(self.ints);
         let mut out = Encoded::new();
-        Event::EscDispatch {
-            intermediates,
-            byte: self.byte,
-        }
-        .write_bytes(&mut out);
+        Event::EscDispatch { intermediates, byte: self.byte }.write_bytes(&mut out);
         out
     }
 }
@@ -40,8 +35,9 @@ impl DecodeSeq for Esc<'_> {
 }
 
 impl Esc<'_> {
-    /// Decode an ESC (`ESC x`) sequence into a [`Command`], or `None` for
-    /// unhandled sequences.
+    /// Decodes an `ESC` (`ESC x`) sequence into a [`Command`].
+    ///
+    /// `None` for unhandled sequences.
     #[must_use]
     pub fn parse(ints: &[u8], byte: u8) -> Option<Command> {
         if let Some(&marker) = ints.first() {
@@ -50,7 +46,7 @@ impl Esc<'_> {
                 let g = marker.index();
                 return Some(Command::CharsetDesignate { g, charset });
             }
-            // DECALN (`ESC # 8`).
+            // `DECALN` (`ESC # 8`).
             if marker == b'#' && byte == b'8' {
                 return Some(Command::AlignmentTest);
             }

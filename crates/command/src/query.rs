@@ -3,48 +3,49 @@
 
 //! Shared terminal-query reply byte strings and formatters.
 
-use compact_str::CompactString;
-use compact_str::format_compact;
-use glam::USizeVec2;
+use alloc::string::String;
 
+use compact_str::{CompactString, format_compact};
+use glam::USizeVec2;
 use jetfish_color::{Defaults, Palette};
 use jetfish_geometry::Grid;
 use jetfish_style::Style;
-use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags, UnderlineStyle};
-use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
+use vtty::{
+    ColorId, CursorStyle, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, TermFlags, UnderlineStyle,
+};
 
 use crate::command::{DefaultColor, Query};
 
-/// The terminal name reported in the XTGETTCAP `tn` capability and the
-/// XTVERSION reply.
-pub const TERMINAL_NAME: &str = "jetfish";
-
-/// The version reported in the xtversion reply.
-pub const TERMINAL_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Screen-specific values a query reply needs, pre-computed by the screen
-/// before calling [`QueryContext::query_reply`].
+/// The screen-specific values a query reply needs.
+///
+/// Pre-computed by the screen before calling [`QueryContext::query_reply`].
 #[derive(Debug)]
 pub struct QueryContext {
-    /// 1-based `(row, col)` for DSR / extended cursor position.
+    /// The 1-based `(row, col)` for `DSR` / extended cursor position.
     pub cursor: USizeVec2,
-    /// Terminal grid size in cells (`.x` = cols, `.y` = rows).
+    /// The terminal grid size in cells (`.x` = cols, `.y` = rows).
     pub grid: Grid,
-    /// Terminal cell size in whole pixels (`.x` = width, `.y` = height).
+    /// The terminal cell size in whole pixels (`.x` = width, `.y` = height).
     pub cell: USizeVec2,
-    /// `CSI >4m` modify-other-keys mode.
+    /// The `CSI >4m` modify-other-keys mode.
     pub modify_other_keys: u8,
-    /// Active kitty keyboard flags (`CSI ?u`).
+    /// The active kitty keyboard flags (`CSI ?u`).
     pub keyboard_flags: u8,
-    /// Detected color scheme (1 dark / 2 light).
+    /// The detected color scheme (1 dark / 2 light).
     pub color_scheme: u8,
-    /// Resolved default fg/bg/cursor (raw 0xRRGGBBAA) for OSC 10/11/12.
+    /// The resolved default fg/bg/cursor (raw 0xRRGGBBAA) for `OSC` 10/11/12.
     pub defaults: Defaults<u32>,
+    /// The terminal name for the `XTVERSION` reply.
+    pub terminal_name: &'static str,
+    /// The terminal version for the `XTVERSION` reply.
+    pub terminal_version: &'static str,
 }
 
 impl QueryContext {
-    /// Format a query reply; `None` for the payload-carrying queries the
-    /// screens decode with their own state.
+    /// Formats a query reply.
+    ///
+    /// `None` for the payload-carrying queries the screens decode with their
+    /// own state.
     #[must_use]
     pub fn query_reply(&self, q: &Query, palette: &Palette) -> Option<CompactString> {
         let s: CompactString = match q {
@@ -57,9 +58,12 @@ impl QueryContext {
             Query::DeviceAttrs(level) => match level {
                 2 => vtty::Reply::da2(0, 136, 0),
                 3 => vtty::Reply::da3(&[0, 0, 0, 0]),
-                _ => vtty::Reply::da1(&[1, 2, 4]),
+                // VT525 + the extensions jet.fish actually implements:
+                // 4 Sixel, 6 selective erase (`DECSCA`), 21 horizontal scroll
+                // (`DECSLRM`), 22 ANSI color.
+                _ => vtty::Reply::da1(&[65, 4, 6, 21, 22]),
             },
-            Query::Version => vtty::Reply::xtversion(TERMINAL_NAME, TERMINAL_VERSION),
+            Query::Version => vtty::Reply::xtversion(self.terminal_name, self.terminal_version),
             Query::ModifyOtherKeys => modify_other_keys_report(self.modify_other_keys),
             Query::KittyKeyboard => kitty_keyboard_report(self.keyboard_flags),
             Query::WindowSize { reply_code } => {
@@ -97,70 +101,95 @@ impl QueryContext {
     }
 }
 
-/// Format a cursor-position report (DSR 6, `CSI r;c R`) from 1-based coords.
+/// Formats a cursor-position report (`DSR` 6, `CSI r;c R`) from 1-based coords.
 #[must_use]
 #[inline]
 fn cursor_position_report(row: usize, col: usize) -> CompactString {
     format_compact!("\x1b[{row};{col}R")
 }
 
-/// Format an extended cursor-position report (DECXCPR, `CSI ? r;c R`).
+/// Formats an extended cursor-position report (DECXCPR, `CSI ? r;c R`).
 #[must_use]
 #[inline]
 fn extended_cursor_position_report(row: usize, col: usize) -> CompactString {
     format_compact!("\x1b[?{row};{col}R")
 }
 
-/// Format the XTQMODKEYS report (`CSI >4;mode m`).
+/// Formats the modify-other-keys report.
 ///
-/// `CSI ? 4 m` (the query) is answered with the `>` lead, as xterm 377+
-/// and vim expect; the `?` lead would be misparsed as input by vim.
+/// `CSI ? 4 m` is answered with the `>` lead (`CSI >4;mode m`), as xterm 377+
+/// and vim expect, since the `?` lead would be misparsed as input by vim.
 #[must_use]
 #[inline]
 fn modify_other_keys_report(mode: u8) -> CompactString {
     format_compact!("\x1b[>4;{mode}m")
 }
 
-/// Format the kitty keyboard flags report (`CSI ?flags u`).
+/// Formats the kitty keyboard flags report (`CSI ?flags u`).
 #[must_use]
 #[inline]
 fn kitty_keyboard_report(flags: u8) -> CompactString {
     format_compact!("\x1b[?{flags}u")
 }
 
-/// Format the XTCOLORMOD color-scheme report (`CSI ?997;scheme n`).
+/// Formats the XTCOLORMOD color-scheme report (`CSI ?997;scheme n`).
 #[must_use]
 #[inline]
 pub fn color_scheme_report(scheme: u8) -> CompactString {
     format_compact!("\x1b[?997;{scheme}n")
 }
 
-/// Format the XTREPORTCOLORS reply (`CSI #R`) with the color-stack depth.
+/// Formats the XTREPORTCOLORS reply (`CSI #R`) with the color-stack depth.
 #[must_use]
 #[inline]
 pub fn color_stack_report(depth: usize) -> CompactString {
     format_compact!("\x1b[{depth}#R")
 }
 
-/// DECRQM status value.
+/// `DECRQM` status value.
 ///
 /// 0 = not recognized, 1 = set, 2 = reset.
 #[must_use]
 #[inline]
 pub const fn decrqm_status(mode: TermFlags, set: bool) -> u8 {
-    if mode.is_empty() {
-        return 0;
+    match (mode.is_empty(), set) {
+        (true, _) => 0,      // not recognized
+        (false, true) => 1,  // set
+        (false, false) => 2, // reset
     }
-    if set { 1 } else { 2 }
 }
 
-/// DECRQSS `m` reply.
+/// Returns `true` if the mode is one xterm recognizes but can never set.
 ///
-/// The active SGR as a canonical sequence.
+/// `DECRQM` reports it as permanently reset (Pm = 4).
+#[must_use]
+#[inline]
+pub const fn is_permanently_reset(code: i32, private: bool) -> bool {
+    if private {
+        // DECHCCM: horizontal cursor coupling is a no-op in modern terminals.
+        return code == 60;
+    }
+    // Permanently-reset DEC private modes:
+    //   1  Guarded Area Transfer Mode (DECGATM)
+    //   5  Status Report Transfer Mode (DECSRTM)
+    //   7  Vertical Editing Mode (DECVEM)
+    //   10 Horizontal Editing Mode (DECHEM)
+    //   11 Position Unit Mode (DECPUM)
+    //   13 Format Effector Action (DECFEAM)
+    //   14 Format Effector Transfer (DECFET)
+    //   15 Multiple Area Transfer (DECMAT)
+    //   16 Transfer Termination (DECTTM)
+    //   17 Selected Area Transfer (DECSAT)
+    //   18 Tab Stop Mode
+    //   19 Editing Boundary Mode
+    matches!(code, 1 | 5 | 7 | 10 | 11 | 13 | 14 | 15 | 16 | 17 | 18 | 19)
+}
+
+/// The active `SGR` as a canonical sequence (DECRQSS `m` reply).
 ///
-/// The underline style is emitted first (no `0;` reset prefix) so nvim's
-/// undercurl probe: it sets `4:3`, queries DECRQSS, and prefix-matches the
-/// reply against `4:3m`: succeeds.
+/// Underline style is emitted first, without a `0;` reset prefix, so
+/// a probe that sets `4:3` and prefix-matches the reply
+/// against `4:3m` succeeds.
 #[must_use]
 #[inline]
 pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
@@ -175,8 +204,8 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
         _ => {}
     }
     // The remaining flags (underline is already covered by the style), in
-    // SGR-code order. Every stored attribute is reported: an application
-    // that saves the pen this way plays the reply back as an SGR sequence.
+    // `SGR`-code order. Every stored attribute is reported: an application
+    // that saves the pen this way plays the reply back as an `SGR` sequence.
     for (flag, code) in [
         (SgrFlags::BOLD, ";1"),
         (SgrFlags::FAINT, ";2"),
@@ -204,8 +233,10 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
     reply
 }
 
-/// Append one SGR color code, skipping the default color entirely (a minimal
-/// reply, not the always-`39`/`49` form).
+/// Appends one `SGR` color code.
+///
+/// Skips the default color entirely (a minimal reply, not the always-`39`/`49`
+/// form).
 fn push_sgr_color(
     s: &mut CompactString,
     code: u8,
@@ -219,9 +250,11 @@ fn push_sgr_color(
     push_color_code(s, code, id, palette);
 }
 
-/// Append the color half of an SGR color code (`{base}8;5;n` or `{base}8;2;r;g;b`).
+/// Appends the color half of an `SGR` color code.
+///
+/// `{base}8;5;n` or `{base}8;2;r;g;b`.
 fn push_color_code(s: &mut CompactString, code: u8, id: ColorId, palette: &[u32]) {
-    use std::fmt::Write as _;
+    use core::fmt::Write as _;
 
     if id.0 <= 255 {
         let _ = write!(s, ";{code};5;{}", id.0);
@@ -233,55 +266,56 @@ fn push_color_code(s: &mut CompactString, code: u8, id: ColorId, palette: &[u32]
     }
 }
 
-/// DECRQSS ` q` reply: the cursor shape (and blink).
+/// Formats the cursor shape and blink (DECRQSS ` q` reply).
 #[must_use]
 #[inline]
 pub fn decrqss_cursor_style(style: CursorStyle, blink: bool) -> CompactString {
     format_compact!("{} q", style.to_decscusr(blink))
 }
 
-/// DECRQSS `t` reply.
+/// Formats the DECRQSS `t` reply.
 ///
-/// Tab stops, 1-based columns joined by `;`.
+/// The tab stops as 1-based columns joined by `;`.
 #[must_use]
 #[inline]
-pub fn decrqss_tab_stops(stops: impl Iterator<Item = usize>) -> CompactString {
-    use std::fmt::Write as _;
+pub fn decrqss_tab_stops(mut stops: impl Iterator<Item = usize>) -> CompactString {
+    use core::fmt::Write as _;
 
     let mut out = CompactString::default();
-    for (i, c) in stops.enumerate() {
-        if i > 0 {
-            out.push(';');
-        }
+    if let Some(c) = stops.next() {
         let _ = write!(out, "{}", c + 1);
+    }
+    for c in stops {
+        let _ = write!(out, ";{}", c + 1);
     }
     out.push('t');
     out
 }
 
-/// Format a window-size report (`CSI {code};{rows};{cols} t`).
+/// Formats a window-size report (`CSI {code};{rows};{cols} t`).
 #[must_use]
 #[inline]
 fn window_size_report(code: u8, rows: usize, cols: usize) -> CompactString {
     format_compact!("\x1b[{code};{rows};{cols}t")
 }
 
-/// Format a DEC 2048 in-band resize report (`CSI 48;lines;cols;pixel_lines;
-/// pixel_cols t`).
+/// Formats a DEC 2048 in-band resize report.
+///
+/// `CSI 48;lines;cols;pixel_lines;pixel_cols t`.
 #[must_use]
 #[inline]
 pub fn in_band_resize_report(rows: u32, cols: u32, pixel_h: u32, pixel_w: u32) -> CompactString {
     format_compact!("\x1b[48;{rows};{cols};{pixel_h};{pixel_w}t")
 }
 
-/// Format a DECRQCRA checksum report (`DCS {id}!~{checksum} st`).
+/// Formats a DECRQCRA checksum report (`DCS {id}!~{checksum} st`).
 #[must_use]
 #[inline]
 fn decrcra_reply(id: i32, checksum: u32) -> CompactString {
     format_compact!("\x1bP{id}!~{checksum:04X}\x1b\\")
 }
 
-/// Compute and format a DECRQCRA report.
+/// Computes and formats a DECRQCRA report.
 #[must_use]
 #[inline]
 pub fn decrcra_reply_for(
@@ -305,16 +339,24 @@ pub fn decrcra_reply_for(
     decrcra_reply(id, checksum)
 }
 
-/// Format an XTGETTCAP reply for a queried capability (shared terminfo table;
-/// multi-cap `Tc;RGB;setrgbf;setrgbb` supported).
+/// Formats an XTGETTCAP reply for a queried capability.
+///
+/// Shared terminfo table; multi-cap `Tc;RGB;setrgbf;setrgbb` supported. The
+/// caller supplies the terminal name and OS name.
 #[must_use]
 #[inline]
-pub fn termcap_reply(cap: &[u8], cols: usize, rows: usize) -> CompactString {
+pub fn termcap_reply(
+    cap: &[u8],
+    cols: usize,
+    rows: usize,
+    terminal_name: &str,
+    os_name: &str,
+) -> CompactString {
     vtty::Reply::termcap(
         cap,
         cols.max(1),
         rows.max(1),
-        TERMINAL_NAME.as_bytes(),
-        std::env::consts::OS.as_bytes(),
+        terminal_name.as_bytes(),
+        os_name.as_bytes(),
     )
 }

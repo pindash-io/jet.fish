@@ -1,47 +1,46 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! CSI (`ESC [`) decoder.
+//! `CSI` (`ESC [`) decoder.
 //!
 //! Shared, screen-agnostic.
 
 use glam::USizeVec2;
-use smallvec::SmallVec;
-
 use jetfish_geometry::{CursorPos, Grid};
+use smallvec::SmallVec;
 use vtty::{Event, TermFlags};
 
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
 use super::{Command, Move, Query, Sgr, WindowCommand};
 
-/// Defensive cap on REP (`CSI Ps b`).
+/// The defensive cap on `REP` (`CSI Ps b`).
 ///
 /// A single sequence must not drive millions of writes.
 const MAX_REPEAT: usize = 10_000;
 
-/// The screen context the CSI decoder needs to normalize coordinates.
+/// The screen context the `CSI` decoder needs to normalize coordinates.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CsiCtx {
-    /// Grid dimensions (`x` = cols, `y` = rows).
+    /// The grid dimensions (`x` = cols, `y` = rows).
     pub size: Grid,
-    /// Scroll region (`x` = top, `y` = bottom), origin-mode-relative.
+    /// The scroll region (`x` = top, `y` = bottom), origin-mode-relative.
     pub scroll: USizeVec2,
-    /// Left/right margins (`x` = left, `y` = right), origin-mode-relative.
+    /// The left/right margins (`x` = left, `y` = right), origin-mode-relative.
     pub margin: USizeVec2,
-    /// DECOM origin mode.
+    /// `DECOM` origin mode.
     ///
     /// Positions are relative to `scroll.x` / `margin.x`.
     pub decom: bool,
 }
 
-/// A raw CSI dispatch (`ESC [ …`).
+/// A raw `CSI` dispatch (`ESC [ ...`).
 #[derive(Debug)]
 pub struct Csi<'a> {
-    /// The CSI parameter values.
+    /// The `CSI` parameter values.
     pub params: &'a [i32],
     /// Bit `i` is set when parameter `i` was followed by a colon.
     pub sep: u16,
-    /// The intermediate bytes (`?`, `>`, `=`, `"`, ` `, `$`, …).
+    /// The intermediate bytes (`?`, `>`, `=`, `"`, ` `, `$`, ...).
     pub ints: &'a [u8],
     /// The final byte.
     pub final_byte: u8,
@@ -50,7 +49,7 @@ pub struct Csi<'a> {
 }
 
 impl Csi<'_> {
-    /// Builds a CSI sequence.
+    /// Builds a `CSI` sequence.
     ///
     /// `ESC [ prefix params suffix final`.
     pub(super) fn build(
@@ -62,8 +61,9 @@ impl Csi<'_> {
         Self::build_with_sep(prefix, params, 0, suffix, final_byte)
     }
 
-    /// Builds a CSI sequence with the given colon-separator bitfield (`sep` bit
-    /// `i` = parameter `i` followed by a colon).
+    /// Builds a `CSI` sequence with a colon-separator bitfield.
+    ///
+    /// `sep` bit `i` = parameter `i` followed by a colon.
     fn build_with_sep(
         prefix: Option<&[u8]>,
         params: &[i32],
@@ -78,14 +78,7 @@ impl Csi<'_> {
         if let Some(s) = suffix {
             ints.extend_from_slice_copy(s);
         }
-        Csi {
-            params,
-            sep,
-            ints: &ints,
-            final_byte,
-            ctx: CsiCtx::default(),
-        }
-        .encode()
+        Csi { params, sep, ints: &ints, final_byte, ctx: CsiCtx::default() }.encode()
     }
 }
 
@@ -112,8 +105,9 @@ impl EncodeSeq for Csi<'_> {
 }
 
 impl Csi<'_> {
-    /// Decode a CSI (`ESC [`) sequence into a [`Command`], or `None` for
-    /// unhandled/ignored sequences.
+    /// Decodes a `CSI` (`ESC [`) sequence into a [`Command`].
+    ///
+    /// `None` for unhandled/ignored sequences.
     #[must_use]
     pub fn parse(
         params: &[i32],
@@ -137,9 +131,9 @@ impl Csi<'_> {
         let dollar = || int == Some(b'$') || ints.contains(&b'$');
 
         let cmd = match (final_byte, int) {
-            // Cursor position: CSI r ; c H (1-based).
+            // Cursor position: `CSI` r ; c H (1-based).
             (b'H' | b'f', _) => {
-                // cup position: 0-based `(col, row)`.
+                // `CUP` position: 0-based `(col, row)`.
                 let mut pos =
                     CursorPos::new(p(1, 1).max(1) as usize - 1, p(0, 1).max(1) as usize - 1);
                 if ctx.decom {
@@ -153,8 +147,9 @@ impl Csi<'_> {
             (b'B', _) => Move::Down(n(0)).into(),
             (b'C', _) => Move::Right(n(0)).into(),
             (b'D', _) => Move::Left(n(0)).into(),
-            // cha / HPA (`CSI Ps G` / `CSI Ps `): the column is relative to
-            // the DECSLRM left margin under origin mode and clamps right.
+            // `CHA` / `HPA` (`CSI Ps G` / `CSI Ps \`): the column is
+            // relative to the `DECSLRM` left margin under origin mode and
+            // clamps right.
             (b'G' | b'`', _) => {
                 let mut col = p(0, 1).max(1) as usize - 1;
                 if ctx.decom {
@@ -179,17 +174,17 @@ impl Csi<'_> {
             (b'J', _) => Command::EraseDisplay(p0 as u8),
             (b'K', Some(b'?')) => Command::SelectiveEraseLine(p0 as u8),
             (b'K', _) => Command::EraseLine(p0 as u8),
-            // Plain SGR (no intermediate) is the common form: match it before
+            // Plain `SGR` (no intermediate) is the common form: match it before
             // the two intermediate-carrying variants below.
             (b'm', None) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
-            // `CSI > ... m` is kitty keyboard, not SGR: only plain CSI m.
+            // `CSI > ... m` is kitty keyboard, not `SGR`: only plain `CSI` m.
             (b'm', Some(b'>')) if p0 == 4 => {
-                // XTerm modifyOtherKeys: `CSI >4;1m` (format 1), `CSI >4;2m`
-                // (format 2), `CSI >4;0m` / `CSI >4m` (off). fish enables it
-                // when kitty keyboard is unavailable.
+                // xterm modifyOtherKeys uses `CSI >4;1m` (format 1),
+                // `CSI >4;2m` (format 2), `CSI >4;0m` / `CSI >4m` (off).
+                // fish enables it when kitty keyboard is unavailable.
                 Command::ModifyOtherKeys(p(1, 0) as u8)
             }
-            // `CSI ? 4 m` is the modifyOtherKeys query (xterm), not SGR.
+            // `CSI ? 4 m` is the modifyOtherKeys query (xterm), not `SGR`.
             (b'm', Some(b'?')) if p0 == 4 => Query::ModifyOtherKeys.into(),
             (b'm', Some(b'>')) => return None,
             (b'm', _) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
@@ -198,21 +193,21 @@ impl Csi<'_> {
             (b'n', Some(b'?')) if p0 == 6 => Query::ExtendedCursorPosition.into(),
             (b'n', Some(b'?')) if matches!(p0, 996 | 997) => Query::ColorScheme.into(),
             (b'n', _) => Query::DeviceStatus(p0 as u8).into(),
-            // DA2 answers the no-parameter query only (`CSI > c`, `CSI > 0 c`).
-            // xterm reads `Ps` as a selector and ignores anything but 0, and
-            // tmux probes with `CSI > 1 c` to tell a real terminal a fake one
-            // apart -- answering it puts the reply in the shell's input.
+            // `DA2` answers the no-parameter query only (`CSI > c`, `CSI > 0 c`).
+            // xterm reads `Ps` as a selector and ignores anything but 0; tmux
+            // probes with `CSI > 1 c` to tell a real terminal from a fake one, so
+            // answering it would put the reply in the shell's input.
             (b'c', Some(b'>')) if p0 == 0 => Query::DeviceAttrs(2).into(),
             (b'c', Some(b'>')) => return None,
             (b'c', Some(b'=')) => Query::DeviceAttrs(3).into(),
-            // DA1 for the plain form; a private marker makes it a different
+            // `DA1` for the plain form; a private marker makes it a different
             // (undefined) function, so `CSI ? c` stays unanswered.
             (b'c', Some(b'?')) => return None,
             (b'c', _) => Query::DeviceAttrs(1).into(),
             (b'q', Some(b'>')) => Query::Version.into(),
             (b'q', Some(b' ')) => Command::CursorShape(p0),
             (b'q', Some(b'"')) => Command::Decsca(p0 as u8), // DECSCA
-            // SCP: set character path (ECMA-48 bidi): `CSI Ps;Ps sp k`.
+            // SCP (`CSI Ps;Ps sp k`): set the character path (ECMA-48 bidi).
             (b'k', Some(b' ')) => {
                 let path = p0;
                 let update = p(1, 0);
@@ -234,8 +229,8 @@ impl Csi<'_> {
                     return None;
                 }
             }
-            // `CSI ? Pm u` vs kitty keyboard query (`CSI ? u`):
-            // a param that maps to a real DEC mode is xtrestore; the
+            // `CSI ? Pm u` versus kitty keyboard query (`CSI ? u`):
+            // a param that maps to a real DEC mode is `XTRESTORE`; the
             // param-less query is the kitty keyboard report.
             (b'u', Some(b'?')) => {
                 if params
@@ -248,106 +243,39 @@ impl Csi<'_> {
                     Query::KittyKeyboard.into()
                 }
             }
-            // CSI = flags ; mode u: kitty progressive enhancement.
-            (b'u', Some(b'=')) => Command::KittyKeyboardSet {
-                flags: p0 as u8,
-                mode: p(1, 1) as u8,
-            },
+            // `CSI` = flags ; mode u: kitty progressive enhancement.
+            (b'u', Some(b'=')) => {
+                Command::KittyKeyboardSet { flags: p0 as u8, mode: p(1, 1) as u8 }
+            }
             (b'u', Some(b'>')) => Command::KittyKeyboardPush(p0 as u8),
             (b'u', Some(b'<')) => Command::KittyKeyboardPop(p(0, 1).max(1) as usize),
-            // DECRARA (`CSI Pt;Pl;Pb;Pr;Ps… $ t`): reverse the bold/
+            // `DECRARA` (`CSI Pt;Pl;Pb;Pr;Ps... $ t`): reverse the bold/
             // underline/blink/reverse attributes in a rectangle.
             (b't', _) if dollar() => {
                 let (mask, value) =
                     jetfish_style::rect_attr_mask(params.get(4..).unwrap_or(&[]), false)?;
-                Command::ChangeRectAttrs {
-                    top: p(0, 1).max(1) as usize,
-                    left: p(1, 1).max(1) as usize,
-                    bottom: p(2, rows).max(1) as usize,
-                    right: p(3, cols).max(1) as usize,
-                    set: false,
-                    mask,
-                    value,
-                }
+                let (top, left, bottom, right) = Self::rect(params, 0, rows, cols);
+                Command::ChangeRectAttrs { top, left, bottom, right, set: false, mask, value }
             }
-            // xtitlemodes (`CSI > Ps t`): 0 = hex, 1 = UTF-8,
+            // `XTITLEMODES` (`CSI > Ps t`): 0 = hex, 1 = UTF-8,
             // 2 = unconditional UTF-8.
             (b't', Some(b'>')) if matches!(p0, 0..=2) => Command::SetTitleMode(p0 as u8),
-            (b't', _) => match p0 {
-                11 => Query::WindowState.into(),
-                13 => Query::WindowPosition.into(),
-                14 => Query::WindowSize { reply_code: 4 }.into(),
-                15 => Query::WindowSize { reply_code: 5 }.into(),
-                16 => Query::WindowSize { reply_code: 6 }.into(),
-                18 => Query::WindowSize { reply_code: 8 }.into(),
-                22 => WindowCommand::PushTitle.into(),
-                23 => WindowCommand::PopTitle.into(),
-                8 => WindowCommand::ResizeTextArea {
-                    rows: p(1, rows).max(1) as usize,
-                    cols: p(2, cols).max(1) as usize,
-                }
-                .into(),
-                _ => return None,
-            },
-            (b'h' | b'l', _) => {
-                let on = final_byte == b'h';
-                if private && p0 == 1048 {
-                    // DEC 1048: save/restore cursor as a mode.
-                    return Some(if on {
-                        Command::SaveCursor
-                    } else {
-                        Command::RestoreCursor
-                    });
-                }
-                match params {
-                    // Single mode (`?2026h`): the common form, no Vec.
-                    [code] => {
-                        let mode = TermFlags::from_mode_code(*code, private);
-                        if mode.is_empty() {
-                            return None;
-                        }
-                        Command::SetMode { mode, on }
-                    }
-                    // Multi-mode (`?1006;1000h`, htop's ncurses mousemask).
-                    codes => {
-                        let modes = SmallVec::from_iter(codes.iter().filter_map(|code| {
-                            let m = TermFlags::from_mode_code(*code, private);
-                            (!m.is_empty()).then_some(m)
-                        }));
-                        match modes.len() {
-                            0 => return None,
-                            1 => Command::SetMode { mode: modes[0], on },
-                            _ => Command::SetModes { modes, on },
-                        }
-                    }
-                }
-            }
-            // DECCARA (`CSI Pt;Pl;Pb;Pr;Ps… $ r`): set the bold/underline/
+            (b't', _) => Self::window_command(params, rows, cols)?,
+            (b'h' | b'l', _) => Self::set_mode(params, private, p0, final_byte == b'h')?,
+            // `DECCARA` (`CSI Pt;Pl;Pb;Pr;Ps... $ r`): set the bold/underline/
             // blink/reverse attributes in a rectangle.
             (b'r', _) if dollar() => {
                 let (mask, value) =
                     jetfish_style::rect_attr_mask(params.get(4..).unwrap_or(&[]), true)?;
-                Command::ChangeRectAttrs {
-                    top: p(0, 1).max(1) as usize,
-                    left: p(1, 1).max(1) as usize,
-                    bottom: p(2, rows).max(1) as usize,
-                    right: p(3, cols).max(1) as usize,
-                    set: true,
-                    mask,
-                    value,
-                }
+                let (top, left, bottom, right) = Self::rect(params, 0, rows, cols);
+                Command::ChangeRectAttrs { top, left, bottom, right, set: true, mask, value }
             }
-            // DECSTBM (1-based, inclusive) → 0-based. A missing or zero
+            // `DECSTBM` (1-based, inclusive): 0-based. A missing or zero
             // bottom defaults to the full screen (xterm).
             (b'r', _) => {
                 let top = p(0, 1).max(1) as usize - 1;
                 let bottom = p(1, rows);
-                let bottom = if bottom <= 0 || bottom > rows {
-                    rows
-                } else {
-                    bottom
-                } as usize
-                    - 1;
+                let bottom = if bottom <= 0 || bottom > rows { rows } else { bottom } as usize - 1;
                 Command::SetScrollRegion { top, bottom }
             }
             (b'X', Some(b'?')) => Command::SelectiveEraseChars(n(0)), // DECSECH
@@ -373,10 +301,9 @@ impl Csi<'_> {
             }
             (b'W', _) => Command::TabControl(p0 as u8), // CTC
             (b's', Some(b'?')) => Command::SaveModes(params.to_vec()), // XTSAVE
-            // DECSLRM (`CSI Pl ; Pr s`) vs sco save cursor (`CSI s`). A
-            // param-less `CSI s` is ambiguous: scosc when DECLRMM (`?69`) is
-            // off, DECSLRM (full-width reset) when on: the screens resolve
-            // it in `AnsiSaveCursor`.
+            // A param-less `CSI s` is ambiguous between `DECSLRM` (full-width
+            // reset) when `DECLRMM` (`?69`) is on and `SCOSC` save-cursor when
+            // off; the screens resolve it in `AnsiSaveCursor`.
             (b's', _) => match params {
                 [] => Command::AnsiSaveCursor,
                 [pl] => Command::SetLeftRightMargins {
@@ -396,44 +323,105 @@ impl Csi<'_> {
             },
             (b'u', _) => Command::RestoreCursor, // ANSI restore cursor
             (b'p', Some(b'!')) => Command::SoftReset, // DECSTR
-            // DECRQM: `CSI ? Ps $ p` (private) / `CSI Ps $ p` (ANSI).
+            // `DECRQM`: `CSI ? Ps $ p` (private) / `CSI Ps $ p` (ANSI).
             (b'p', _) if dollar() => Query::Mode { param: p0, private }.into(),
             // DECCRA (`CSI Pt;Pl;Pb;Pr;Pp $ v`): copy rectangular area.
-            (b'v', _) if dollar() => Command::CopyRect {
-                top: p(0, 1).max(1) as usize,
-                left: p(1, 1).max(1) as usize,
-                bottom: p(2, rows).max(1) as usize,
-                right: p(3, cols).max(1) as usize,
-                page: p(4, 0),
-            },
-            // DECFRA (`CSI Pch;Pt;Pl;Pb;Pr $ x`): fill rectangular area.
-            (b'x', _) if dollar() => Command::FillRect {
-                ch: char::from_u32(p0.max(0) as u32).unwrap_or(' '),
-                top: p(1, 1).max(1) as usize,
-                left: p(2, 1).max(1) as usize,
-                bottom: p(3, rows).max(1) as usize,
-                right: p(4, cols).max(1) as usize,
-            },
+            (b'v', _) if dollar() => {
+                let (top, left, bottom, right) = Self::rect(params, 0, rows, cols);
+                Command::CopyRect { top, left, bottom, right, page: p(4, 0) }
+            }
+            // `DECFRA` (`CSI Pch;Pt;Pl;Pb;Pr $ x`): fill rectangular area.
+            (b'x', _) if dollar() => {
+                let (top, left, bottom, right) = Self::rect(params, 1, rows, cols);
+                Command::FillRect {
+                    ch: char::from_u32(p0.max(0) as u32).unwrap_or(' '),
+                    top,
+                    left,
+                    bottom,
+                    right,
+                }
+            }
             // DECRQCRA (`CSI Pi;Pg;Pt;Pl;Pb;Pr * y`): checksum a
             // rectangular area. The page number (param 1) is dropped: both
             // screens are single-page.
-            (b'y', Some(b'*')) => Query::ChecksumRect {
-                id: p0,
-                top: p(2, 1).max(1) as usize,
-                left: p(3, 1).max(1) as usize,
-                bottom: p(4, rows).max(1) as usize,
-                right: p(5, cols).max(1) as usize,
+            (b'y', Some(b'*')) => {
+                let (top, left, bottom, right) = Self::rect(params, 2, rows, cols);
+                Query::ChecksumRect { id: p0, top, left, bottom, right }.into()
             }
-            .into(),
             // DECERA (`CSI Pt;Pl;Pb;Pr $ z`): erase rectangular area.
-            (b'z', _) if dollar() => Command::EraseRect {
-                top: p(0, 1).max(1) as usize,
-                left: p(1, 1).max(1) as usize,
-                bottom: p(2, rows).max(1) as usize,
-                right: p(3, cols).max(1) as usize,
-            },
+            (b'z', _) if dollar() => {
+                let (top, left, bottom, right) = Self::rect(params, 0, rows, cols);
+                Command::EraseRect { top, left, bottom, right }
+            }
             _ => return None,
         };
         Some(cmd)
+    }
+
+    /// Parses the four 1-based inclusive rectangle coordinates.
+    ///
+    /// Starts at `params[base]`, clamping each against the grid.
+    fn rect(params: &[i32], base: usize, rows: i32, cols: i32) -> (usize, usize, usize, usize) {
+        let p = |i: usize, def: i32| params.get(base + i).copied().unwrap_or(def);
+        (
+            p(0, 1).max(1) as usize,
+            p(1, 1).max(1) as usize,
+            p(2, rows).max(1) as usize,
+            p(3, cols).max(1) as usize,
+        )
+    }
+
+    /// Decodes `CSI Ps t` (xterm window manipulation).
+    fn window_command(params: &[i32], rows: i32, cols: i32) -> Option<Command> {
+        let p = |i: usize, def: i32| params.get(i).copied().unwrap_or(def);
+        let cmd = match params.first().copied().unwrap_or(0) {
+            11 => Query::WindowState.into(),
+            13 => Query::WindowPosition.into(),
+            14 => Query::WindowSize { reply_code: 4 }.into(),
+            15 => Query::WindowSize { reply_code: 5 }.into(),
+            16 => Query::WindowSize { reply_code: 6 }.into(),
+            18 => Query::WindowSize { reply_code: 8 }.into(),
+            22 => WindowCommand::PushTitle.into(),
+            23 => WindowCommand::PopTitle.into(),
+            8 => WindowCommand::ResizeTextArea {
+                rows: p(1, rows).max(1) as usize,
+                cols: p(2, cols).max(1) as usize,
+            }
+            .into(),
+            _ => return None,
+        };
+        Some(cmd)
+    }
+
+    /// Decodes `CSI Ps h` / `CSI Ps l` (set/reset DEC modes).
+    ///
+    /// Includes the multi-mode form and `DEC 1048` cursor save/restore.
+    fn set_mode(params: &[i32], private: bool, p0: i32, on: bool) -> Option<Command> {
+        if private && p0 == 1048 {
+            // DEC 1048 saves or restores the cursor, keyed by the same h/l.
+            return Some(match on {
+                true => Command::SaveCursor,
+                false => Command::RestoreCursor,
+            });
+        }
+        match params {
+            // Single mode (`?2026h`): the common form, no Vec.
+            [code] => {
+                let mode = TermFlags::from_mode_code(*code, private);
+                (!mode.is_empty()).then_some(Command::SetMode { mode, on })
+            }
+            // Multi-mode (`?1006;1000h`, htop's ncurses mousemask).
+            codes => {
+                let modes = SmallVec::from_iter(codes.iter().filter_map(|code| {
+                    let m = TermFlags::from_mode_code(*code, private);
+                    (!m.is_empty()).then_some(m)
+                }));
+                match modes.len() {
+                    0 => None,
+                    1 => Some(Command::SetMode { mode: modes[0], on }),
+                    _ => Some(Command::SetModes { modes, on }),
+                }
+            }
+        }
     }
 }
