@@ -8,7 +8,7 @@ use vtty_simd::fearless_simd::prelude::*;
 use vtty_simd::fearless_simd::{Simd, u8x16};
 use vtty_simd::{Scanner, dispatch};
 
-/// Expands packed RGB (3 bytes/px) into RGBA (4 bytes/px) with `α = 255`.
+/// Expands packed RGB (3 bytes/px) into RGBA (4 bytes/px) with `alpha = 255`.
 #[inline]
 pub(crate) fn rgb_to_rgba(rgb: &[u8], rgba: &mut [u8]) {
     debug_assert_eq!(rgb.len() / 3 * 4, rgba.len(), "rgba must be 4 bytes per RGB triplet");
@@ -16,7 +16,7 @@ pub(crate) fn rgb_to_rgba(rgb: &[u8], rgba: &mut [u8]) {
 }
 
 /// Expands four pixels (12 RGB bytes to 16 RGBA bytes) per simd iteration
-/// via a byte-table shuffle; the `< 4`-pixel tail falls back to scalar.
+/// via a byte-table shuffle. The `< 4`-pixel tail falls back to scalar.
 #[inline(always)]
 fn rgb_to_rgba_simd<S: Simd>(simd: S, rgb: &[u8], rgba: &mut [u8]) {
     let indices = u8x16::from_slice(simd, &[0, 1, 2, 15, 3, 4, 5, 15, 6, 7, 8, 15, 9, 10, 11, 15]);
@@ -36,7 +36,7 @@ fn rgb_to_rgba_simd<S: Simd>(simd: S, rgb: &[u8], rgba: &mut [u8]) {
 }
 
 /// Expands packed grayscale (1 byte/px) into RGBA (4
-/// bytes/px) with `α = 255`.
+/// bytes/px) with `alpha = 255`.
 #[inline]
 pub(crate) fn gray_to_rgba(gray: &[u8], rgba: &mut [u8]) {
     debug_assert_eq!(gray.len() * 4, rgba.len(), "rgba must be 4 bytes per gray byte");

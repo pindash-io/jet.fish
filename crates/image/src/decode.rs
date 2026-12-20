@@ -10,8 +10,8 @@ use alloc::vec::Vec;
 /// unbounded image payload.
 pub const MAX_IMAGE_PAYLOAD: usize = 64 * 1024 * 1024;
 
-/// Returns the aspect-preserving downscale for a `width × height` image to
-/// fit `max_w × max_h`: `(w, h, nw, nh)`. `None` when the source already
+/// Returns the aspect-preserving downscale for a `width x height` image to
+/// fit `max_w x max_h`: `(w, h, nw, nh)`. `None` when the source already
 /// fits.
 #[must_use]
 pub(crate) fn scale_fit(
@@ -31,8 +31,8 @@ pub(crate) fn scale_fit(
     Some((w, h, nw, nh))
 }
 
-#[cfg(any(feature = "kitty", feature = "iterm2"))]
 /// Decodes an image to `(width, height, RGBA8)`.
+#[cfg(any(feature = "kitty", feature = "iterm2"))]
 #[must_use]
 pub(crate) fn decode_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     cfg_select! {
@@ -49,8 +49,8 @@ pub(crate) fn decode_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     }
 }
 
+/// Expands raw RGB (3 bytes/px) into RGBA (4 bytes/px, `alpha = 255`).
 #[cfg(feature = "kitty")]
-/// Expands raw RGB (3 bytes/px) into RGBA (4 bytes/px, `α = 255`).
 #[must_use]
 pub(crate) fn rgb_to_rgba(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
     cfg_select! {

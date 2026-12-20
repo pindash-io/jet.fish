@@ -1,11 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! iTerm2 inline images protocol (`OSC 1337;File=…`), per the [iTerm2 images]
+//! iTerm2 inline images protocol (`OSC 1337;File=...`), per the [iTerm2 images]
 //! reference.
 //!
 //! ```notrust
-//! esc ] 1337 ; File=name=…;size=…;width=…;height=…;inline=1 : <base64>
+//! esc ] 1337 ; File=name=...;size=...;width=...;height=...;inline=1 : <base64>
 //! `BEL`/st ```
 //!
 //! [iTerm2 images]: <https://iterm2.com/documentation-images.html>
@@ -32,7 +32,7 @@ pub struct Iterm2Image {
     /// the default). `preserveAspectRatio=0` stretches.
     pub preserve_aspect_ratio: bool,
     /// The `WezTerm` extension: `doNotMoveCursor=1` leaves the cursor in place
-    /// (TUIs on the bottom row); otherwise it moves right of the image.
+    /// (TUIs on the bottom row). Otherwise it moves right of the image.
     pub do_not_move_cursor: bool,
     /// The decoded file bytes (base64 to PNG/raw).
     pub bytes: Vec<u8>,
@@ -51,7 +51,7 @@ pub enum Resize {
     Auto,
 }
 
-/// Parses an `OSC 1337;File=…` parameter list; `None` when not `inline=1`
+/// Parses an `OSC 1337;File=...` parameter list. `None` when not `inline=1`
 /// or the base64 is invalid.
 #[must_use]
 pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {

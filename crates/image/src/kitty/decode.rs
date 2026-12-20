@@ -33,7 +33,7 @@ pub fn decode_kitty_rgba(
 
 /// Decodes raw kitty image bytes (base64 already decoded) to RGBA.
 ///
-/// - `f=24` is RGB, expanded to RGBA (α=255).
+/// - `f=24` is RGB, expanded to RGBA (alpha=255).
 /// - `f=32` is RGBA.
 /// - `f=100` is PNG.
 #[must_use]
@@ -91,7 +91,7 @@ pub fn decode_kitty_file(
     decode_kitty_raw(&bytes, format, width, height)
 }
 
-/// Crops an RGBA raster to a source rectangle (`x`, `y`, `w`, `h`); `w=0`
+/// Crops an RGBA raster to a source rectangle (`x`, `y`, `w`, `h`). `w=0`
 /// or `h=0` means "to the edge". Clamped to the raster.
 #[must_use]
 pub(super) fn crop_rgba(
@@ -132,7 +132,7 @@ mod parser_tests {
 
     #[test]
     fn crop_rgba_clamps_overflowing_extent() {
-        // 2×2 RGBA.
+        // 2x2 RGBA.
         let rgba = [255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
         // x=1, w=2, disp_w=u32::MAX: `x + disp_w` would overflow u32 without
         // the saturating clamp; the crop must clamp to the raster edge.

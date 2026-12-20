@@ -13,7 +13,7 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use glam::{USizeVec2, UVec2, Vec2};
 
 /// Returns the next decoded-image version: a monotonic stamp the host uses as
-/// a cheap change detector (same id + same version ⇒ same pixels).
+/// a cheap change detector (same id + same version => same pixels).
 #[must_use]
 #[inline]
 fn next_version() -> u64 {
@@ -31,7 +31,7 @@ pub trait ImageParser: 'static {
     fn clear(&mut self) {}
 
     /// Materializes a `U=1` virtual placement for a `U+10EEEE` placeholder
-    /// cell; the ids are decoded from the cell's fg and underline colors.
+    /// cell. The ids are decoded from the cell's fg and underline colors.
     fn materialize_placeholder(
         &mut self,
         _image_id: u32,
@@ -51,7 +51,7 @@ pub trait ImageParser: 'static {
 /// A decoded terminal image (Sixel / kitty / iTerm2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
-    /// The protocol that produced the image; the host
+    /// The protocol that produced the image. The host
     /// scales Sixel pixels
     /// at 6-per-cell but renders kitty/iTerm2 pixels 1:1 in device pixels.
     pub kind: ImageKind,
@@ -59,7 +59,7 @@ pub struct Image {
     pub id: u32,
     /// The monotonic version, bumped per decode.
     pub version: u64,
-    /// The anchor position, `.x` = 0-based cell column, `.y` = full-text line;
+    /// The anchor position, `.x` = 0-based cell column, `.y` = full-text line.
     /// the viewport row is `anchor.y - screen_start()` at render time.
     pub anchor: USizeVec2,
     /// The display size in cells (`c=`/`r=`): 0 means the pixel size.
@@ -72,7 +72,7 @@ pub struct Image {
     pub z_index: i32,
     /// The pixel aspect ratio (`Pan:Pad`): Sixel default 2:1, kitty 1:1.
     pub aspect: UVec2,
-    /// The rGBA pixels (`width × height × 4` bytes). Sixel is opaque (α=255);
+    /// The rGBA pixels (`width x height x 4` bytes). Sixel is opaque (alpha=255).
     /// kitty/iTerm2 carry their source alpha for transparent backgrounds.
     pub pixels: Arc<[u8]>,
 }
@@ -160,8 +160,8 @@ impl Image {
     ///
     /// Sixel is aspect-corrected (`Pan:Pad`, default 2:1), kitty
     /// and iTerm2 are 1:1.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn pixel_scale(&self) -> Vec2 {
         match self.kind {
             ImageKind::Sixel => Vec2::ONE.with_x(self.aspect.x as f32 / self.aspect.y as f32),
@@ -170,13 +170,13 @@ impl Image {
     }
 
     /// Returns the display size in physical pixels, per kitty `a=p`, fitting
-    /// the `c×r` box when both are set, taking the exact size when one is,
+    /// the `cxr` box when both are set, taking the exact size when one is,
     /// and the native pixels when neither.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn display_size(&self, cell: Vec2) -> Vec2 {
         let natural = self.size.as_vec2() * self.pixel_scale();
-        // The per-axis scale to the `c×r` box, guarding the division for a
+        // The per-axis scale to the `cxr` box, guarding the division for a
         // zero-sized source; an unset axis is unbounded, so its ratio is ignored.
         let ratio = self.cell_size.as_vec2() * cell / natural.max(Vec2::splat(1.0));
         let scale = match (self.cell_size.x > 0, self.cell_size.y > 0) {
@@ -189,8 +189,8 @@ impl Image {
     }
 
     /// Returns the display size in cells, rounded up (viewport culling).
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn cell_extent(&self, cell: Vec2) -> UVec2 {
         if self.cell_size.x > 0 && self.cell_size.y > 0 {
             return self.cell_size;
@@ -200,8 +200,8 @@ impl Image {
     }
 
     /// Returns `true` if the image's cell extent overlaps the viewport.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn intersects_viewport(
         &self,
         full_line: isize,
@@ -307,10 +307,10 @@ impl ImageParsers {
         }
     }
 
-    /// Materializes a `U=1` virtual placement across all parsers; the first
+    /// Materializes a `U=1` virtual placement across all parsers. The first
     /// parser that recognizes the ids wins.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn materialize_placeholder(
         &mut self,
         image_id: u32,
@@ -327,8 +327,8 @@ impl ImageParsers {
 
     /// Returns the matching `U=1` virtual placement (geometry only),
     /// for re-anchoring and re-scaling an already-placed image in place.
-    #[inline]
     #[must_use]
+    #[inline]
     pub fn virtual_placement(&self, image_id: u32, placement_id: u32) -> Option<VirtualPlacement> {
         for parser in &self.parsers {
             if let Some(vp) = parser.virtual_placement(image_id, placement_id) {
@@ -345,7 +345,7 @@ mod tests {
 
     use super::*;
 
-    /// A user-defined protocol that just echoes a fixed 1×1 image.
+    /// A user-defined protocol that just echoes a fixed 1x1 image.
     #[derive(Default)]
     struct CustomParser;
 

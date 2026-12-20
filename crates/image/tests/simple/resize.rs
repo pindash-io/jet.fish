@@ -3,10 +3,10 @@
 
 use super::scale_down_rgba;
 
-/// 2×2 image downscaled to fit 1×1 halves each axis.
+/// 2x2 image downscaled to fit 1x1 halves each axis.
 #[test]
 fn scales_down_and_averages_rgba() {
-    // 2×2 opaque: red, green / blue, white.
+    // 2x2 opaque: red, green / blue, white.
     let px = [
         255, 0, 0, 255, //
         0, 255, 0, 255, //
@@ -30,7 +30,7 @@ fn fits_images_are_untouched() {
 /// Wide image scales by width; the aspect ratio is preserved.
 #[test]
 fn wide_image_scales_to_max_width() {
-    // 4×2 opaque green.
+    // 4x2 opaque green.
     let px = [0, 255, 0, 255].repeat(4 * 2);
     let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
     assert_eq!((w, h), (2, 1));
@@ -42,7 +42,7 @@ fn wide_image_scales_to_max_width() {
 /// Transparent pixels must not smear color into an opaque neighbour.
 #[test]
 fn transparent_pixels_do_not_smear() {
-    // 2×1: fully-transparent red next to opaque white.
+    // 2x1: fully-transparent red next to opaque white.
     let px = [255, 0, 0, 0, 255, 255, 255, 255];
     let (out, w, h) = scale_down_rgba(&px, 2, 1, 1, 1).expect("must scale");
     assert_eq!((w, h), (1, 1));

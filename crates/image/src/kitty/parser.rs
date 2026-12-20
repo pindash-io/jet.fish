@@ -34,7 +34,7 @@ pub struct KittyParser {
 
 impl KittyParser {
     /// Inserts into the upload cache, still base64, evicting fifo past
-    /// `MAX_IMAGE_PAYLOAD × 4`. Decoding waits for placement.
+    /// `MAX_IMAGE_PAYLOAD x 4`. Decoding waits for placement.
     fn cache_insert(&mut self, meta: KittyMeta, base64: Vec<u8>) {
         let id = meta.id;
         let size = base64.len();
@@ -175,7 +175,7 @@ impl KittyParser {
 
     /// Materializes a `U=1` virtual placement.
     ///
-    /// Builds the full image, aspect-fitted to its `c × r` box, anchored
+    /// Builds the full image, aspect-fitted to its `c x r` box, anchored
     /// at the placeholder cell.
     fn materialize(
         &mut self,
@@ -201,7 +201,7 @@ impl KittyParser {
     }
 
     /// Builds the kitty acknowledgement (`Gi=<id>[,p=<pid>];ok|enoent`)
-    /// `q` gates it: 0 = noisy, 1 = errors only, 2 = silent; id 0 never acks.
+    /// `q` gates it: 0 = noisy, 1 = errors only, 2 = silent. Id 0 never acks.
     fn ack(&self, meta: &KittyMeta, ok: bool) -> Vec<u8> {
         if meta.id == 0 || meta.quiet == 2 || (ok && meta.quiet == 1) {
             return Vec::new();
