@@ -11,7 +11,7 @@ use super::palette::Palette;
 
 /// A foreground/background pair, generic over the color representation.
 ///
-/// `Colors<u32>` is a resolved pair of packed `0xRRGGBBAA`; `Colors<Option<u32>>`
+/// `Colors<u32>` is a resolved pair of packed `0xRRGGBBAA`. `Colors<Option<u32>>`
 /// is an optional override (the selection highlight `OSC 17`/`OSC 19` and the
 /// themed defaults `OSC 10`/`OSC 11`), where `None` falls back to the engine
 /// default.
@@ -73,7 +73,7 @@ impl Default for Defaults {
 pub struct Theme {
     /// The default palette (baked xterm-256 + defaults).
     ///
-    /// Shared via `Arc`; each buffer keeps an optional themed override
+    /// Shared via `Arc`. Each buffer keeps an optional themed override
     /// ([`Palette`]).
     pub palette: Arc<Palette>,
     /// The three default colors (fg/bg/cursor), raw 0xRRGGBBAA.
@@ -82,7 +82,7 @@ pub struct Theme {
     pub highlight: Colors<Option<u32>>,
     /// The host-reported color scheme.
     ///
-    /// `Some(1)` dark, `Some(2)` light; `None` until reported, then derived
+    /// `Some(1)` dark, `Some(2)` light. `None` until reported, then derived
     /// from the default background luminance.
     pub detected_scheme: Option<u8>,
 }

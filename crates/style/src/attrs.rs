@@ -22,11 +22,14 @@ const BG_MASK: u64 = 0xffff << BG_SHIFT;
 const UNDERLINE_STYLE_SHIFT: u32 = 9;
 const UNDERLINE_STYLE_MASK: u64 = 0b111 << UNDERLINE_STYLE_SHIFT;
 const UNDERLINE_COLOR_SHIFT: u32 = 12;
-const UNDERLINE_COLOR_MASK: u64 = 0xffff << UNDERLINE_COLOR_SHIFT;
+/// 17 bits holding the `SGR 58` id plus one, so `0` means unset and
+/// `ColorId(0)` (xterm black) round-trips.
+const UNDERLINE_COLOR_MASK: u64 = 0x1_ffff << UNDERLINE_COLOR_SHIFT;
 
-/// The compile-time guard, asserting the style bits
-/// occupy exactly the low
-/// [`UNDERLINE_STYLE_SHIFT`] bits, so [`Attrs::flags`] cannot collide with it.
+/// The compile-time guard, asserting the style bits occupy exactly the low
+/// [`UNDERLINE_STYLE_SHIFT`] bits.
+///
+/// So [`Attrs::flags`] cannot collide with it.
 const _: () = assert!(
     STYLE_MASK == (1 << UNDERLINE_STYLE_SHIFT) - 1,
     "STYLE_MASK must cover exactly the underline-style bits"
@@ -36,82 +39,87 @@ const _: () = assert!(
 ///
 /// Fg, bg, and the nine style flags in one u64.
 ///
-/// | bits | field |
-/// |------|-------|
-/// | `0..9` | style flags ([`SgrFlags`], `SGR`-code order) |
-/// | `9..12` | underline style |
-/// | `12..28` | underline color ([`ColorId`]) |
-/// | `32..48` | foreground ([`ColorId`]) |
-/// | `48..64` | background ([`ColorId`]) |
+/// | bits     | field                                        |
+/// |----------|----------------------------------------------|
+/// | `0..9`   | style flags ([`SgrFlags`], `SGR`-code order) |
+/// | `9..12`  | underline style                              |
+/// | `12..29` | underline color id + 1 ([`ColorId`])         |
+/// | `32..48` | foreground ([`ColorId`])                     |
+/// | `48..64` | background ([`ColorId`])                     |
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Attrs(u64);
 
 impl Attrs {
-    /// A blank cell, with the default fg/bg and no style.
+    /// The default pen (a blank cell).
+    ///
+    /// Default fg/bg, no flags, no underline.
     pub const DEFAULT: Self =
         Self(((DEFAULT_FG_ID.0 as u64) << FG_SHIFT) | ((DEFAULT_BG_ID.0 as u64) << BG_SHIFT));
 
     /// Returns the style flags (the nine [`SgrFlags`] bits).
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn flags(self) -> SgrFlags {
         SgrFlags::from_bits_retain((self.0 & STYLE_MASK) as u16)
     }
 
-    /// Returns the span-level [`SgrFlags`], with `inverse` excluded (the cell
-    /// screen resolves `SGR 7` at RGB level, so a span must not re-swap).
-    #[inline]
+    /// Returns the span-level [`SgrFlags`], with `inverse` excluded.
+    ///
+    /// The cell screen resolves `SGR 7` at RGB level, so a span must not
+    /// re-swap.
     #[must_use]
+    #[inline]
     pub const fn span_flags(self) -> SgrFlags {
         self.flags().difference(SgrFlags::INVERSE)
     }
 
     /// Returns the foreground palette id.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn fg(self) -> ColorId {
         ColorId(((self.0 >> FG_SHIFT) & 0xffff) as u16)
     }
 
     /// Returns the background palette id.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn bg(self) -> ColorId {
         ColorId(((self.0 >> BG_SHIFT) & 0xffff) as u16)
     }
 
     /// Returns `true` if `SGR 1` bold is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn bold(self) -> bool {
         self.contains(SgrFlags::BOLD)
     }
 
     /// Returns `true` if `SGR 2` faint/dim is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn dim(self) -> bool {
         self.contains(SgrFlags::FAINT)
     }
 
     /// Returns `true` if `SGR 3` italic is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn italic(self) -> bool {
         self.contains(SgrFlags::ITALIC)
     }
 
     /// Returns `true` if underline is enabled.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn underline(self) -> bool {
         self.contains(SgrFlags::UNDERLINE)
     }
 
-    /// Returns the underline style (0 = off, 1..5 = single/double/curly/
-    /// dotted/dashed).
-    #[inline]
+    /// Returns the underline style.
+    ///
+    /// 0 = off, 1..5 = single/double/curly/dotted/dashed.
     #[must_use]
+    #[inline]
     pub const fn underline_style(self) -> UnderlineStyle {
         UnderlineStyle::from_stored(
             ((self.0 & UNDERLINE_STYLE_MASK) >> UNDERLINE_STYLE_SHIFT) as u8,
@@ -119,48 +127,49 @@ impl Attrs {
     }
 
     /// Returns `true` if `SGR 5/6` blink is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn blink(self) -> bool {
         self.contains(SgrFlags::BLINK)
     }
 
     /// Returns `true` if `SGR 7` inverse video is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn inverse(self) -> bool {
         self.contains(SgrFlags::INVERSE)
     }
 
     /// Returns `true` if `SGR 8` invisible (conceal) is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn invisible(self) -> bool {
         self.contains(SgrFlags::INVISIBLE)
     }
 
     /// Returns `true` if `SGR 9` strikethrough is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn strikethrough(self) -> bool {
         self.contains(SgrFlags::STRIKETHROUGH)
     }
 
     /// Returns `true` if `SGR 53` overline is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn overline(self) -> bool {
         self.contains(SgrFlags::OVERLINE)
     }
 
-    /// Returns the `SGR 58` underline color, `None` when it follows the
-    /// foreground.
-    #[inline]
+    /// Returns the `SGR 58` underline color.
+    ///
+    /// `None` when it follows the foreground.
     #[must_use]
+    #[inline]
     pub const fn underline_color(self) -> Option<ColorId> {
-        match ((self.0 & UNDERLINE_COLOR_MASK) >> UNDERLINE_COLOR_SHIFT) as u16 {
+        match ((self.0 & UNDERLINE_COLOR_MASK) >> UNDERLINE_COLOR_SHIFT) as u32 {
             0 => None,
-            c => Some(ColorId(c)),
+            c => Some(ColorId((c - 1) as u16)),
         }
     }
 
@@ -179,16 +188,16 @@ impl Attrs {
     }
 
     /// Returns `true` if every style bit in `f` is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn contains(self, f: SgrFlags) -> bool {
         let bits = f.bits() as u64 & STYLE_MASK;
         self.0 & bits == bits
     }
 
     /// Returns `true` if any style bit in `f` is set.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn intersects(self, f: SgrFlags) -> bool {
         self.0 & (f.bits() as u64 & STYLE_MASK) != 0
     }
@@ -222,7 +231,6 @@ impl Attrs {
     }
 
     /// Replaces the nine style bits, keeping the underline style + fg/bg.
-    #[inline]
     const fn with_flags(self, f: SgrFlags) -> Self {
         Self((self.0 & !STYLE_MASK) | (f.bits() as u64 & STYLE_MASK))
     }
@@ -259,18 +267,22 @@ impl Attrs {
         self.set(SgrFlags::INVERSE, on)
     }
 
-    /// Sets or clears the `SGR 58` underline color; `None` follows the foreground.
+    /// Sets or clears the `SGR 58` underline color.
+    ///
+    /// `None` follows the foreground.
     #[must_use]
     #[inline]
     pub const fn with_underline_color(self, color: Option<ColorId>) -> Self {
         let c = match color {
             None => 0,
-            Some(c) => c.0 as u64,
+            Some(c) => c.0 as u64 + 1,
         };
         Self((self.0 & !UNDERLINE_COLOR_MASK) | (c << UNDERLINE_COLOR_SHIFT))
     }
 
-    /// Sets or clears a style flag; clearing `underline` also drops its style.
+    /// Sets or clears the style bits in `f`.
+    ///
+    /// Clearing `underline` also drops its style.
     #[must_use]
     #[inline]
     pub const fn apply_flags(self, f: SgrFlags, on: bool) -> Self {
@@ -282,8 +294,10 @@ impl Attrs {
         }
     }
 
-    /// Applies a `DECCARA`/`DECRARA` change to the four rectangle attributes,
-    /// where `set` assigns `value` to the masked flags and `!set` toggles them.
+    /// Applies a `DECCARA`/`DECRARA` change to the four rectangle attributes.
+    ///
+    /// Assigns `value` to the masked flags when `set`, and toggles them
+    /// otherwise.
     #[must_use]
     pub const fn apply_rect_attr(self, mask: SgrFlags, value: SgrFlags, set: bool) -> Self {
         let f = apply_rect_flags(self.flags(), mask, value, set);
@@ -299,8 +313,9 @@ impl Attrs {
         self.style_with(self.flags())
     }
 
-    /// Projects the pen to the span [`Style`], like [`to_style`](Self::to_style)
-    /// with `inverse` excluded.
+    /// Projects the pen to the span [`Style`].
+    ///
+    /// Like [`to_style`](Self::to_style) with `inverse` excluded.
     #[must_use]
     #[inline]
     pub const fn to_span_style(self) -> Style {
@@ -341,8 +356,9 @@ mod tests {
         assert!(!a.underline() && !a.blink() && !a.inverse());
     }
 
-    /// `SGR 6` (`BLINK_RAPID`) is parse-only and must not leak into the packed
-    /// underline-style bits (9..11).
+    /// `SGR 6` (`BLINK_RAPID`) is parse-only.
+    ///
+    /// Must not leak into the packed underline-style bits (9..11).
     #[test]
     fn apply_flags_masks_parse_only_bits() {
         let a = Attrs::DEFAULT.apply_flags(SgrFlags::BLINK_RAPID, true);
@@ -397,5 +413,16 @@ mod tests {
         assert!(a.underline(), "a style other than None enables the flag");
         let b = a.with_underline_style(UnderlineStyle::None);
         assert!(!b.underline(), "None clears the flag");
+    }
+
+    /// `ColorId(0)` (xterm black) is a valid `SGR 58` color, not `None`.
+    #[test]
+    fn underline_color_zero_is_not_none() {
+        let a = Attrs::DEFAULT.with_underline_color(Some(ColorId(0)));
+        assert_eq!(a.underline_color(), Some(ColorId(0)));
+        // The default cell still has no underline color.
+        assert_eq!(Attrs::DEFAULT.underline_color(), None);
+        // `SGR 59` clears it back to `None`.
+        assert_eq!(a.with_underline_color(None).underline_color(), None);
     }
 }

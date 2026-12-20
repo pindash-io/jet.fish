@@ -15,8 +15,8 @@ use crate::xterm::{generate_256_palette, standard_xterm_extended};
 
 /// The number of overridable xterm entries.
 ///
-/// 256 = 16 base16 + 240 extended; the two reserved default ids
-/// ([`DEFAULT_FG_ID`], [`DEFAULT_BG_ID`]) follow.
+/// 256 = 16 base16 + 240 extended, followed by the two reserved default ids
+/// ([`DEFAULT_FG_ID`], [`DEFAULT_BG_ID`]).
 const XTERM_ENTRIES: usize = 256;
 
 /// The default palette entries.
@@ -41,7 +41,7 @@ pub const DEFAULT_PALETTE: [u32; XTERM_ENTRIES + 2] = {
 pub struct Palette {
     /// The packed `0xRRGGBBAA` entries.
     ///
-    /// 256 xterm + 2 defaults inline; interned RGBs spill to the heap.
+    /// 256 xterm + 2 defaults inline. Interned RGBs spill to the heap.
     entries: SmallVec<u32, 258>,
     /// The RGB-to-id map (exact, collision-free).
     intern: HashMap<u32, u16>,
@@ -110,7 +110,7 @@ impl Palette {
 
     /// Interns an RGB truecolor, returning its deduplicated id.
     ///
-    /// The id space is `u16`; when full, returns [`DEFAULT_FG_ID`] rather than
+    /// The id space is `u16`. When full, returns [`DEFAULT_FG_ID`] rather than
     /// wrapping an id.
     #[must_use]
     #[inline]
@@ -247,7 +247,7 @@ impl Palette {
 
     /// Resets all xterm entries to their baked defaults.
     ///
-    /// Drops interned truecolors (`OSC 104`); the `OSC 10/11` defaults are
+    /// Drops interned truecolors (`OSC 104`). The `OSC 10/11` defaults are
     /// untouched.
     pub fn reset(&mut self) {
         self.entries.truncate(DEFAULT_PALETTE.len());

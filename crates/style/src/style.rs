@@ -21,7 +21,7 @@ pub struct Style {
     pub fg: ColorId,
     /// The background palette id.
     pub bg: ColorId,
-    /// The style flags (bold / underline / inverse / blink / …).
+    /// The style flags (bold / underline / inverse / blink / ...).
     pub flags: SgrFlags,
     /// `SGR 4`:0..5 underline style.
     pub underline_style: UnderlineStyle,
@@ -37,8 +37,8 @@ impl Style {
         Self::new(DEFAULT_FG_ID, DEFAULT_BG_ID, SgrFlags::empty(), UnderlineStyle::None, None);
 
     /// Builds a full style view.
-    #[inline]
     #[must_use]
+    #[inline]
     pub const fn new(
         fg: ColorId,
         bg: ColorId,
@@ -49,15 +49,16 @@ impl Style {
         Self { fg, bg, flags, underline_style, underline_color }
     }
 
-    /// Builds a color-only view (fg/bg/flags) with the underline fields
-    /// defaulted.
-    #[inline]
+    /// Builds a color-only view (fg/bg/flags).
+    ///
+    /// The underline fields are defaulted.
     #[must_use]
+    #[inline]
     pub const fn colors(fg: ColorId, bg: ColorId, flags: SgrFlags) -> Self {
         Self::new(fg, bg, flags, UnderlineStyle::None, None)
     }
 
-    /// Sets or clears a style flag in `f`.
+    /// Sets or clears the style flags in `f`.
     #[must_use]
     #[inline]
     pub const fn set_flags(mut self, f: SgrFlags, on: bool) -> Self {
@@ -65,9 +66,11 @@ impl Style {
         self
     }
 
-    /// Sets or clears a style flag; clearing `underline` also drops its style.
-    #[inline]
+    /// Sets or clears the style flags in `f`.
+    ///
+    /// Clearing `underline` also drops its style.
     #[must_use]
+    #[inline]
     pub const fn apply_flags(mut self, f: SgrFlags, on: bool) -> Self {
         self = self.set_flags(f, on);
         if !on && f.contains(SgrFlags::UNDERLINE) {
@@ -76,35 +79,42 @@ impl Style {
         self
     }
 
-    /// Sets the underline style and its `underline` flag, mirroring
-    /// [`crate::Attrs::with_underline_style`].
-    #[inline]
+    /// Sets the underline style and its `underline` flag.
+    ///
+    /// Same as [`crate::Attrs::with_underline_style`].
     #[must_use]
+    #[inline]
     pub const fn with_underline_style(mut self, style: UnderlineStyle) -> Self {
         self = self.set_flags(SgrFlags::UNDERLINE, !matches!(style, UnderlineStyle::None));
         self.underline_style = style;
         self
     }
 
-    /// Sets the foreground palette id (mirrors [`crate::Attrs::with_fg`]).
-    #[inline]
+    /// Sets the foreground palette id.
+    ///
+    /// Same as [`crate::Attrs::with_fg`].
     #[must_use]
+    #[inline]
     pub const fn with_fg(mut self, fg: ColorId) -> Self {
         self.fg = fg;
         self
     }
 
-    /// Sets the background palette id (mirrors [`crate::Attrs::with_bg`]).
-    #[inline]
+    /// Sets the background palette id.
+    ///
+    /// Same as [`crate::Attrs::with_bg`].
     #[must_use]
+    #[inline]
     pub const fn with_bg(mut self, bg: ColorId) -> Self {
         self.bg = bg;
         self
     }
 
-    /// Sets the underline color (mirrors [`crate::Attrs::with_underline_color`]).
-    #[inline]
+    /// Sets the underline color.
+    ///
+    /// Same as [`crate::Attrs::with_underline_color`].
     #[must_use]
+    #[inline]
     pub const fn with_underline_color(mut self, color: Option<ColorId>) -> Self {
         self.underline_color = color;
         self
