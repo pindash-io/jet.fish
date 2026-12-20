@@ -1,8 +1,10 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `Attrs` packed (`u64`) vs its 5-field mirror (`flags`, `underline`,
-//! `underline_color`, `fg`, `bg`): hash, equality and field access.
+//! `Attrs` packed (`u64`) versus its 5-field mirror.
+//!
+//! Compares hash, equality and field access against the unpacked struct
+//! (`flags`, `underline`, `underline_color`, `fg`, `bg`).
 #![allow(missing_docs, reason = "criterion-generated bench entrypoints")]
 #![allow(
     clippy::cast_possible_truncation,
@@ -11,16 +13,14 @@
 
 use std::hash::{Hash, Hasher};
 
-use criterion::Criterion;
-use criterion::{black_box, criterion_group, criterion_main};
-
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
 use jetfish_protocol::new_hasher;
 use jetfish_style::{Attrs, Style};
 use vtty::{ColorId, SgrFlags, UnderlineStyle};
 
-/// The unpacked mirror.
+/// Unpacked mirror.
 ///
-/// Same data, named fields (12 bytes vs `Attrs`' 8).
+/// Same data, named fields (12 bytes versus `Attrs`' 8).
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Unpacked {
     fg: ColorId,
