@@ -1,24 +1,31 @@
 [package]
 name = "jetfish_command"
-description = "Decoded command model: Command enum, Apply contract, parsers, codec."
+description = "VT command model and its apply contract."
 keywords = ["vt", "ansi", "terminal"]
 categories = ["parsing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
-default = ["kitty", "iterm2"]
-kitty = ["jetfish_image/kitty"]
-iterm2 = ["jetfish_image/iterm2"]
+default = ["std", "kitty", "iterm2"]
+iterm2 = ["std", "dep:jetfish_image", "jetfish_image/iterm2"]
+kitty = ["std", "dep:jetfish_image", "jetfish_image/kitty"]
+# The host-bound surface: OSC 7 paths and terminal-query OS name.
+# Disable for a `no_std` + `alloc` build of the pure command decoder.
+std = []
 
 [dependencies]
-jetfish_image = { workspace = true, features = ["simple"] }
-jetfish_protocol.workspace = true
-jetfish_style.workspace = true
 jetfish_color.workspace = true
 jetfish_geometry.workspace = true
+jetfish_image = { workspace = true, optional = true }
+jetfish_protocol.workspace = true
+jetfish_style.workspace = true
 vtty.workspace = true
 
 bases.workspace = true

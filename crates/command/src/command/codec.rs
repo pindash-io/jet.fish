@@ -1,38 +1,40 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Terminal-sequence codec:
+//! Terminal-sequence codec.
 //!
-//! - [`EncodeSeq`] serializes a [`Command`] to canonical bytes
-//! - [`DecodeSeq`] parses a raw dispatch back
-//!
-//! They are inverses for textual commands.
+//! [`EncodeSeq`] serializes a [`Command`] to canonical bytes and [`DecodeSeq`]
+//! parses a raw dispatch back; the two are inverses for textual commands.
 
-use smallvec::SmallVec;
+use alloc::vec;
+use alloc::vec::Vec;
 
+use compact_str::{ToCompactString, format_compact};
 use jetfish_protocol::Progress;
-use vtty::rgb_spec;
-use vtty::{Charset, Event, SgrFlags, TermFlags};
-use vtty::{format_osc_color_reply, format_osc_palette_reply};
+use smallvec::SmallVec;
+use vtty::{
+    Charset, Event, SgrFlags, TermFlags, format_osc_color_reply, format_osc_palette_reply, rgb_spec,
+};
 
 use super::{
     CharsetMarker, ColorCommand, Command, Csi, Dcs, DefaultColor, Move, Osc, OscCommand, Query,
     WindowCommand,
 };
 
-/// The encoded byte buffer.
+/// A byte buffer that keeps short sequences inline.
 ///
-/// Inline [`SmallVec`] for the common short CSI/ESC sequences; long OSC/DCS
-/// payloads spill to the heap.
+/// `CSI`/`ESC` stay inline; long `OSC`/DCS payloads spill to the heap.
 pub type Encoded = SmallVec<u8, 8>;
 
-/// Encode a command into its canonical escape-sequence bytes.
+/// The encoding of a command into its canonical escape-sequence bytes.
 pub trait EncodeSeq {
-    /// The CSI/ESC/OSC sequence (including the `ESC` introducer).
+    /// `CSI`/`ESC`/`OSC` sequence (including the `ESC` introducer).
     fn encode(self) -> Encoded;
 }
 
-/// Decode a raw CSI/ESC/OSC dispatch into a semantic [`Command`].
+/// The decoding of a raw `CSI`/`ESC`/`OSC` dispatch.
+///
+/// Produces a semantic [`Command`].
 pub trait DecodeSeq {
     /// `None` when the sequence is unhandled/ignored.
     fn decode(self) -> Option<Command>;
@@ -68,7 +70,7 @@ impl EncodeSeq for Command {
             }
             Self::SetMode { mode, on } => encode_mode(mode, on),
             Self::SetModes { modes, on } => {
-                // Rebuild the combined form (CSI ?1006;1000h) so a
+                // Rebuild the combined form (`CSI` ?1006;1000h) so a
                 // multi-parameter mode sequence round-trips as one command.
                 let mut codes = SmallVec::<i32, 4>::new();
                 let mut private = None;
@@ -123,56 +125,25 @@ impl EncodeSeq for Command {
             Self::ScrollLeft(n) => Csi::build(None, &[n as i32], Some(b" "), b'@'),
             Self::InsertColumns(n) => Csi::build(None, &[n as i32], Some(b"'"), b'}'),
             Self::DeleteColumns(n) => Csi::build(None, &[n as i32], Some(b"'"), b'~'),
-            Self::EraseRect {
-                top,
-                left,
-                bottom,
-                right,
-            } => Csi::build(
+            Self::EraseRect { top, left, bottom, right } => Csi::build(
                 None,
                 &[top as i32, left as i32, bottom as i32, right as i32],
                 Some(b"$"),
                 b'z',
             ),
-            Self::FillRect {
-                ch,
-                top,
-                left,
-                bottom,
-                right,
-            } => Csi::build(
+            Self::FillRect { ch, top, left, bottom, right } => Csi::build(
                 None,
-                &[
-                    ch as u32 as i32,
-                    top as i32,
-                    left as i32,
-                    bottom as i32,
-                    right as i32,
-                ],
+                &[ch as u32 as i32, top as i32, left as i32, bottom as i32, right as i32],
                 Some(b"$"),
                 b'x',
             ),
-            Self::CopyRect {
-                top,
-                left,
-                bottom,
-                right,
-                page,
-            } => Csi::build(
+            Self::CopyRect { top, left, bottom, right, page } => Csi::build(
                 None,
                 &[top as i32, left as i32, bottom as i32, right as i32, page],
                 Some(b"$"),
                 b'v',
             ),
-            Self::ChangeRectAttrs {
-                top,
-                left,
-                bottom,
-                right,
-                set,
-                mask,
-                value,
-            } => {
+            Self::ChangeRectAttrs { top, left, bottom, right, set, mask, value } => {
                 let mut params = vec![top as i32, left as i32, bottom as i32, right as i32];
                 let codes = [
                     (SgrFlags::BOLD, 1_i32, 22_i32),
@@ -185,11 +156,7 @@ impl EncodeSeq for Command {
                         continue;
                     }
                     params.push(if set {
-                        if value.contains(flag) {
-                            on_code
-                        } else {
-                            off_code
-                        }
+                        if value.contains(flag) { on_code } else { off_code }
                     } else {
                         on_code
                     });
@@ -264,23 +231,13 @@ impl EncodeSeq for Query {
                 _ => Csi::build(None, &[], None, b'c'),
             },
             Self::Mode { param, private } => {
-                if private {
-                    Csi::build(Some(b"?"), &[param], Some(b"$"), b'p')
-                } else {
-                    Csi::build(None, &[param], Some(b"$"), b'p')
-                }
+                Csi::build(if private { Some(b"?") } else { None }, &[param], Some(b"$"), b'p')
             }
-            Self::Setting(setting) => {
-                Dcs::new(SmallVec::new(), 0, vec![b'$'], b'q', setting).encode()
+            Self::Setting(setting) => Dcs::new(&[], b"$", b'q', &setting).encode(),
+            Self::Termcap(cap) => {
+                let payload = vtty::const_hex::encode(&cap).into_bytes();
+                Dcs::new(&[], b"+", b'q', &payload).encode()
             }
-            Self::Termcap(cap) => Dcs::new(
-                SmallVec::new(),
-                0,
-                vec![b'+'],
-                b'q',
-                vtty::const_hex::encode(&cap).into_bytes(),
-            )
-            .encode(),
             Self::Version => Csi::build(Some(b">"), &[], None, b'q'),
             Self::KittyKeyboard => Csi::build(Some(b"?"), &[], None, b'u'),
             Self::ModifyOtherKeys => Csi::build(Some(b"?"), &[4], None, b'm'),
@@ -295,16 +252,12 @@ impl EncodeSeq for Query {
                 };
                 Osc::new(&[code, b"?"]).encode()
             }
-            Self::PaletteColor(i) => Osc::new(&[b"4", i.to_string().as_bytes(), b"?"]).encode(),
+            Self::PaletteColor(i) => {
+                Osc::new(&[b"4", i.to_compact_string().as_bytes(), b"?"]).encode()
+            }
             Self::ColorScheme => Csi::build(Some(b"?"), &[996], None, b'n'),
             Self::Clipboard(sel) => Osc::new(&[b"52", &[sel], b"?"]).encode(),
-            Self::ChecksumRect {
-                id,
-                top,
-                left,
-                bottom,
-                right,
-            } => Csi::build(
+            Self::ChecksumRect { id, top, left, bottom, right } => Csi::build(
                 None,
                 &[id, 0, top as i32, left as i32, bottom as i32, right as i32],
                 Some(b"*"),
@@ -322,8 +275,7 @@ impl EncodeSeq for OscCommand {
             Self::Progress(p) => match p {
                 Progress::Indeterminate => Osc::new(&[b"9", b"4", b"0"]).encode(),
                 Progress::Percent(n) => {
-                    let s = n.to_string();
-                    Osc::new(&[b"9", b"4", b"1", s.as_bytes()]).encode()
+                    Osc::new(&[b"9", b"4", b"1", n.to_compact_string().as_bytes()]).encode()
                 }
                 Progress::Done => Osc::new(&[b"9", b"4", b"2"]).encode(),
                 Progress::Error => Osc::new(&[b"9", b"4", b"3"]).encode(),
@@ -336,25 +288,24 @@ impl EncodeSeq for OscCommand {
             Self::Notify(s) => Osc::new(&[b"9", s.as_bytes()]).encode(),
             Self::SetHyperlink(link) => match link {
                 Some(h) => {
-                    if let Some(id) = &h.id {
-                        let p = format!("id={id}");
-                        Osc::new(&[b"8", p.as_bytes(), h.uri.as_bytes()]).encode()
-                    } else {
-                        Osc::new(&[b"8", b"", h.uri.as_bytes()]).encode()
-                    }
+                    let id = h.id.as_ref().map_or_default(|id| format_compact!("id={id}"));
+                    Osc::new(&[b"8", id.as_bytes(), h.uri.as_bytes()]).encode()
                 }
                 None => Osc::new(&[b"8"]).encode(),
             },
             Self::SetCwd(s) => Osc::new(&[b"7", s.as_bytes()]).encode(),
             Self::ShellIntegration(p) => p.encode(),
             Self::Color(c) => c.encode(),
-            Self::Notification(n) => {
-                Osc::new(&[b"777", b"notify", n.title.as_bytes(), n.body.as_bytes()]).encode()
-            }
+            Self::Notification(n) => Osc::new(&[
+                b"777",
+                b"notify",
+                n.title.as_deref().unwrap_or_default().as_bytes(),
+                n.body.as_deref().unwrap_or_default().as_bytes(),
+            ])
+            .encode(),
             Self::MouseCursor(name) => Osc::new(&[b"22", name.as_bytes()]).encode(),
             Self::CursorShape(n) => {
-                let s = format!("CursorShape={n}");
-                Osc::new(&[b"50", s.as_bytes()]).encode()
+                Osc::new(&[b"50", format_compact!("CursorShape={n}").as_bytes()]).encode()
             }
             Self::KittyColor(ops) => super::kitty_color::encode(&ops),
         }
@@ -378,14 +329,14 @@ impl EncodeSeq for ColorCommand {
             Self::SetPaletteBatch(entries) => {
                 let mut parts: Vec<Vec<u8>> = vec![b"4".to_vec()];
                 for (idx, rgb) in entries {
-                    parts.push(idx.to_string().into());
+                    parts.push(idx.to_compact_string().into());
                     parts.push(rgb_spec(rgb).into());
                 }
                 let refs: Vec<&[u8]> = parts.iter().map(Vec::as_slice).collect();
                 Osc::new(&refs).encode()
             }
             Self::ResetPalette(index) => match index {
-                Some(i) => Osc::new(&[b"104", i.to_string().as_bytes()]).encode(),
+                Some(i) => Osc::new(&[b"104", i.to_compact_string().as_bytes()]).encode(),
                 None => Osc::new(&[b"104"]).encode(),
             },
         }
@@ -404,7 +355,7 @@ impl EncodeSeq for WindowCommand {
     }
 }
 
-/// Encode a [`TermFlags`] mode set/reset as one `CSI … h/l` sequence per flag.
+/// Encodes a [`TermFlags`] mode set/reset as one `CSI ... h/l` sequence per flag.
 fn encode_mode(mode: TermFlags, on: bool) -> Encoded {
     let mut out = Encoded::new();
     for bit in 0..64_u32 {
@@ -431,5 +382,99 @@ fn encode_mode(mode: TermFlags, on: bool) -> Encoded {
 }
 
 #[cfg(test)]
-#[path = "../../tests/command/codec.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use crate::command::{Hyperlink, KittyColorKey, KittyColorOp, Sgr};
+    use crate::commands::Commands;
+
+    #[test]
+    fn roundtrip_commands() {
+        let cases = vec![
+            Command::Move(Move::To(jetfish_geometry::CursorPos::new(7, 3))),
+            Command::Move(Move::NewLine),
+            Command::Move(Move::ReverseIndex),
+            Command::EraseDisplay(2),
+            Command::SelectiveEraseLine(1),
+            Command::Decsca(2),
+            Command::Sgr(Sgr::new(SmallVec::from([1, 38, 2, 10, 20, 30]), 0)),
+            Command::Sgr(Sgr::new(SmallVec::from([38, 2, 0, 10, 20, 30]), 0b11111)),
+            Command::SetMode { mode: TermFlags::BRACKETED_PASTE, on: true },
+            Command::SetMode { mode: TermFlags::INSERT, on: false },
+            Command::SetModes {
+                modes: SmallVec::from([TermFlags::MOUSE_SGR, TermFlags::MOUSE_NORMAL]),
+                on: true,
+            },
+            Command::ScrollUp(3),
+            Command::SetScrollRegion { top: 2, bottom: 20 },
+            Command::SetLeftRightMargins { left: Some(0), right: Some(79) },
+            Command::TabSet,
+            Command::TabEvery8,
+            Command::EraseChars(4),
+            Command::Repeat(9),
+            Command::InsertColumns(2),
+            Command::EraseRect { top: 1, left: 2, bottom: 3, right: 4 },
+            Command::FillRect { ch: 'x', top: 1, left: 2, bottom: 3, right: 4 },
+            Command::SaveCursor,
+            Command::PushColors,
+            Command::SetKeypad(true),
+            Command::Scp(1),
+            Command::CharsetDesignate { g: 0, charset: Charset::Dec },
+            Command::Reset,
+            Command::SoftReset,
+            Command::Query(Query::DeviceStatus(6)),
+            Command::Query(Query::DefaultColor(DefaultColor::Background)),
+            Command::Query(Query::PaletteColor(3)),
+            Command::Query(Query::ColorScheme),
+            Command::CursorShape(2),
+            Command::ModifyOtherKeys(1),
+            Command::SaveModes(vec![12, 25]),
+            Command::RestoreModes(vec![12]),
+            Command::Osc(OscCommand::SetTitle("hi".into())),
+            Command::Osc(OscCommand::SetHyperlink(Some(Hyperlink {
+                uri: "https://x".into(),
+                id: None,
+            }))),
+            Command::Osc(OscCommand::SetHyperlink(Some(Hyperlink {
+                uri: "https://x/a;b".into(),
+                id: Some("grp1".into()),
+            }))),
+            Command::Osc(OscCommand::SetHyperlink(None)),
+            Command::Osc(OscCommand::Progress(Progress::Percent(50))),
+            Command::Osc(OscCommand::Progress(Progress::Indeterminate)),
+            Command::Osc(OscCommand::Progress(Progress::Done)),
+            Command::Osc(OscCommand::Color(ColorCommand::SetDefault {
+                target: DefaultColor::Foreground,
+                rgb: 0xff0000ff,
+            })),
+            Command::Osc(OscCommand::Color(ColorCommand::SetHighlight {
+                target: DefaultColor::Background,
+                rgb: 0x112233ff,
+            })),
+            Command::Osc(OscCommand::Color(ColorCommand::SetPaletteBatch(vec![
+                (5, 0xabcdefff),
+                (6, 0x123456ff),
+            ]))),
+            Command::Osc(OscCommand::Color(ColorCommand::ResetPalette(None))),
+            Command::Osc(OscCommand::KittyColor(vec![
+                KittyColorOp::Query(KittyColorKey::Foreground),
+                KittyColorOp::Set { key: KittyColorKey::Palette(7), rgb: Some(0x112233ff) },
+                KittyColorOp::Set { key: KittyColorKey::Cursor, rgb: None },
+                KittyColorOp::Reset(KittyColorKey::Background),
+            ])),
+            Command::Window(WindowCommand::PushTitle),
+            Command::KittyKeyboardPush(3),
+        ];
+        for cmd in cases {
+            let bytes = cmd.clone().encode();
+            let mut cmds = Commands::new();
+            let mut parser = vtty::Parser::new();
+            parser.advance(&mut cmds, &bytes);
+            let decoded: Vec<Command> = cmds.drain().collect();
+            assert_eq!(
+                decoded,
+                vec![cmd.clone()],
+                "round-trip failed for {cmd:?} (bytes {bytes:?})"
+            );
+        }
+    }
+}

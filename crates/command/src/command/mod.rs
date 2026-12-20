@@ -1,16 +1,18 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Semantic command layer between the byte parser and the grid. The `Perform`
-//! impl decodes dispatches into a [`Command`] and hands it to
+//! Semantic command layer between the byte parser and the grid.
+//!
+//! The `Perform` impl decodes dispatches into a [`Command`] and hands it to
 //! [`crate::Apply::apply`]; related commands group into sub-enums ([`Move`],
 //! [`Query`], [`ColorCommand`]).
 
-use compact_str::CompactString;
-use smallvec::SmallVec;
+use alloc::vec::Vec;
 
+use compact_str::CompactString;
 use jetfish_geometry::CursorPos;
 use jetfish_protocol::{Hyperlink, Progress};
+use smallvec::SmallVec;
 pub use vtty::Sgr;
 use vtty::{Charset, SgrFlags, TermFlags};
 
@@ -30,85 +32,102 @@ pub use codec::{DecodeSeq, EncodeSeq, Encoded};
 pub use csi::{Csi, CsiCtx};
 pub use dcs::Dcs;
 pub use dispatch::{
-    CsiHandler, EscHandler, Handler, OscHandler, apply_dcs_query, dcs_query_kind, dispatch_csi,
-    dispatch_esc, dispatch_osc,
+    CsiHandler, EscHandler, Handler, OscHandler, apply_dcs_query, csi_param_0, csi_param_1,
+    dcs_query_kind, dispatch_csi, dispatch_esc, dispatch_osc,
 };
 pub use esc::Esc;
-pub use kitty_color::apply as kitty_color_apply;
-pub use kitty_color::{KittyColorKey, KittyColorOp};
-pub use osc::{Osc, Osc52, cwd_path};
+pub use kitty_color::{KittyColorKey, KittyColorOp, apply as kitty_color_apply};
+#[cfg(feature = "std")]
+pub use osc::cwd_path;
+pub use osc::{Osc, Osc52};
 pub use sgr::{for_each_effect, resolve_color, resolve_spec};
 pub use shell_prompt::ShellPrompt;
 
-/// A semantic command decoded from an escape sequence, applied by
-/// [`Apply::apply`](crate::Apply::apply).
+/// A semantic command decoded from an escape sequence.
+///
+/// Applied by [`Apply::apply`](crate::Apply::apply).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Cursor / line movement (cell coordinates already normalized).
     Move(Move),
 
-    /// ED (`CSI Ps J`).
+    /// `ED` (`CSI Ps J`).
     ///
-    /// Erase: 0 below, 1 above, 2 all, 3 scrollback.
+    /// 0 below, 1 above, 2 all, 3 scrollback (Erase mode).
+    #[doc(alias = "ED")]
     EraseDisplay(u8),
-    /// EL (`CSI Ps K`).
+    /// `EL` (`CSI Ps K`).
     ///
-    /// Erase: 0 right, 1 left, 2 all.
+    /// 0 right, 1 left, 2 all (Erase mode).
+    #[doc(alias = "EL")]
     EraseLine(u8),
-    /// DECSED (`CSI ? Ps J`).
+    /// `DECSED` (`CSI ? Ps J`).
     ///
     /// Selective erase display (skips protected cells).
+    #[doc(alias = "DECSED")]
     SelectiveEraseDisplay(u8),
-    /// DECSEL (`CSI ? Ps K`).
+    /// `DECSEL` (`CSI ? Ps K`).
     ///
     /// Selective erase line (skips protected cells).
+    #[doc(alias = "DECSEL")]
     SelectiveEraseLine(u8),
-    /// DECSCA (`CSI Ps " q`).
+    /// `DECSCA` (`CSI Ps " q`).
     ///
     /// 0 off, 1/2 protect subsequently printed chars.
+    #[doc(alias = "DECSCA")]
     Decsca(u8),
-    /// DECSECH (`CSI ? Ps X`).
+    /// `DECSECH` (`CSI ? Ps X`).
     ///
     /// Selective erase chars (skips protected cells).
+    #[doc(alias = "DECSECH")]
     SelectiveEraseChars(usize),
 
-    /// SGR (`CSI … m`).
+    /// `SGR` (`CSI ... m`).
     ///
     /// A raw attribute sequence (params + colon bitfield).
+    #[doc(alias = "SGR")]
     Sgr(Sgr),
-    /// sm / rm (`CSI Ps h/l`): set/reset a mode.
+    /// Set/reset a mode (`CSI Ps h/l`).
     SetMode {
         /// The mode flags to set/reset.
         mode: TermFlags,
         /// `true` = set (sm), `false` = reset (rm).
         on: bool,
     },
-    /// sm / rm with multiple modes (`CSI Ps;Ps h/l`, e.g. htop's
-    /// `?1006;1000h` SGR + button tracking). Each mode applies independently.
+    /// Sets or resets multiple modes.
+    ///
+    /// `CSI Ps;Ps h/l`, e.g. htop's `?1006;1000h` `SGR` + button tracking.
+    /// Each mode applies independently.
     SetModes {
-        /// The modes to set/reset, one per CSI parameter.
+        /// The modes to set/reset, one per `CSI` parameter.
         modes: SmallVec<TermFlags, 4>,
         /// `true` = set (sm), `false` = reset (rm).
         on: bool,
     },
-    /// xtsave (`CSI ? Pm s`): save the listed DEC private modes' states.
+    /// Save the listed DEC private modes' states (`CSI ? Pm s`).
     SaveModes(Vec<i32>),
-    /// xtrestore (`CSI ? Pm u`): restore the saved mode states.
+    /// Restore the saved mode states (`CSI ? Pm u`).
     RestoreModes(Vec<i32>),
 
-    /// su (`CSI Ps S`): scroll the region up `n` lines.
+    /// Scroll the region up `n` lines (`CSI Ps S`).
+    #[doc(alias = "SU")]
     ScrollUp(usize),
-    /// sd (`CSI Ps T`): scroll the region down `n` lines.
+    /// Scroll the region down `n` lines (`CSI Ps T`).
+    #[doc(alias = "SD")]
     ScrollDown(usize),
-    /// DECSTBM (`CSI Ps;Ps r`): set the scroll region.
+    /// Set the scroll region (`CSI Ps;Ps r`).
+    #[doc(alias = "DECSTBM")]
     SetScrollRegion {
         /// The top row (0-based, inclusive).
         top: usize,
         /// The bottom row (0-based, inclusive).
         bottom: usize,
     },
-    /// DECSLRM: left/right margins (0-based, inclusive). `None` keeps the
-    /// current margin (`CSI Pl s` / `CSI ; Pr s` set only one side).
+    /// Left/right margins (0-based, inclusive).
+    ///
+    /// `None` keeps the current margin (`DECSLRM`, `CSI Pl s` / `CSI ; Pr s`
+    /// set only one side).
+    #[doc(alias = "DECSLRM")]
     SetLeftRightMargins {
         /// The left margin column (0-based, inclusive), or keep.
         left: Option<usize>,
@@ -116,336 +135,396 @@ pub enum Command {
         right: Option<usize>,
     },
 
-    /// HTS: set a tab stop at the cursor.
+    /// Set a tab stop at the cursor (`HTS`).
+    #[doc(alias = "HTS")]
     TabSet,
-    /// TBC: 0 clears the tab at the cursor, 3 clears all.
+    /// Clears a tab stop (`TBC`), `0` at the cursor and `3` all.
+    #[doc(alias = "TBC")]
     TabClear(u8),
-    /// CTC (`CSI Ps W`).
+    /// `CTC` (`CSI Ps W`).
     ///
     /// 0/1 set, 2/3 clear current, 4 clear right, 5 clear all.
+    #[doc(alias = "CTC")]
     TabControl(u8),
-    /// DECST8C (`CSI ? 5 W`).
+    /// `DECST8C` (`CSI ? 5 W`).
     ///
-    /// Set tab stops every 8 columns.
+    /// Sets a tab stop every 8 columns.
+    #[doc(alias = "DECST8C")]
     TabEvery8,
-    /// CHT: cursor forward to the next tab stop.
+    /// Moves the cursor forward to the next tab stop (`CHT`).
+    #[doc(alias = "CHT")]
     ForwardTab(usize),
-    /// CBT: cursor backward to the previous tab stop.
+    /// Moves the cursor backward to the previous tab stop (`CBT`).
+    #[doc(alias = "CBT")]
     BackwardTab(usize),
 
-    /// DECALN (`ESC # 8`).
+    /// `DECALN` (`ESC # 8`).
     ///
     /// Screen alignment test (fill with 'E').
+    #[doc(alias = "DECALN")]
     AlignmentTest,
 
-    /// ECH (`CSI Ps X`).
+    /// `ECH` (`CSI Ps X`).
     ///
-    /// Erase `n` chars at the cursor.
+    /// Erases `n` chars at the cursor.
+    #[doc(alias = "ECH")]
     EraseChars(usize),
-    /// ICH (`CSI Ps @`): insert `n` blank chars.
+    /// Insert `n` blank chars (`CSI Ps @`).
+    #[doc(alias = "ICH")]
     InsertChars(usize),
-    /// DCH (`CSI Ps P`): delete `n` chars.
+    /// Delete `n` chars (`CSI Ps P`).
+    #[doc(alias = "DCH")]
     DeleteChars(usize),
-    /// IL (`CSI Ps L`): insert `n` blank lines.
+    /// Insert `n` blank lines (`CSI Ps L`).
+    #[doc(alias = "IL")]
     InsertLines(usize),
-    /// DL (`CSI Ps M`): delete `n` lines.
+    /// Delete `n` lines (`CSI Ps M`).
+    #[doc(alias = "DL")]
     DeleteLines(usize),
-    /// REP: repeat the last graphic character.
+    /// Repeat the last graphic character (`REP`).
+    #[doc(alias = "REP")]
     Repeat(usize),
-    /// SR (`CSI Ps sp A`).
+    /// `SR` (`CSI Ps sp A`).
     ///
-    /// Scroll the region right, blanking the left.
+    /// Scrolls the region right, blanking the left.
+    #[doc(alias = "SR")]
     ScrollRight(usize),
-    /// SL (`CSI Ps sp @`).
+    /// `SL` (`CSI Ps sp @`).
     ///
-    /// Scroll the region left, blanking the right.
+    /// Scrolls the region left, blanking the right.
+    #[doc(alias = "SL")]
     ScrollLeft(usize),
     /// DECIC (`CSI Ps ' }`).
     ///
-    /// Insert columns at the cursor in the region.
+    /// Inserts columns at the cursor in the region.
+    #[doc(alias = "DECIC")]
     InsertColumns(usize),
     /// DECDC (`CSI Ps ' ~`).
     ///
-    /// Delete columns at the cursor in the region.
+    /// Deletes columns at the cursor in the region.
+    #[doc(alias = "DECDC")]
     DeleteColumns(usize),
 
-    /// DECERA (`CSI Pt;Pl;Pb;Pr $ z`): erase a rectangular area (spaces).
+    /// Erase a rectangular area (spaces) (`CSI Pt;Pl;Pb;Pr $ z`).
     EraseRect {
-        /// Top row (1-based, inclusive).
+        /// The top row (1-based, inclusive).
         top: usize,
-        /// Left column (1-based, inclusive).
+        /// The left column (1-based, inclusive).
         left: usize,
-        /// Bottom row (1-based, inclusive).
+        /// The bottom row (1-based, inclusive).
         bottom: usize,
-        /// Right column (1-based, inclusive).
+        /// The right column (1-based, inclusive).
         right: usize,
     },
-    /// DECFRA (`CSI Pch;Pt;Pl;Pb;Pr $ x`).
+    /// `DECFRA` (`CSI Pch;Pt;Pl;Pb;Pr $ x`).
     ///
-    /// Fill a rectangular area with `ch`.
+    /// Fills a rectangular area with `ch`.
+    #[doc(alias = "DECFRA")]
     FillRect {
         /// The fill character.
         ch: char,
-        /// Top row (1-based, inclusive).
+        /// The top row (1-based, inclusive).
         top: usize,
-        /// Left column (1-based, inclusive).
+        /// The left column (1-based, inclusive).
         left: usize,
-        /// Bottom row (1-based, inclusive).
+        /// The bottom row (1-based, inclusive).
         bottom: usize,
-        /// Right column (1-based, inclusive).
+        /// The right column (1-based, inclusive).
         right: usize,
     },
     /// DECCRA (`CSI Pt;Pl;Pb;Pr;Pp $ v`).
     ///
     /// Copies a rectangular area. Parsed, but a same-page copy is a no-op.
+    #[doc(alias = "DECCRA")]
     CopyRect {
-        /// Top row (1-based, inclusive).
+        /// The top row (1-based, inclusive).
         top: usize,
-        /// Left column (1-based, inclusive).
+        /// The left column (1-based, inclusive).
         left: usize,
-        /// Bottom row (1-based, inclusive).
+        /// The bottom row (1-based, inclusive).
         bottom: usize,
-        /// Right column (1-based, inclusive).
+        /// The right column (1-based, inclusive).
         right: usize,
-        /// Source page (0 = current, 1/2 = alternate pages).
+        /// The source page (0 = current, 1/2 = alternate pages).
         page: i32,
     },
-    /// DECCARA / DECRARA (`CSI Pt;Pl;Pb;Pr;Ps… $ r` / `$ t`).
+    /// Changes or reverses attributes in a rectangle.
     ///
-    /// Change or reverse the bold/underline/blink/reverse attributes in a
-    /// rectangle. Coordinates are 1-based and inclusive.
+    /// `DECCARA` / `DECRARA` (`CSI Pt;Pl;Pb;Pr;Ps... $ r` / `$ t`), 1-based
+    /// and inclusive. Touches bold/underline/blink/reverse.
+    #[doc(alias = "DECCARA")]
+    #[doc(alias = "DECRARA")]
     ChangeRectAttrs {
-        /// Top row (1-based, inclusive).
+        /// The top row (1-based, inclusive).
         top: usize,
-        /// Left column (1-based, inclusive).
+        /// The left column (1-based, inclusive).
         left: usize,
-        /// Bottom row (1-based, inclusive).
+        /// The bottom row (1-based, inclusive).
         bottom: usize,
-        /// Right column (1-based, inclusive).
+        /// The right column (1-based, inclusive).
         right: usize,
-        /// `true` = DECCARA (set to `value`), `false` = DECRARA (toggle).
+        /// `true` = `DECCARA` (set to `value`), `false` = `DECRARA` (toggle).
         set: bool,
-        /// Which of the four DECCARA/DECRARA attributes to touch
-        /// (bold/underline/blink/reverse as [`SgrFlags`] bits).
+        /// The mask of the four `DECCARA`/`DECRARA` attributes to touch.
+        ///
+        /// Bold/underline/blink/reverse as [`SgrFlags`] bits.
         mask: SgrFlags,
         /// The values to set (only `mask` bits matter; ignored when toggling).
         value: SgrFlags,
     },
 
-    /// DECSC (`ESC 7`): save the cursor.
+    /// Save the cursor (`ESC 7`).
+    #[doc(alias = "DECSC")]
     SaveCursor,
-    /// `CSI s` (0 params): ambiguous: sco save-cursor (scosc) when DECLRMM
-    /// (`?69`) is off, DECSLRM with default (full-width) margins when on.
+    /// Saves the cursor (`CSI s` with no parameters).
+    ///
+    /// Ambiguous with `DECSLRM`: when `DECLRMM` (`?69`) is on, `CSI s` sets
+    /// the full-width margins instead.
     AnsiSaveCursor,
-    /// DECRC (`ESC 8`): restore the cursor.
+    /// Restore the cursor (`ESC 8`).
+    #[doc(alias = "DECRC")]
     RestoreCursor,
     /// XTPUSHCOLORS (`CSI #P`).
     ///
-    /// Push the current SGR colors on a stack.
+    /// Pushes the current `SGR` colors on a stack.
+    #[doc(alias = "XTPUSHCOLORS")]
     PushColors,
     /// XTPOPCOLORS (`CSI #Q`).
     ///
-    /// Pop the SGR colors from the stack.
+    /// Pops the `SGR` colors from the stack.
+    #[doc(alias = "XTPOPCOLORS")]
     PopColors,
-    /// XTPREPORTCOLORS (`CSI #R`): report the color-stack depth.
+    /// Report the color-stack depth (`CSI #R`).
+    #[doc(alias = "XTPREPORTCOLORS")]
     ReportColors,
-    /// DECKPAM / DECPNM (`ESC =` / `ESC >`): application keypad mode.
+    /// Application keypad mode (DECKPAM / DECPNM (`ESC =` / `ESC >`)).
     SetKeypad(bool),
-    /// SCP (`CSI Ps sp k`).
+    /// Sets the character path (`CSI Ps sp k`).
     ///
-    /// Set character path (0 default, 1 LTR, 2 RTL). The update-mode param is
-    /// accepted and discarded; rendering is LTR-only.
+    /// 0 default, 1 LTR, 2 RTL. The update-mode parameter is accepted and
+    /// discarded, since rendering is LTR-only.
     Scp(u8),
 
     /// Charset designation (`ESC ( 0`). `g` is the g-set index (0..=3).
     CharsetDesignate {
-        /// The g-set to designate (0..=3).
+        /// The G-set to designate (0..=3).
         g: usize,
         /// The charset to assign.
         charset: Charset,
     },
-    /// GL locking shift (ECMA-35 LS0/LS1/LS2/LS3).
+    /// The GL locking shift (ECMA-35 LS0/LS1/LS2/LS3).
     ///
-    /// Si (0), so (1), `ESC n` (2), `ESC o` (3).
-    ///
-    /// Which g-set the GL (0x21..=0x7E) bytes invoke.
+    /// `Si` (0), `so` (1), `ESC n` (2), `ESC o` (3): which g-set the GL
+    /// (0x21..=0x7e) bytes invoke.
     LockingShift(u8),
 
-    /// RIS: full reset, content cleared.
+    /// Full reset, content cleared (`RIS`).
+    #[doc(alias = "RIS")]
     Reset,
-    /// DECSTR: soft reset, content kept.
+    /// Soft reset, content kept (`DECSTR`).
+    #[doc(alias = "DECSTR")]
     SoftReset,
 
     /// A query that produces a `pending_reply`.
     Query(Query),
 
-    /// DECSCUSR (`CSI Ps sp q`): set the cursor shape.
+    /// Set the cursor shape (`CSI Ps sp q`).
     CursorShape(i32),
     /// `XTerm` modifyOtherKeys mode (`CSI >4;1m` / `CSI >4;0m`).
+    #[doc(alias = "modifyOtherKeys")]
     ModifyOtherKeys(u8),
     /// XTITLEMODES (`CSI > Ps t`).
     ///
     /// 0 = hex, 1 = UTF-8, 2 = unconditional UTF-8.
+    #[doc(alias = "XTITLEMODES")]
     SetTitleMode(u8),
-    /// OSC sequences: [vtdn.dev](https://vtdn.dev/) "OSC Sequences".
+    /// An `OSC` sequence, as catalogued by [vtdn.dev].
+    ///
+    /// [vtdn.dev]: https://vtdn.dev/
     Osc(OscCommand),
 
-    /// Keyboard & input: [vtdn.dev](https://vtdn.dev/) "Keyboard & Input".
-    /// `CSI > flags u`: kitty keyboard push flags.
+    // Keyboard & input.
+    /// Kitty keyboard push flags (`CSI > flags u`).
     KittyKeyboardPush(u8),
-    /// `CSI = flags ; mode u`: kitty progressive enhancement (set flags).
-    /// `mode` 1 = assign all, 2 = set specified (OR), 3 = clear specified
-    /// (and-not), per the kitty keyboard protocol.
+    /// Kitty progressive enhancement (set flags).
+    ///
+    /// `CSI = flags ; mode u`: `mode` 1 = assign all, 2 = set specified (OR),
+    /// 3 = clear specified (and-not), per the kitty keyboard protocol.
     KittyKeyboardSet {
         /// The kitty keyboard flag bitmask to apply.
         flags: u8,
-        /// How to apply `flags`.
+        /// The mode that applies `flags`.
         ///
         /// 1 assign, 2 OR, 3 and-not.
         mode: u8,
     },
-    /// `CSI < n u`: kitty keyboard pop n levels.
+    /// Kitty keyboard pop n levels (`CSI < n u`).
     KittyKeyboardPop(usize),
 
-    /// Graphics protocols: [vtdn.dev](https://vtdn.dev/) "Graphics Protocols".
-    /// DCS q / APC _G: a kitty graphics image (header + decoded payload).
+    // Graphics protocols.
+    /// A kitty graphics image (header + decoded payload) (DCS q / APC _G).
     #[cfg(feature = "kitty")]
     KittyImage(jetfish_image::KittyImage),
-    /// OSC 1337;File=…: an iTerm2 inline image (decoded base64 bytes).
+    /// An iTerm2 inline image (decoded base64 bytes) (`OSC` 1337;File=...).
     #[cfg(feature = "iterm2")]
     Iterm2Image(jetfish_image::Iterm2Image),
 
-    /// Window manipulation: [vtdn.dev](https://vtdn.dev/) "Window Manipulation".
+    /// The window manipulation commands, as catalogued by [vtdn.dev].
+    ///
+    /// [vtdn.dev]: https://vtdn.dev/
     Window(WindowCommand),
 }
 
-/// Cursor and line movement.
+/// The cursor and line movement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Move {
-    /// CUP / HVP (`CSI r ; c H` / `CSI r ; c f`). `0-based (col, row)`.
+    /// `CUP` / `HVP` (`CSI r ; c H` / `CSI r ; c f`). `0-based (col, row)`.
+    #[doc(alias = "CUP")]
+    #[doc(alias = "HVP")]
     To(CursorPos),
-    /// CUU (`CSI Ps A`).
+    /// `CUU` (`CSI Ps A`).
     ///
     /// Up, stops at the scroll-region top.
+    #[doc(alias = "CUU")]
     Up(usize),
-    /// CUD (`CSI Ps B`).
+    /// `CUD` (`CSI Ps B`).
     ///
     /// Down, stops at the scroll-region bottom.
+    #[doc(alias = "CUD")]
     Down(usize),
-    /// CUF / HPR (`CSI Ps C` / `CSI Ps a`): right.
+    /// Right (`CUF` / HPR (`CSI Ps C` / `CSI Ps a`)).
+    #[doc(alias = "CUF")]
+    #[doc(alias = "HPR")]
     Right(usize),
-    /// CUB (`CSI Ps D`): left.
+    /// Left (`CSI Ps D`).
+    #[doc(alias = "CUB")]
     Left(usize),
-    /// CHA (`CSI Ps G`): column.
+    /// Column (`CSI Ps G`).
+    #[doc(alias = "CHA")]
     Col(usize),
-    /// VPA (`CSI Ps d`): row.
+    /// Row (`CSI Ps d`).
+    #[doc(alias = "VPA")]
     Row(usize),
     /// CNL (`CSI Ps E`).
     ///
     /// Next line (column 0, n lines down).
+    #[doc(alias = "CNL")]
     NextLine(usize),
     /// CPL (`CSI Ps F`).
     ///
     /// Previous line (column 0, n lines up).
+    #[doc(alias = "CPL")]
     PrevLine(usize),
-    /// NEL (`ESC E`).
+    /// `NEL` (`ESC E`).
     ///
     /// Carriage return + line feed (scrolls at the bottom).
+    #[doc(alias = "NEL")]
     NewLine,
-    /// IND (`ESC D`): index: move down, keep column.
+    /// Indexes, moving down while keeping the column (`ESC D`).
+    #[doc(alias = "IND")]
     Index,
-    /// RI (`ESC M`).
+    /// `RI` (`ESC M`).
     ///
-    /// Reverse index: move up, keep column.
+    /// Moves up one line, keeping the column.
+    #[doc(alias = "RI")]
     ReverseIndex,
 }
 
 /// A query that produces a `pending_reply`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Query {
-    /// DSR (`CSI Ps n`): device status report.
+    /// Device status report (`CSI Ps n`).
+    #[doc(alias = "DSR")]
     DeviceStatus(u8),
     /// DECXCPR (`CSI ? 6 n`).
     ///
     /// Extended cursor position report (`CSI ?r;cR`).
+    #[doc(alias = "DECXCPR")]
     ExtendedCursorPosition,
-    /// DA (`CSI c` / `CSI > c`): device attributes.
+    /// Device attributes (`DA` (`CSI c` / `CSI > c`)).
+    #[doc(alias = "DA")]
     DeviceAttrs(u8),
-    /// DECRQM (`CSI Ps$p` / `CSI ?Ps$p`): report a mode's state.
+    /// Report a mode's state (`DECRQM` (`CSI Ps$p` / `CSI ?Ps$p`)).
+    #[doc(alias = "DECRQM")]
     Mode {
         /// The mode number to query.
         param: i32,
         /// `true` for the private (`?`) form.
         private: bool,
     },
-    /// DECRQSS (`DCS $ q <setting> st`): report a setting.
+    /// Report a setting (`DCS $ q <setting> st`).
+    #[doc(alias = "DECRQSS")]
     Setting(Vec<u8>),
-    /// XTGETTCAP (`DCS + q <hex cap> st`): report a terminfo capability.
+    /// Report a terminfo capability (`DCS + q <hex cap> st`).
+    #[doc(alias = "XTGETTCAP")]
     Termcap(Vec<u8>),
-    /// XTVERSION (`CSI > q`): report the version.
+    /// Report the version (`CSI > q`).
+    #[doc(alias = "XTVERSION")]
     Version,
-    /// Kitty keyboard (`CSI ? u`): report the active flags.
+    /// Report the active flags (`CSI ? u`).
     KittyKeyboard,
-    /// `ModifyOtherKeys` (`CSI ? 4 m`): report the mode.
+    /// Report the mode (`CSI ? 4 m`).
+    #[doc(alias = "modifyOtherKeys")]
     ModifyOtherKeys,
-    /// XTWINOPS (`CSI 14/16/18 t`): report window/text-area size.
+    /// Report window/text-area size (`CSI 14/16/18 t`).
     WindowSize {
         /// The report code (14 = pixels, 16 = cells, 18 = chars).
         reply_code: u8,
     },
     /// XTWINOPS (`CSI 13 t`).
     ///
-    /// Report the window position in pixels.
+    /// Reports the window position in pixels.
+    #[doc(alias = "XTWINOPS")]
     WindowPosition,
     /// XTWINOPS (`CSI 11 t`).
     ///
-    /// Report the window state (1 = normal).
+    /// Reports the window state (1 = normal).
+    #[doc(alias = "XTWINOPS")]
     WindowState,
-    /// OSC 10/11/12 `?`: default-color query.
+    /// Default-color query (`OSC` 10/11/12 `?`).
     DefaultColor(DefaultColor),
-    /// OSC 4 `?`: palette-entry color query.
+    /// Palette-entry color query (`OSC` 4 `?`).
     PaletteColor(usize),
-    /// `CSI ?996n`: color-scheme report query (xtcolormod).
+    /// Color-scheme report query (xtcolormod) (`CSI ?996n`).
+    #[doc(alias = "xtcolormod")]
     ColorScheme,
-    /// OSC 52 `?`: clipboard read query (selector `c`/`p`/`s`).
+    /// Clipboard read query (selector `c`/`p`/`s`) (`OSC` 52 `?`).
     Clipboard(u8),
-    /// DECRQCRA (`CSI Pi;Pg;Pt;Pl;Pb;Pr * y`).
+    /// Checksums a rectangular area, (`CSI Pi;Pg;Pt;Pl;Pb;Pr * y`).
+    /// 1-based inclusive, without carrying the page number.
     ///
-    /// Checksum a rectangular area. Coordinates are 1-based inclusive; the
-    /// page number isn't carried.
-    ///
-    /// note: this is an exfiltration oracle: checksum one cell at a time to
-    /// read back the screen (vte dummy-replies `0000`). Jetfish replies with
-    /// the real checksum like xterm/wezterm for conformance; gate it behind a
-    /// config flag if undesirable.
+    /// This is an exfiltration oracle, since one cell at a time reads the screen
+    /// back. The real checksum is reported for conformance, unlike a dummy reply.
+    #[doc(alias = "DECRQCRA")]
     ChecksumRect {
         /// The request id, echoed verbatim in the reply.
         id: i32,
-        /// Top row (1-based, inclusive).
+        /// The top row (1-based, inclusive).
         top: usize,
-        /// Left column (1-based, inclusive).
+        /// The left column (1-based, inclusive).
         left: usize,
-        /// Bottom row (1-based, inclusive).
+        /// The bottom row (1-based, inclusive).
         bottom: usize,
-        /// Right column (1-based, inclusive).
+        /// The right column (1-based, inclusive).
         right: usize,
     },
 }
 
-/// A default color target for OSC 10/11/12.
+/// The default color target for `OSC` 10/11/12.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u16)]
 pub enum DefaultColor {
-    /// The default foreground (`OSC 10`).
+    /// Default foreground (`OSC 10`).
     Foreground,
-    /// The default background (`OSC 11`).
+    /// Default background (`OSC 11`).
     Background,
-    /// The default cursor color (`OSC 12`).
+    /// Default cursor color (`OSC 12`).
     Cursor,
 }
 
 impl DefaultColor {
-    /// The OSC code that sets this default color (10/11/12).
+    /// `OSC` code that sets this default color (10/11/12).
+    #[must_use]
     pub const fn as_set(self) -> u16 {
         match self {
             Self::Foreground => 10,
@@ -454,8 +533,11 @@ impl DefaultColor {
         }
     }
 
-    /// The OSC code that resets this default color, as a byte string
-    /// (110/111/112): the codec passes it straight to the OSC params.
+    /// The `OSC` code that resets this default color.
+    ///
+    /// A byte string the codec passes straight to the `OSC` params
+    /// (110/111/112).
+    #[must_use]
     pub const fn as_reset(self) -> &'static [u8] {
         match self {
             Self::Foreground => b"110",
@@ -464,19 +546,24 @@ impl DefaultColor {
         }
     }
 
-    /// The OSC code that sets this color's highlight (17 = background,
-    /// 19 = foreground). The cursor has no highlight and reuses 12.
+    /// The `OSC` code that sets this color's highlight.
+    ///
+    /// 17 = background, 19 = foreground. The cursor has no highlight and
+    /// reuses 12.
+    #[must_use]
     pub const fn as_highlight_set(self) -> u16 {
         match self {
             Self::Background => 17,
             Self::Foreground => 19,
-            // Unreachable from decode (OSC 17/19 only); kept total.
+            // Unreachable from decode (`OSC` 17/19 only); kept total.
             Self::Cursor => 12,
         }
     }
 
-    /// The OSC code that resets this color's highlight, as a byte string
-    /// (117/119). The cursor has no highlight and reuses 112.
+    /// The `OSC` code that resets this color's highlight.
+    ///
+    /// A byte string (117/119). The cursor has no highlight and reuses 112.
+    #[must_use]
     pub const fn as_highlight_reset(self) -> &'static [u8] {
         match self {
             Self::Background => b"117",
@@ -488,115 +575,124 @@ impl DefaultColor {
 
 /// A color mutation.
 ///
-/// The OSC color commands grouped under [`OscCommand::Color`] (OSC
-/// 4/10/11/12/17/19/104/110-112/117/119).
+/// Groups the `OSC` commands under [`OscCommand::Color`]
+/// (`OSC` 4/10/11/12/17/19/104/110-112/117/119).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ColorCommand {
-    /// OSC 10/11/12: set a default color.
+    /// Set a default color (`OSC` 10/11/12).
     SetDefault {
-        /// Which default (fg/bg/cursor).
+        /// The default target (fg/bg/cursor).
         target: DefaultColor,
-        /// The 0xRRGGBBAA color.
+        /// The `0xRRGGBBAA` color.
         rgb: u32,
     },
-    /// OSC 110/111/112: reset a default color.
+    /// Reset a default color (`OSC` 110/111/112).
     ResetDefault(DefaultColor),
-    /// OSC 17 (highlight background) / OSC 19 (highlight foreground).
+    /// `OSC` 17 (highlight background) / `OSC` 19 (highlight foreground).
     SetHighlight {
-        /// Which highlight color (bg/fg).
+        /// The highlight color target (bg/fg).
         target: DefaultColor,
-        /// The 0xRRGGBBAA color.
+        /// The `0xRRGGBBAA` color.
         rgb: u32,
     },
-    /// OSC 117 (highlight background) / OSC 119 (highlight foreground).
+    /// `OSC` 117 (highlight background) / `OSC` 119 (highlight foreground).
     ResetHighlight(DefaultColor),
-    /// OSC 4: set a palette entry.
+    /// Set a palette entry (`OSC` 4).
     SetPalette {
         /// The palette index (0..=255).
         index: usize,
-        /// The 0xRRGGBBAA color.
+        /// The `0xRRGGBBAA` color.
         rgb: u32,
     },
-    /// OSC 4: set several palette entries (Gogh/WezTerm multi-entry form).
+    /// Set several palette entries (Gogh/WezTerm multi-entry form) (`OSC` 4).
     SetPaletteBatch(Vec<(usize, u32)>),
-    /// OSC 104: reset palette entries (`None` = all).
+    /// Reset palette entries (`None` = all) (`OSC` 104).
     ResetPalette(Option<usize>),
 }
 
-/// OSC sequences: [vtdn.dev](https://vtdn.dev/) "OSC Sequences".
+/// `OSC` sequences, as catalogued by [vtdn.dev].
+///
+/// [vtdn.dev]: https://vtdn.dev/
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OscCommand {
-    /// OSC 0/1/2: set the window title.
+    /// Set the window title (`OSC` 0/1/2).
     SetTitle(CompactString),
-    /// OSC 52: store a base64 payload in the clipboard.
+    /// Store a base64 payload in the clipboard (`OSC` 52).
     SetClipboard(CompactString),
     /// `ConEmu` / Windows Terminal progress (`OSC 9;4;state[;percent]`).
     Progress(Progress),
     /// `ConEmu` tab title (`OSC 9;3;<title>` set, `OSC 9;3` reset).
     SetTabTitle(Option<CompactString>),
-    /// OSC 9 / OSC 777: a desktop notification request.
+    /// A desktop notification request (`OSC` 9 / `OSC` 777).
     Notify(CompactString),
-    /// OSC 8: open/close a hyperlink (`Some` = open, `None` = close).
+    /// Open/close a hyperlink (`Some` = open, `None` = close) (`OSC` 8).
     SetHyperlink(Option<Hyperlink>),
-    /// OSC 7: report the current working directory.
+    /// Report the current working directory (`OSC` 7).
     SetCwd(CompactString),
-    /// OSC 133: shell-integration marker (action + options).
+    /// Shell-integration marker (action + options) (`OSC` 133).
     ShellIntegration(ShellPrompt),
-    /// A color mutation (OSC 4/5/6/10/11/12/17/19/104/110-117).
+    /// Color mutation (`OSC` 4/5/6/10/11/12/17/19/104/110-117).
     Color(ColorCommand),
-    /// OSC 99 / OSC 777.
+    /// `OSC` 99 / `OSC` 777.
     ///
     /// A desktop notification request (kitty / urxvt).
     Notification(crate::notification::Notification),
-    /// OSC 22: set the mouse cursor icon name.
+    /// Set the mouse cursor icon name (`OSC` 22).
     MouseCursor(CompactString),
-    /// OSC 50: set the text cursor shape (`CursorShape=N`).
+    /// Set the text cursor shape (`CursorShape=N`) (`OSC` 50).
     CursorShape(i32),
-    /// OSC 21: Kitty Color Protocol: query/set/reset colors by key.
+    /// Queries, sets and resets colors by key (`OSC` 21, the Kitty Color Protocol).
     KittyColor(Vec<KittyColorOp>),
 }
 
-/// Window manipulation commands: [vtdn.dev](https://vtdn.dev/) "Window Manipulation".
+/// The window manipulation commands, as catalogued by [vtdn.dev].
+///
+/// [vtdn.dev]: https://vtdn.dev/
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowCommand {
-    /// `CSI 8;rows;cols t`: the app requests a resize to `rows`×`cols` cells.
+    /// The app requests a resize to `rows`x`cols` cells (`CSI 8;rows;cols t`).
     ResizeTextArea {
         /// The requested row count.
         rows: usize,
         /// The requested column count.
         cols: usize,
     },
-    /// `CSI 22 t`: push the current window title onto the stack.
+    /// Push the current window title onto the stack (`CSI 22 t`).
     PushTitle,
-    /// `CSI 23 t`: pop and restore the window title.
+    /// Pop and restore the window title (`CSI 23 t`).
     PopTitle,
 }
 
 impl From<OscCommand> for Command {
+    #[inline]
     fn from(value: OscCommand) -> Self {
         Self::Osc(value)
     }
 }
 
 impl From<WindowCommand> for Command {
+    #[inline]
     fn from(value: WindowCommand) -> Self {
         Self::Window(value)
     }
 }
 
 impl From<Move> for Command {
+    #[inline]
     fn from(value: Move) -> Self {
         Self::Move(value)
     }
 }
 
 impl From<Query> for Command {
+    #[inline]
     fn from(value: Query) -> Self {
         Self::Query(value)
     }
 }
 
 impl From<ColorCommand> for Command {
+    #[inline]
     fn from(value: ColorCommand) -> Self {
         Self::Osc(OscCommand::Color(value))
     }
