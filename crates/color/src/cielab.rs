@@ -2,25 +2,28 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! CIELAB with a D65 reference white.
+//!
+//! The white point uses the standard 2-degree observer.
 
 use color::{Chromaticity, ColorSpace, ColorSpaceLayout, OpaqueColor, Srgb, XyzD65};
 use vtty::{rgba_to_u32, u32_to_array};
 
-/// The X tristimulus of the CIE D65 white point (standard 2-degree observer).
+/// The X tristimulus of the CIE D65 white point.
 const XN: f32 = 0.95047;
-/// The Z tristimulus of the CIE D65 white point (standard 2-degree observer).
+/// The Z tristimulus of the CIE D65 white point.
 const ZN: f32 = 1.08883;
 
-/// The cube of the CIELAB knee, `(6/29)^3`: above it the companding is cubic.
+/// The cube of the CIELAB knee, `(6/29)^3`. Above it the companding is cubic.
 const DELTA3: f32 = 216.0 / 24389.0;
 /// The CIELAB knee, `6/29`.
 const DELTA: f32 = 6.0 / 29.0;
-/// Three times the knee squared, `3*(6/29)^2`: the linear segment's denominator.
+/// Three times the knee squared, `3*(6/29)^2`, the linear segment's
+/// denominator.
 const THREE_DELTA2: f32 = 3.0 * DELTA * DELTA;
 /// The linear segment's offset, `4/29`.
 const LINEAR_OFFSET: f32 = 4.0 / 29.0;
 
-/// The CIELAB (L\*a\*b\*) color space.
+/// The CIELAB color space, L\*a\*b\*.
 #[derive(Clone, Copy, Debug)]
 pub struct Cielab;
 

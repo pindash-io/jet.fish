@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! iTerm2 inline images protocol (`OSC 1337;File=...`), per the [iTerm2 images]
+//! iTerm2 inline images protocol, `OSC 1337;File=...`, per the [iTerm2 images]
 //! reference.
 //!
 //! ```notrust
@@ -22,47 +22,49 @@ use crate::{Image, ImageCtx};
 /// A parsed iTerm2 inline image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Iterm2Image {
-    /// The `name=` argument (a filename/key, informational).
+    /// The `name=` argument, a filename/key, informational.
     pub name: Option<CompactString>,
-    /// The display width (`width=`), if any.
+    /// The display width, the `width=` key, if any.
     pub width: Option<Resize>,
-    /// The display height (`height=`), if any.
+    /// The display height, the `height=` key, if any.
     pub height: Option<Resize>,
-    /// Whether to preserve the aspect ratio (`preserveAspectRatio=1`,
-    /// the default). `preserveAspectRatio=0` stretches.
+    /// Whether to preserve the aspect ratio, `preserveAspectRatio=1`, the
+    /// default. `preserveAspectRatio=0` stretches.
     pub preserve_aspect_ratio: bool,
-    /// The `WezTerm` extension: `doNotMoveCursor=1` leaves the cursor in place
-    /// (TUIs on the bottom row). Otherwise it moves right of the image.
+    /// The `WezTerm` extension, `doNotMoveCursor=1`, leaves the cursor in place
+    /// for TUIs on the bottom row. Otherwise it moves right of the image.
     pub do_not_move_cursor: bool,
-    /// The decoded file bytes (base64 to PNG/raw).
+    /// The decoded file bytes, base64 to `PNG`/raw.
     pub bytes: Vec<u8>,
 }
 
-/// An iTerm2 image size argument (`width=`/`height=`).
+/// An iTerm2 image size argument, `width=`/`height=`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resize {
-    /// Number of character cells (no unit).
+    /// Number of character cells, no unit.
     Cells(u32),
-    /// Number of pixels (`Npx`).
+    /// Number of pixels, `Npx`.
     Pixels(u32),
-    /// Percentage of the window (`N%`).
+    /// Percentage of the window, `N%`.
     Percent(u32),
-    /// Computed from the original image size (`auto` or omitted).
+    /// Computed from the original image size, `auto` or omitted.
     Auto,
 }
 
-/// Parses an `OSC 1337;File=...` parameter list. `None` when not `inline=1`
+/// Parses an `OSC 1337;File=...` body, the params after `1337`.
+///
+/// `None` when not `inline=1`
 /// or the base64 is invalid.
 #[must_use]
-pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {
-    let (first, rest) = match params {
+pub fn parse_iterm2(body: &[&[u8]]) -> Option<Iterm2Image> {
+    let (first, rest) = match body {
         // The first body param carries the `File=` prefix.
-        [b"1337", [b'F', b'i', b'l', b'e', b'=', first @ ..], rest @ ..] => (first, rest),
+        [[b'F', b'i', b'l', b'e', b'=', first @ ..], rest @ ..] => (first, rest),
         _ => return None,
     };
 
-    // Skip the key-value parse when no `inline=` key is present: the probe
-    // shape (name/size only) carries no image.
+    // Skip the key-value parse when no `inline=` key is present. The probe
+    // shape, name/size only, carries no image.
     if !first.starts_with(b"inline=") && !rest.iter().any(|p| p.starts_with(b"inline=")) {
         return None;
     }
@@ -90,7 +92,7 @@ pub fn parse_iterm2(params: &[&[u8]]) -> Option<Iterm2Image> {
         }
 
         match key {
-            // Defer the copy: the no-inline case returns below without
+            // Defer the copy. The no-inline case returns below without
             // ever using it.
             b"name" => name = CompactString::from_utf8(value).ok(),
             b"width" => width = parse_resize(value),
@@ -132,7 +134,7 @@ fn parse_resize(value: &[u8]) -> Option<Resize> {
 }
 
 /// Decodes an iTerm2 inline image payload to `(width, height, RGBA8)` with
-/// the configured backend, `simple` = PNG, else the `image` crate's features.
+/// the configured backend, `simple` = `PNG`, else the `image` crate's features.
 #[must_use]
 pub(crate) fn decode_iterm2(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     crate::decode_image(bytes)
@@ -158,9 +160,9 @@ mod tests {
 
     #[test]
     fn parses_inline_png() {
-        // "aaaa" base64-decodes to 3 bytes; PNG validity is the host's job.
-        let params: [&[u8]; 4] = [b"1337", b"File=name=hello.png", b"size=3", b"inline=1:AAAA"];
-        let img = parse_iterm2(&params).unwrap();
+        // "aaaa" base64-decodes to 3 bytes; `PNG` validity is the host's job.
+        let body: [&[u8]; 3] = [b"File=name=hello.png", b"size=3", b"inline=1:AAAA"];
+        let img = parse_iterm2(&body).unwrap();
         assert_eq!(img.name.as_deref(), Some("hello.png"));
         assert!(!img.do_not_move_cursor);
         assert!(img.preserve_aspect_ratio);
@@ -169,8 +171,8 @@ mod tests {
 
     #[test]
     fn single_parameter_form() {
-        let params: [&[u8]; 2] = [b"1337", b"File=inline=1:AAAA"];
-        let img = parse_iterm2(&params).unwrap();
+        let body: [&[u8]; 1] = [b"File=inline=1:AAAA"];
+        let img = parse_iterm2(&body).unwrap();
         assert_eq!(img.bytes, vec![0, 0, 0]);
     }
 
@@ -186,7 +188,7 @@ mod tests {
 
     #[test]
     fn rejects_non_inline() {
-        let params: [&[u8]; 2] = [b"1337", b"File=inline=0:AAAA"];
-        assert!(parse_iterm2(&params).is_none());
+        let body: [&[u8]; 1] = [b"File=inline=0:AAAA"];
+        assert!(parse_iterm2(&body).is_none());
     }
 }

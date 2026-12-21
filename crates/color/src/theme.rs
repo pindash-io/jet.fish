@@ -12,8 +12,8 @@ use super::palette::Palette;
 /// A foreground/background pair, generic over the color representation.
 ///
 /// `Colors<u32>` is a resolved pair of packed `0xRRGGBBAA`. `Colors<Option<u32>>`
-/// is an optional override (the selection highlight `OSC 17`/`OSC 19` and the
-/// themed defaults `OSC 10`/`OSC 11`), where `None` falls back to the engine
+/// is an optional override for the selection highlight `OSC 17`/`OSC 19` and
+/// the themed defaults `OSC 10`/`OSC 11`, where `None` falls back to the engine
 /// default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Colors<T> {
@@ -39,16 +39,16 @@ impl<T> Colors<T> {
 /// `SGR 39` foreground, `SGR 49` background, and the `OSC 12` cursor color.
 #[derive(Clone, Copy, Debug)]
 pub struct Defaults {
-    /// The default foreground (`SGR 39`).
+    /// The default foreground, set by `SGR 39`.
     pub fg: u32,
-    /// The default background (`SGR 49`).
+    /// The default background, set by `SGR 49`.
     pub bg: u32,
-    /// The default cursor color (`OSC 12`), defaults to [`Self::fg`].
+    /// The default cursor color, set by `OSC 12`. Falls back to [`Self::fg`].
     pub cursor: u32,
 }
 
 impl Default for Defaults {
-    /// Returns the power-on defaults (the engine theme, dark on cream).
+    /// Returns the power-on defaults, the dark-on-cream engine theme.
     ///
     /// The raw [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
     #[inline]
@@ -58,8 +58,10 @@ impl Default for Defaults {
     }
 }
 
-/// The shared color state (the baked palette, the three defaults,
-/// the selection highlight and the host-detected scheme).
+/// The shared color state.
+///
+/// Holds the baked palette, the three defaults, the selection highlight,
+/// and the host-detected scheme.
 ///
 /// # Examples
 ///
@@ -71,14 +73,14 @@ impl Default for Defaults {
 /// ```
 #[derive(Clone, Debug)]
 pub struct Theme {
-    /// The default palette (baked xterm-256 + defaults).
+    /// The default palette, the baked xterm-256 plus defaults.
     ///
-    /// Shared via `Arc`. Each buffer keeps an optional themed override
-    /// ([`Palette`]).
+    /// Shared via `Arc`. Each buffer keeps an optional themed [`Palette`]
+    /// override.
     pub palette: Arc<Palette>,
-    /// The three default colors (fg/bg/cursor), raw 0xRRGGBBAA.
+    /// The three default colors, fg, bg, and cursor, packed 0xRRGGBBAA.
     pub defaults: Defaults,
-    /// The selection highlight colors (`OSC 17` fg / `OSC 19` bg).
+    /// The selection highlight colors, `OSC 17` fg and `OSC 19` bg.
     pub highlight: Colors<Option<u32>>,
     /// The host-reported color scheme.
     ///
@@ -131,7 +133,7 @@ impl Theme {
     }
 }
 
-/// Returns the effective color scheme (`1` dark, `2` light).
+/// Returns the effective color scheme, `1` dark and `2` light.
 ///
 /// Host-reported when set, else derived from the default
 /// background's relative luminance.
@@ -141,10 +143,10 @@ pub const fn color_scheme(detected: Option<u8>, default_bg: u32) -> u8 {
         Some(scheme) => scheme,
         None => {
             let [r, g, b] = u32_to_array(default_bg);
-            // sRGB relative luminance (Rec. 709 weights) scaled by 10000: integer
-            // arithmetic avoids the float division.
+            // sRGB relative luminance, Rec. 709 weights, scaled by 10000 so
+            // integer arithmetic avoids the float division.
             let lum = 2126 * r as u32 + 7152 * g as u32 + 722 * b as u32;
-            // Half the max scaled luminance (~0.5): dark below, light above.
+            // Half the max scaled luminance, about 0.5. Dark below, light above.
             if lum < 1_280_000 { 1 } else { 2 }
         }
     }

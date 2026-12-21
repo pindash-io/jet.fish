@@ -1,9 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `SGR` (`CSI ... m`) apply driver and palette resolution.
+//! `SGR`, `CSI ... m` apply driver and palette resolution.
 //!
-//! The raw [`Sgr`] type and its parsers live in `vtty`; this keeps the
+//! The raw [`Sgr`] type and its parsers live in `vtty`. This keeps the
 //! screen-specific apply driver.
 
 use jetfish_color::Palette;
@@ -47,8 +47,8 @@ pub fn resolve_spec(palette: &mut Palette, spec: ColorSpec, default: ColorId) ->
 /// Resolves the ANSI/256-color arms without touching the palette.
 ///
 /// So the hot color-`SGR` path skips the `palette_mut()` materialize + `Arc`
-/// clone. Callers route `ColorSpec::Rgb` to the palette themselves
-/// ([`resolve_spec`]).
+/// clone. Callers route `ColorSpec::Rgb` to the palette themselves,
+/// [`resolve_spec`].
 #[must_use]
 #[inline]
 pub fn resolve_color(spec: ColorSpec, default: ColorId) -> ColorId {

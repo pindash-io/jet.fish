@@ -19,13 +19,13 @@
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Padding {
-    /// The top padding (logical px).
+    /// The top padding in logical pixels.
     pub top: f32,
-    /// The right padding (logical px).
+    /// The right padding in logical pixels.
     pub right: f32,
-    /// The bottom padding (logical px).
+    /// The bottom padding in logical pixels.
     pub bottom: f32,
-    /// The left padding (logical px).
+    /// The left padding in logical pixels.
     pub left: f32,
 }
 

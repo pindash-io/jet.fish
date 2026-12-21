@@ -30,7 +30,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 ///
 /// Unicode classifies these as `Other`/`Extend`/`SpacingMark`, but they form
 /// one visual syllable with the preceding consonant. The rule is
-/// property-driven: `Gcb::Extend`/`SpacingMark`, the postposed
+/// property-driven. `Gcb::Extend`/`SpacingMark`, the postposed
 /// [`Insc`] values, and the Lao `ອ`/`ຽ` override.
 #[must_use]
 #[inline]
@@ -47,7 +47,7 @@ pub fn joins_preceding_base(c: char) -> bool {
 /// syllable.  Lao `ເ ແ ໂ ໃ ໄ`, Khmer `្`, coeng, Myanmar `ေ`/`္`, Sinhala `්`
 /// and Malayalam `്` all draw the following consonant as a subscript or
 /// ligature, which is why the cluster has to start here rather than after it.
-/// The rule is property-driven: [`Insc::Virama`], virama, coeng/stacker,
+/// The rule is property-driven. [`Insc::Virama`], virama, coeng/stacker,
 /// preceding-repha, plus the preposed vowels.
 #[must_use]
 #[inline]
@@ -71,8 +71,8 @@ pub fn grapheme_start(text: &str, byte: usize) -> usize {
             return byte;
         }
     }
-    // Otherwise walk back to the base, treating a base preceded by a coeng
-    // , `ខ្` + `ញ` or preposed vowel, `ແ` + `ກ` as part of the same cluster.
+    // Otherwise walk back to the base, treating a base preceded by a coeng,
+    // `ខ្` + `ញ` or preposed vowel, `ແ` + `ກ` as part of the same cluster.
     let mut start = byte;
     for (i, c) in text.char_indices().rev() {
         if i >= byte {
@@ -168,7 +168,7 @@ pub(crate) fn row_cell_char(text: &str, col: usize) -> Option<char> {
     None
 }
 
-/// Returns the DECRQCRA, `CSI ... * y` rectangle checksum.
+/// Returns the `DECRQCRA`, `CSI ... * y` rectangle checksum.
 ///
 /// Sum of every cell's codepoint, blank or past-end cells count as 32,
 /// masked to 16

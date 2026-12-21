@@ -1,12 +1,22 @@
 [package]
 name = "jetfish_engine"
-description = "Rendering contract: TextEngine facets, ScreenBackend factory, tuning."
+description = "Rendering contract a host implements."
 keywords = ["rendering", "terminal"]
 categories = ["graphics"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["std"]
+# The spawn backend (`ScreenBackend`) and the `OSC 7` cwd. Disable for a
+# `no_std` + `alloc` build of the pure rendering contract.
+std = []
 
 [dependencies]
 jetfish_protocol.workspace = true

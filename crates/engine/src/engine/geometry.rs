@@ -3,50 +3,39 @@
 
 //! Geometry facet.
 //!
-//! Scroll extent, grid size, resize, viewport mapping.
+//! Scroll extent, grid size, resize, viewport and scroll-anchor mapping.
 
 use glam::{U16Vec2, UVec2, Vec2};
-
 use jetfish_geometry::ScrollAnchor;
+use jetfish_protocol::CellPoint;
 
 use super::Rendering;
 
-/// Scroll extent, grid size, resize, and viewport mapping.
+/// A facet that reports the scroll extent and grid size.
+///
+/// Maps a viewport point to a cell and a cell to a reflow-invariant anchor.
 pub trait Geometry: Rendering {
-    /// Total scrollable height.
+    /// Returns the total scrollable height.
     fn full_height(&self) -> f32 {
         0.0
     }
 
-    /// The raw buffer height (every line, including trailing blanks) for the
-    /// bottom-anchor `content_overflows` flag.
+    /// Returns the raw buffer height.
+    ///
+    /// Every line, including trailing blanks, for the bottom-anchor
+    /// `content_overflows` flag.
     fn raw_full_height(&self) -> f32 {
         self.full_height()
     }
 
-    /// Whether the alternate buffer is active.
-    fn is_alt(&self) -> bool {
-        false
-    }
-
-    /// Whether a main-screen TUI (DEC 2026 synchronized) is active.
-    fn is_main_tui(&self) -> bool {
-        false
-    }
-
-    /// Whether a TUI just exited and the anchor is held so the shell's
-    /// prompt redraw doesn't re-anchor the content down.
-    fn post_tui(&self) -> bool {
-        false
-    }
-
-    /// The cursor's absolute row across the full scrollback (archived +
-    /// in-buffer), in cell units.
+    /// Returns the cursor's absolute row across the full scrollback.
+    ///
+    /// Archived + in-buffer, in cell units.
     fn cursor_abs_row(&self) -> f32 {
         0.0
     }
 
-    /// Preferred viewport size.
+    /// Returns the preferred viewport size.
     fn preferred_size(&self) -> UVec2 {
         UVec2::ZERO
     }
@@ -54,7 +43,7 @@ pub trait Geometry: Rendering {
     /// Handles a window resize.
     fn resize(&mut self, _size: Vec2) {}
 
-    /// The scroll anchor during a resize.
+    /// Scrolls anchor during a resize.
     fn resize_anchor(&self) -> ScrollAnchor {
         ScrollAnchor::Auto
     }
@@ -67,13 +56,31 @@ pub trait Geometry: Rendering {
         cell.saturating_add(U16Vec2::new(0, scroll_lines))
     }
 
-    /// The cursor's cell.
+    /// Returns the cursor's cell.
     fn cursor_cell(&self) -> U16Vec2 {
         U16Vec2::ZERO
     }
 
-    /// The cursor's width in cells.
+    /// Returns the cursor's width in cells.
     fn cursor_width(&self) -> u16 {
         1
+    }
+
+    /// Returns the absolute line at the viewport top.
+    ///
+    /// Anchors a drag selection to content so the highlight follows the text
+    /// on scroll.
+    fn viewport_start_line(&self, _scroll_px: f32) -> usize {
+        0
+    }
+
+    /// Maps a physical cell to a reflow-invariant logical anchor.
+    fn logical_anchor(&self, cell: CellPoint) -> (u32, usize) {
+        (cell.col as u32, cell.line)
+    }
+
+    /// Maps a logical anchor to a physical cell.
+    fn physical_anchor(&self, logical: (u32, usize)) -> CellPoint {
+        CellPoint { col: logical.0 as u16, line: logical.1 }
     }
 }

@@ -32,8 +32,8 @@ pub const fn is_preposed_vowel(c: char) -> bool {
 
 /// How a char joins its base.
 ///
-/// For chars whose `InSC` disagrees with the terminal's visual syllable
-/// , script-specific overrides.
+/// For chars whose `InSC` disagrees with the terminal's visual syllable,
+/// script-specific overrides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IndicJoin {
     /// Not an override.

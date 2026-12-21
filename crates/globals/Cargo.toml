@@ -1,12 +1,27 @@
 [package]
 name = "jetfish_globals"
-description = "Process-wide runtime flags: blink/resize phases, bold-is-bright."
+description = "Process-wide runtime flags and shared primitives."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+keywords = ["terminal", "runtime", "flags"]
+categories = ["command-line-interface"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["std"]
+# The host-bound surface: env-var overrides, the runtime knobs (debounce, line
+# height, scrollback), and the `Mutex` lock helper. Disable for a pure `no_std`
+# build of the atomics (blink and bold).
+std = ["dep:jetfish_geometry", "dep:jetfish_protocol"]
 
 [dependencies]
+jetfish_geometry = { workspace = true, optional = true }
+jetfish_protocol = { workspace = true, optional = true }
 
 [lints]
 workspace = true

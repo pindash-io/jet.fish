@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Pluggable DCS/APC image-protocol parsers (Sixel, kitty, custom), offered in
+//! Pluggable `DCS`/APC image-protocol parsers, Sixel, kitty, and custom, offered in
 //! order with the first recognizer winning. See [`crate::sixel`],
 //! [`crate::kitty`].
 
@@ -12,8 +12,8 @@ use core::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{USizeVec2, UVec2, Vec2};
 
-/// Returns the next decoded-image version: a monotonic stamp the host uses as
-/// a cheap change detector (same id + same version => same pixels).
+/// Returns the next decoded-image version, a monotonic stamp the host uses as
+/// a cheap change detector, same id + same version => same pixels.
 #[must_use]
 #[inline]
 fn next_version() -> u64 {
@@ -21,13 +21,13 @@ fn next_version() -> u64 {
     IMAGE_VERSION.fetch_add(1, Ordering::Relaxed)
 }
 
-/// The DCS/APC image-protocol parser (Sixel, kitty graphics, or custom).
+/// The `DCS`/APC image-protocol parser, Sixel, kitty graphics, or custom.
 pub trait ImageParser: 'static {
-    /// Tries to decode a buffered payload. `final_byte` is `q` (`DCS q`: Sixel
-    /// or legacy kitty) or `G` (`APC _G`: modern kitty).
+    /// Tries to decode a buffered payload. `final_byte` is `q` for Sixel or
+    /// legacy kitty, or `G` for modern kitty.
     fn parse(&mut self, payload: &[u8], final_byte: u8, ctx: ImageCtx) -> ParseOutcome;
 
-    /// Drops protocol state (stored images, chunk buffer) on `ED` / full reset.
+    /// Drops protocol state, stored images and the chunk buffer, on `ED` / full reset.
     fn clear(&mut self) {}
 
     /// Materializes a `U=1` virtual placement for a `U+10EEEE` placeholder
@@ -41,38 +41,38 @@ pub trait ImageParser: 'static {
         None
     }
 
-    /// Returns the matching `U=1` virtual placement (geometry only), used
+    /// Returns the matching `U=1` virtual placement, geometry only, used
     /// to re-anchor/re-scale a placed image when a resize re-sends `a=p`.
     fn virtual_placement(&self, _image_id: u32, _placement_id: u32) -> Option<VirtualPlacement> {
         None
     }
 }
 
-/// A decoded terminal image (Sixel / kitty / iTerm2).
+/// A decoded terminal image, Sixel / kitty / iTerm2.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
     /// The protocol that produced the image. The host
     /// scales Sixel pixels
-    /// at 6-per-cell but renders kitty/iTerm2 pixels 1:1 in device pixels.
+    /// at 6-per-cell but renders kitty/iTerm2 pixels `1:1` in device pixels.
     pub kind: ImageKind,
-    /// The kitty image id (`i=`); Sixel/iTerm2 use 0.
+    /// The kitty image id, the `i=` key. Sixel/iTerm2 use 0.
     pub id: u32,
     /// The monotonic version, bumped per decode.
     pub version: u64,
     /// The anchor position, `.x` = 0-based cell column, `.y` = full-text line.
     /// the viewport row is `anchor.y - screen_start()` at render time.
     pub anchor: USizeVec2,
-    /// The display size in cells (`c=`/`r=`): 0 means the pixel size.
+    /// The display size in cells, the `c=`/`r=` keys, 0 means the pixel size.
     pub cell_size: UVec2,
     /// The size in pixels.
     pub size: UVec2,
-    /// The pixel offset within the starting cell (`X=`/`Y=`, kitty).
+    /// The pixel offset within the starting cell, `X=`/`Y=`, kitty.
     pub cell_offset: UVec2,
-    /// The z-index (`z=`): negative draws the image under the text.
+    /// The z-index, the `z=` key. Negative draws the image under the text.
     pub z_index: i32,
-    /// The pixel aspect ratio (`Pan:Pad`): Sixel default 2:1, kitty 1:1.
+    /// The pixel aspect ratio, `Pan:Pad`. Sixel default `2:1`, kitty `1:1`.
     pub aspect: UVec2,
-    /// The rGBA pixels (`width x height x 4` bytes). Sixel is opaque (alpha=255).
+    /// The rGBA pixels, `width x height x 4` bytes. Sixel is opaque, alpha 255.
     /// kitty/iTerm2 carry their source alpha for transparent backgrounds.
     pub pixels: Arc<[u8]>,
 }
@@ -82,9 +82,9 @@ pub struct Image {
 pub enum ImageKind {
     /// DEC Sixel, pixels are 6-per-cell vertically, aspect-corrected.
     Sixel,
-    /// Kitty graphics, pixels are 1:1 device pixels.
+    /// Kitty graphics, pixels are `1:1` device pixels.
     Kitty,
-    /// iTerm2 inline images, 1:1 device pixels, like kitty.
+    /// iTerm2 inline images, `1:1` device pixels, like kitty.
     Iterm2,
 }
 
@@ -94,15 +94,15 @@ pub enum ImageKind {
 /// the matching ids is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VirtualPlacement {
-    /// The kitty image id (`i=`) of the transmitted image to draw.
+    /// The kitty image id, the `i=` key, of the transmitted image to draw.
     pub image_id: u32,
-    /// The display box in cells (`c=`/`r=`).
+    /// The display box in cells, the `c=`/`r=` keys.
     ///
     /// Image is aspect-fitted into it.
     pub cell_size: UVec2,
-    /// The pixel offset within the starting cell (`X=`/`Y=`).
+    /// The pixel offset within the starting cell, `X=`/`Y=`.
     pub cell_offset: UVec2,
-    /// The z-index (`z=`): negative draws under the text.
+    /// The z-index, the `z=` key. Negative draws under the text.
     pub z_index: i32,
 }
 
@@ -150,7 +150,7 @@ impl Image {
         Self { id, anchor, cell_size, size, cell_offset, z_index, pixels, ..Self::default() }
     }
 
-    /// Creates a decoded iTerm2 image (1:1 pixels, no id or cell offset).
+    /// Creates a decoded iTerm2 image, `1:1` pixels, no id or cell offset.
     #[must_use]
     pub fn new_with_iterm2(anchor: USizeVec2, size: UVec2, pixels: Arc<[u8]>) -> Self {
         Self { kind: ImageKind::Iterm2, anchor, size, pixels, ..Self::default() }
@@ -158,8 +158,8 @@ impl Image {
 
     /// Returns the physical pixels per source pixel.
     ///
-    /// Sixel is aspect-corrected (`Pan:Pad`, default 2:1), kitty
-    /// and iTerm2 are 1:1.
+    /// Sixel is aspect-corrected, `Pan:Pad`, default `2:1`, kitty
+    /// and iTerm2 are `1:1`.
     #[must_use]
     #[inline]
     pub fn pixel_scale(&self) -> Vec2 {
@@ -188,7 +188,7 @@ impl Image {
         natural * scale
     }
 
-    /// Returns the display size in cells, rounded up (viewport culling).
+    /// Returns the display size in cells, rounded up, for viewport culling.
     #[must_use]
     #[inline]
     pub fn cell_extent(&self, cell: Vec2) -> UVec2 {
@@ -224,30 +224,29 @@ impl Image {
 pub struct ImageCtx {
     /// The 1-based cursor column.
     pub cursor_col: usize,
-    /// The 1-based cursor row (viewport-relative).
+    /// The 1-based cursor row, viewport-relative.
     pub cursor_row: usize,
-    /// The full-text line (0-based) the viewport top is anchored to.
+    /// The full-text line, 0-based, the viewport top is anchored to.
     pub screen_start: usize,
 }
 
 /// The side effects a parser asks the terminal to apply.
 #[derive(Debug, Default)]
 pub struct ParsedImage {
-    /// The image to place (cropped + positioned), if any.
+    /// The image to place, cropped and positioned, if any.
     pub image: Option<Image>,
-    /// The protocol reply to write to the PTY (e.g. a kitty acknowledgement).
+    /// The protocol reply to write to the PTY, e.g. a kitty acknowledgement.
     pub reply: Option<Vec<u8>>,
     /// The advance-cursor flag, which advances the cursor past the placed
-    /// image (kitty `C=0` default).
+    /// image, kitty `C=0` default.
     pub advance_cursor: bool,
-    /// The clear-image flag, which clears every displayed image (kitty
-    /// `a=d` with `d=a`/`d=A`).
+    /// The clear-image flag, which clears every displayed image, kitty `a=d` with
+    /// `d=a`/`d=A`.
     pub clear_image: bool,
-    /// The id of the image to delete (kitty `a=d` with `d=i`/`d=I`).
+    /// The id of the image to delete, kitty `a=d` with `d=i`/`d=I`.
     pub delete_id: Option<u32>,
-    /// The id of the stored image data to delete
-    /// (kitty `a=d` with `d=I`,
-    /// freeing the upload cache so a later re-place fails).
+    /// The id of the stored image data to delete, kitty `a=d` with `d=I`, freeing
+    /// the upload cache so a later re-place fails.
     pub delete_image_id: Option<u32>,
 }
 
@@ -256,7 +255,7 @@ pub struct ParsedImage {
 pub enum ParseOutcome {
     /// Not this protocol, try the next parser.
     Skip,
-    /// Recognized with no side effects (e.g. a buffered `m=1` chunk).
+    /// Recognized with no side effects, e.g. a buffered `m=1` chunk.
     Consumed,
     /// Recognized, applies [`ParsedImage`].
     Handled(ParsedImage),
@@ -325,7 +324,7 @@ impl ImageParsers {
         None
     }
 
-    /// Returns the matching `U=1` virtual placement (geometry only),
+    /// Returns the matching `U=1` virtual placement, geometry only,
     /// for re-anchoring and re-scaling an already-placed image in place.
     #[must_use]
     #[inline]
@@ -345,7 +344,7 @@ mod tests {
 
     use super::*;
 
-    /// A user-defined protocol that just echoes a fixed 1x1 image.
+    /// A user-defined protocol that just echoes a fixed `1x1` image.
     #[derive(Default)]
     struct CustomParser;
 

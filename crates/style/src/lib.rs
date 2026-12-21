@@ -3,12 +3,12 @@
 
 //! `SGR` text attributes and color resolution.
 //!
-//! Provides pen and span styles, `DECCARA` rectangle flags, and SGR color
+//! Provides pen and span styles, `DECCARA` rectangle flags, and `SGR` color
 //! resolution.
 //!
 //! # Examples
 //!
-//! [`Attrs`] is a packed pen; each `with_*` builder returns a new pen:
+//! [`Attrs`] is a packed pen. Each `with_*` builder returns a new pen:
 //!
 //! ```
 //! use jetfish_style::Attrs;

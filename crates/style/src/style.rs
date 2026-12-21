@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The raw `SGR` state (fg/bg/flags/underline).
+//! The raw `SGR` state, fg, bg, flags, and underline.
 
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, UnderlineStyle};
 
@@ -21,11 +21,11 @@ pub struct Style {
     pub fg: ColorId,
     /// The background palette id.
     pub bg: ColorId,
-    /// The style flags (bold / underline / inverse / blink / ...).
+    /// The style flags, bold, underline, inverse, blink, and more.
     pub flags: SgrFlags,
     /// `SGR 4`:0..5 underline style.
     pub underline_style: UnderlineStyle,
-    /// `SGR 58` underline color id (`None` = use the foreground).
+    /// `SGR 58` underline color id. `None` uses the foreground.
     pub underline_color: Option<ColorId>,
 }
 
@@ -49,7 +49,7 @@ impl Style {
         Self { fg, bg, flags, underline_style, underline_color }
     }
 
-    /// Builds a color-only view (fg/bg/flags).
+    /// Builds a color-only view, fg, bg, and flags.
     ///
     /// The underline fields are defaulted.
     #[must_use]

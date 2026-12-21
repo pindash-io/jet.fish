@@ -3,7 +3,7 @@
 
 //! Dispatch shims from [`Perform`] to [`Apply`].
 //!
-//! `CSI`/`ESC`/`OSC` are screen-agnostic; print and DCS stay screen-specific.
+//! `CSI`/`ESC`/`OSC` are screen-agnostic. Print and `DCS` stay screen-specific.
 
 use alloc::vec::Vec;
 
@@ -11,20 +11,6 @@ use jetfish_geometry::CursorPos;
 
 use crate::command::{Command, Csi, CsiCtx, Esc, Move, Osc, Osc52, Query};
 use crate::commands::Apply;
-
-/// A 1-based `CSI` param, decoded 0-based (the default 1 maps to 0).
-#[inline]
-#[must_use]
-pub fn csi_param_0(params: &[i32], idx: usize) -> usize {
-    params.get(idx).copied().unwrap_or(1).max(1) as usize - 1
-}
-
-/// A 1-based `CSI` param, decoded 1-based (the default is 1).
-#[inline]
-#[must_use]
-pub fn csi_param_1(params: &[i32], idx: usize) -> usize {
-    params.get(idx).copied().unwrap_or(1).max(1) as usize
-}
 
 /// A single escape-sequence family's worth of the [`vtty::Perform`] surface.
 pub trait Handler<S: Apply + ?Sized> {
@@ -37,22 +23,22 @@ pub trait Handler<S: Apply + ?Sized> {
     /// C0 control byte.
     fn execute(&mut self, _s: &mut S, _b: u8) {}
 
-    /// `CSI` sequence (`ESC [ ... final`).
+    /// `CSI` sequence, `ESC [ ... final`.
     fn csi(&mut self, _s: &mut S, _params: &[i32], _sep: u16, _ints: &[u8], _final_byte: u8) {}
 
-    /// `ESC` sequence (`ESC ... final`).
+    /// `ESC` sequence, `ESC ... final`.
     fn esc(&mut self, _s: &mut S, _ints: &[u8], _byte: u8) {}
 
-    /// DCS sequence began (`ESC P ...`).
+    /// `DCS` sequence began, `ESC P ...`.
     fn dcs_hook(&mut self, _s: &mut S, _params: &[i32], _ints: &[u8], _final_byte: u8) {}
 
-    /// One DCS payload byte.
+    /// One `DCS` payload byte.
     fn dcs_put(&mut self, _s: &mut S, _byte: u8) {}
 
-    /// DCS sequence ended (`st`).
+    /// `DCS` sequence ended, `st`.
     fn dcs_unhook(&mut self, _s: &mut S) {}
 
-    /// `OSC` sequence ended (`ESC ] ... BEL`/`st`).
+    /// `OSC` sequence ended, `ESC ] ... BEL` or `st`.
     fn osc(&mut self, _s: &mut S, _params: &[&[u8]], _bell: bool) {}
 }
 
@@ -95,7 +81,21 @@ impl<S: Apply + ?Sized> Handler<S> for OscHandler {
     }
 }
 
-/// Decodes and applies an `OSC` (`ESC ]`) command.
+/// A 1-based `CSI` param, decoded 1-based, the default is 1.
+#[must_use]
+#[inline]
+pub fn csi_param_1(params: &[i32], idx: usize) -> usize {
+    params.get(idx).copied().unwrap_or(1).max(1) as usize
+}
+
+/// A 1-based `CSI` param, decoded 0-based, the default 1 maps to 0.
+#[must_use]
+#[inline]
+pub fn csi_param_0(params: &[i32], idx: usize) -> usize {
+    csi_param_1(params, idx) - 1
+}
+
+/// Decodes and applies an `OSC`, `ESC ]` command.
 ///
 /// Uses the given clipboard policy.
 #[inline]
@@ -106,7 +106,7 @@ pub fn dispatch_osc<S: Apply + ?Sized>(s: &mut S, params: &[&[u8]], osc52: Osc52
     s.apply(cmd);
 }
 
-/// Decodes and applies an `ESC` (`ESC x`) command.
+/// Decodes and applies an `ESC`, `ESC x` command.
 #[inline]
 pub fn dispatch_esc<S: Apply + ?Sized>(s: &mut S, ints: &[u8], byte: u8) {
     let Some(cmd) = Esc::parse(ints, byte) else {
@@ -115,7 +115,7 @@ pub fn dispatch_esc<S: Apply + ?Sized>(s: &mut S, ints: &[u8], byte: u8) {
     s.apply(cmd);
 }
 
-/// Decodes and applies a `CSI` (`ESC [`) command against the given [`CsiCtx`].
+/// Decodes and applies a `CSI`, `ESC [` command against the given [`CsiCtx`].
 #[inline]
 pub fn dispatch_csi<S: Apply + ?Sized>(
     s: &mut S,
@@ -127,10 +127,10 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
 ) {
     let first = params.first().copied();
 
-    // Direct relative motion: `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr/hpb/vpb
+    // Direct relative motion, `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr/hpb/vpb
     // spellings. Takes the 24-byte `Move`, not the whole `Command`. An
-    // intermediate changes the meaning (`CSI 1 sp A` is sr, `CSI 1 sp k` is
-    // SCP), so this only covers the bare final byte.
+    // intermediate changes the meaning, `CSI 1 sp A` is sr, `CSI 1 sp k` is `SCP`,
+    // so this only covers the bare final byte.
     if ints.is_empty() {
         let n = csi_param_1(params, 0);
         match final_byte {
@@ -154,7 +154,7 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
         }
     }
 
-    // Direct erase: `CSI Ps J` / `CSI Ps K` and their `?` selective forms.
+    // Direct erase, `CSI Ps J` / `CSI Ps K` and their `?` selective forms.
     if matches!(final_byte, b'J' | b'K') {
         let bare = ints.is_empty();
         let selective = ints == *b"?";
@@ -164,7 +164,7 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
         }
     }
 
-    // Direct single mode: `CSI Ps h` / `CSI Ps l`, including `?2026h`.
+    // Direct single mode, `CSI Ps h` / `CSI Ps l`, including `?2026h`.
     if matches!(final_byte, b'h' | b'l') && ints.len() <= 1 {
         let private = ints == *b"?";
         if (private || ints.is_empty())
@@ -177,13 +177,13 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
     }
 
     match final_byte {
-        // Direct `SGR`: plain `m` dominates full-screen TUIs.
+        // Direct `SGR`, plain `m` dominates full-screen TUIs.
         // And not `>4m` / `?4m` are the only `m` forms that need the full parse.
         b'm' if !(matches!(ints.first(), Some(b'>' | b'?')) && first.unwrap_or(0) == 4) => {
             s.apply_sgr(params, sep);
             return;
         }
-        // Direct `CUP` (`CSI r ; c H` / `f`): skips the `Command::Move`
+        // Direct `CUP`, `CSI r ; c H` or `f`, skips the `Command::Move`
         // round-trip, and the `DECOM` normalization matches `Csi::parse`.
         b'H' | b'f' => {
             let mut pos = CursorPos::new(csi_param_0(params, 1), csi_param_0(params, 0));
@@ -202,10 +202,10 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
     s.apply(cmd);
 }
 
-/// Classifies a DCS/APC hook as a query.
+/// Classifies a `DCS`/APC hook as a query.
 ///
-/// `Some(true)` for XTGETTCAP (`DCS + q`, hex payload), `Some(false)` for
-/// DECRQSS (`DCS $ q`), `None` otherwise.
+/// `Some(true)` for `XTGETTCAP`, `DCS + q`, hex payload, `Some(false)` for
+/// `DECRQSS`, `DCS $ q`, `None` otherwise.
 #[must_use]
 #[inline]
 pub fn dcs_query_kind(ints: &[u8], final_byte: u8) -> Option<bool> {
@@ -213,7 +213,7 @@ pub fn dcs_query_kind(ints: &[u8], final_byte: u8) -> Option<bool> {
         .then(|| ints.contains(&b'+'))
 }
 
-/// Decodes a buffered DECRQSS / XTGETTCAP payload and apply the query.
+/// Decodes a buffered `DECRQSS` / `XTGETTCAP` payload and apply the query.
 #[inline]
 pub fn apply_dcs_query<S: Apply + ?Sized>(s: &mut S, payload: Vec<u8>, hex: bool) {
     let query = if hex {

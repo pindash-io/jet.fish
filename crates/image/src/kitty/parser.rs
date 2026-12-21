@@ -17,7 +17,7 @@ use super::meta::{KittyImage, KittyMeta};
 use crate::MAX_IMAGE_PAYLOAD;
 use crate::parser::{Image, ImageCtx, ImageParser, ParseOutcome, ParsedImage, VirtualPlacement};
 
-/// A kitty graphics parser (`DCS q` legacy / `APC _G` modern).
+/// A kitty graphics parser, `DCS q` legacy / `APC _G` modern.
 ///
 /// Stored images and the `m=` chunk-reassembly buffer.
 #[derive(Default, Debug)]
@@ -26,7 +26,7 @@ pub struct KittyParser {
     order: VecDeque<u32>,
     stored_bytes: usize,
     pending: Option<(KittyMeta, Vec<u8>)>,
-    /// The `a=p,U=1` virtual placements, keyed by placement id (`p=`).
+    /// The `a=p,U=1` virtual placements, keyed by placement id, `p=`.
     virtual_placements: HashMap<u32, VirtualPlacement>,
     /// The most recent placement id per image id.
     latest_placements: HashMap<u32, u32>,
@@ -63,8 +63,8 @@ impl KittyParser {
         })
     }
 
-    /// Returns the handled outcome placing one image (cursor advance is
-    /// the kitty `C=0` default, gated on a declared cell size).
+    /// Returns the handled outcome placing one image, cursor advance is the kitty
+    /// `C=0` default, gated on a declared cell size.
     fn image_handled(&self, meta: &KittyMeta, image: Image) -> ParseOutcome {
         ParseOutcome::Handled(ParsedImage {
             image: Some(image),
@@ -77,7 +77,7 @@ impl KittyParser {
     /// Stores, place, or probe depending on the transmission action.
     fn place(&mut self, meta: KittyMeta, base64: Vec<u8>, ctx: ImageCtx) -> ParseOutcome {
         match meta.action {
-            // Transmit only: store the still-base64 payload, no display.
+            // Transmit only stores the still-base64 payload, no display.
             // Decode is deferred to `p`/`P`/`materialize`.
             't' => {
                 self.cache_insert(meta.clone(), base64);
@@ -113,13 +113,13 @@ impl KittyParser {
                     None => self.ack_handled(&meta, false),
                 }
             }
-            // Capability query: reply ok for a supported medium + format.
+            // Capability query replies ok for a supported medium + format.
             'q' => {
                 let ok =
                     matches!(meta.medium, 'd' | 'f' | 't') && matches!(meta.format, 24 | 32 | 100);
                 self.ack_handled(&meta, ok)
             }
-            // Delete (`a=d`): lowercase removes placements only, uppercase also frees
+            // Delete, `a=d`, lowercase removes placements only, uppercase also frees
             // the image data.
             'd' => {
                 let free_images = meta.delete_spec.is_ascii_uppercase();
@@ -200,8 +200,8 @@ impl KittyParser {
         ))
     }
 
-    /// Builds the kitty acknowledgement (`Gi=<id>[,p=<pid>];ok|enoent`)
-    /// `q` gates it: 0 = noisy, 1 = errors only, 2 = silent. Id 0 never acks.
+    /// Builds the kitty acknowledgement, `Gi=<id>[,p=<pid>];ok|enoent`
+    /// `q` gates it. 0 = noisy, 1 = errors only, 2 = silent. Id 0 never acks.
     fn ack(&self, meta: &KittyMeta, ok: bool) -> Vec<u8> {
         if meta.id == 0 || meta.quiet == 2 || (ok && meta.quiet == 1) {
             return Vec::new();
@@ -226,12 +226,10 @@ impl ImageParser for KittyParser {
         if final_byte != b'G' && !(final_byte == b'q' && payload.contains(&b'=')) {
             return ParseOutcome::Skip;
         }
-        let Some((header, data)) = payload.split_once(|&b| b == b';') else {
-            return ParseOutcome::Skip;
-        };
+        let (header, data) = payload.split_once(|&b| b == b';').unwrap_or((payload, &[]));
         let meta = KittyMeta::new(header);
         if meta.more {
-            // `m=1`: append the chunk's base64; the start chunk's header is
+            // `m=1` appends the chunk's base64. The start chunk's header is
             // authoritative, and the buffer is capped across payloads.
             match &mut self.pending {
                 Some((_, base64))
@@ -244,7 +242,7 @@ impl ImageParser for KittyParser {
             }
             return ParseOutcome::Consumed;
         }
-        // `m=0`/absent: the final (or only) chunk, so reassemble and decode.
+        // `m=0`/absent is the final or only chunk, so reassemble and decode.
         let (meta, mut base64) = self.pending.take().unwrap_or((meta, Vec::new()));
         base64.extend_from_slice(data);
         self.place(meta, base64, ctx)

@@ -1,40 +1,42 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Decoded image (Sixel / kitty / iTerm2) in screen coordinates.
+//! Decoded image, Sixel / kitty / iTerm2 in screen coordinates.
 
-use std::hash::{Hash, Hasher};
-use std::sync::Arc;
+use alloc::sync::Arc;
+use core::hash::{Hash, Hasher};
 
-/// A decoded image in screen coordinates. Lives in its own texture, not the
-/// glyph atlas (cleared on font-size switches).
+/// A decoded image in screen coordinates.  Lives in its own texture, not the
+/// glyph atlas, cleared on font-size switches.
 #[derive(Clone, Debug)]
 pub struct ImageQuad {
-    /// Image id (kitty `i=`; Sixel/iTerm2 use 0).
+    /// The image id, kitty `i=`. Sixel/iTerm2 use 0.
     pub id: u32,
-    /// Top-left X, logical px.
+    /// The top-left X, physical px.
     pub x: f32,
-    /// Top-left Y, logical px.
+    /// The top-left Y, physical px.
     pub y: f32,
-    /// Width, logical px.
+    /// The width, physical px.
     pub w: f32,
-    /// Height, logical px.
+    /// The height, physical px.
     pub h: f32,
-    /// Pixel width.
+    /// The pixel width.
     pub width: u32,
-    /// Pixel height.
+    /// The pixel height.
     pub height: u32,
-    /// Monotonic decode version, bumped per image content.
+    /// The monotonic decode version, bumped per image content.
     pub version: u64,
-    /// z-index; negative draws under the text.
+    /// The z-index. Negative draws under the text.
     pub z_index: i32,
-    /// RGBA pixels, `width × height × 4` bytes.
+    /// The `RGBA` pixels, `width x height x 4` bytes.
     pub pixels: Arc<[u8]>,
 }
 
 impl ImageQuad {
-    /// Hash a list by identity and position, the key the upload cache compares.
-    /// Content is the decode `version`, so the pixel bytes are never read.
+    /// Hashes a list by identity and position.
+    ///
+    /// The key the upload cache compares. Content is the decode `version`, so
+    /// the pixel bytes are never read.
     #[must_use]
     pub fn hash_all(images: &[Self]) -> u64 {
         let mut hasher = jetfish_protocol::new_hasher();

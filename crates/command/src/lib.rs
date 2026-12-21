@@ -1,13 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! VT command model and its apply contract.
+//! `VT` command model and its apply contract.
 //!
 //! Byte parser decodes into a [`Command`], and a screen applies it through
 //! [`Apply::apply`]. The crate owns the parsers, the codec and the [`Commands`]
 //! buffer.
 //!
-//! Every module is private; the crate exposes one flat surface.
+//! Every module is private. The crate exposes one flat surface.
 //!
 //! - [`Command`] models a decoded sequence, with [`Move`], [`Query`],
 //!   [`OscCommand`], [`WindowCommand`], [`ColorCommand`] and [`DefaultColor`]
@@ -74,9 +74,9 @@
 //!
 //! # Features
 //!
-//! - `iterm2` (enabled by default): iTerm2 inline image commands.
-//! - `kitty` (enabled by default): kitty graphics protocol commands.
-//! - `std` (enabled by default): the host-bound surface (`OSC 7` paths and
+//! - `iterm2`, enabled by default, iTerm2 inline image commands.
+//! - `kitty`, enabled by default, kitty graphics protocol commands.
+//! - `std`, enabled by default, the host-bound surface (`OSC 7` paths and
 //!   terminal-query OS name).
 
 #![cfg_attr(not(feature = "std"), no_std)]

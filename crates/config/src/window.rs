@@ -15,9 +15,9 @@ use jetfish_geometry::Padding;
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Window {
-    /// The opacity (0.0..=1.0).
+    /// The opacity, `0.0..=1.0`.
     pub opacity: f32,
-    /// The gap between the window edge and the text grid (logical px).
+    /// The gap between the window edge and the text grid, logical px.
     pub padding: Padding,
 }
 

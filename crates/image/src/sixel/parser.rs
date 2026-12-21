@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The DEC Sixel parser (`DCS q`).
+//! The DEC Sixel parser, `DCS q`.
 
 use alloc::sync::Arc;
 
@@ -12,9 +12,9 @@ use vtty_simd::{Scanner, dispatch};
 use super::decode::decode_sixel;
 use crate::parser::{Image, ImageCtx, ImageParser, ParseOutcome, ParsedImage};
 
-/// The DEC Sixel parser (`DCS q`).
+/// The DEC Sixel parser, `DCS q`.
 ///
-/// Holds the SIMD scanner (dispatch level) once. The payload is the full
+/// Holds the SIMD scanner, the dispatch level, once. The payload is the full
 /// raster.
 #[derive(Debug)]
 pub struct SixelParser {
@@ -37,7 +37,7 @@ impl ImageParser for SixelParser {
         let Some(img) = dispatch!(self.level, simd => decode_sixel(simd, payload)) else {
             return ParseOutcome::Skip;
         };
-        // `decode_sixel` already emits RGBA with alpha=0 for undrawn pixels, so
+        // `decode_sixel` already emits `RGBA` with `alpha=0` for undrawn pixels, so
         // transparent backgrounds survive instead of becoming opaque black.
         let rgba = img.pixels;
         let viewport_row = ctx.cursor_row.saturating_sub(1);

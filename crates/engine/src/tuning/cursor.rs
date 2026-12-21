@@ -5,14 +5,14 @@
 
 use vtty::CursorStyle;
 
-/// Default cursor style (vertical bar).
+/// The default cursor style, vertical bar.
 pub const STYLE: CursorStyle = CursorStyle::Bar;
 
-/// Width of the vertical bar cursor in pixels.
+/// The width of the vertical bar cursor in pixels.
 pub const BAR_WIDTH: u16 = 2;
 
-/// Border width of the hollow (blurred) cursor outline in pixels.
+/// The border width of the hollow, blurred cursor outline in pixels.
 pub const HOLLOW_BORDER_WIDTH: u16 = 1;
 
-/// Height of the underline cursor in pixels.
+/// The height of the underline cursor in pixels.
 pub const UNDERLINE_HEIGHT: u16 = 2;

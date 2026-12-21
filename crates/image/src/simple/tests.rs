@@ -55,7 +55,7 @@ fn rgb_to_rgba_simd_matches_scalar() {
 
 #[test]
 fn rgb_to_rgba_simd_matches_scalar_on_cowboy() {
-    // Real-world data: cowboy.png's RGB channels.
+    // Real-world data, cowboy.png's `RGB` channels.
     let png = include_bytes!("../../tests/fixtures/cowboy.png");
     let (_, _, rgba) = decode_png(png).unwrap();
     let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
@@ -106,8 +106,8 @@ fn gray_alpha_to_rgba_simd_matches_scalar() {
 
 #[test]
 fn decode_png_preserves_transparent_background() {
-    // cowboy.png is an RGBA sprite with a transparent background; the
-    // transparent pixels must decode as alpha=0, not opaque black.
+    // cowboy.png is an `RGBA` sprite with a transparent background; the
+    // transparent pixels must decode as `alpha=0`, not opaque black.
     let png = include_bytes!("../../tests/fixtures/cowboy.png");
     let (w, h, rgba) = decode_png(png).unwrap();
     assert_eq!((w, h), (80, 80));
@@ -118,7 +118,7 @@ fn decode_png_preserves_transparent_background() {
 
 #[test]
 fn decode_png_grayscale_and_alpha() {
-    // 2x1 grayscale+alpha: gray is replicated into RGB, alpha preserved.
+    // `2x1` grayscale+alpha, gray is replicated into `RGB`, alpha preserved.
     let mut data = Vec::new();
     {
         let mut enc = png::Encoder::new(std::io::Cursor::new(&mut data), 2, 1);
