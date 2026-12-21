@@ -64,7 +64,7 @@ fn gray_to_rgba_simd<S: Simd>(simd: S, gray: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Expands packed grayscale+alpha, 2 bytes per pixel, into `RGBA`, 4 bytes
+/// Expands packed grayscale + alpha, 2 bytes per pixel, into `RGBA`, 4 bytes
 /// per pixel.
 #[inline]
 pub(crate) fn gray_alpha_to_rgba(ga: &[u8], rgba: &mut [u8]) {
@@ -72,7 +72,7 @@ pub(crate) fn gray_alpha_to_rgba(ga: &[u8], rgba: &mut [u8]) {
     dispatch!(Scanner::DEFAULT.level, simd => gray_alpha_to_rgba_simd(simd, ga, rgba));
 }
 
-/// Converts four grayscale+alpha pixels, 8 bytes, to 16 `RGBA` bytes
+/// Converts four grayscale + alpha pixels, 8 bytes, to 16 `RGBA` bytes
 /// per simd iteration.
 #[inline(always)]
 fn gray_alpha_to_rgba_simd<S: Simd>(simd: S, ga: &[u8], rgba: &mut [u8]) {
