@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Grid's size, region, margin, and position type aliases.
+//! Terminal coordinate type aliases.
 
 use glam::USizeVec2;
 
@@ -10,14 +10,14 @@ use glam::USizeVec2;
 /// `.x` = columns, `.y` = rows.
 pub type Grid = USizeVec2;
 
-/// The DECSTBM scroll region.
+/// The `DECSTBM` scroll region.
 ///
-/// `.x` = top, `.y` = bottom (inclusive; 0-based).
+/// `.x` = top, `.y` = bottom, 0-based inclusive.
 pub type ScrollRegion = USizeVec2;
 
-/// The DECSLRM horizontal margins.
+/// The `DECSLRM` horizontal margins.
 ///
-/// `.x` = left, `.y` = right (0-based inclusive).
+/// `.x` = left, `.y` = right, 0-based inclusive.
 pub type Margins = USizeVec2;
 
 /// A 2D cell position.

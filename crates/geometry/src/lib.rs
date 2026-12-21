@@ -29,6 +29,7 @@ mod font;
 mod geometry;
 mod motion;
 mod padding;
+mod rect;
 mod tabstops;
 mod types;
 
@@ -36,5 +37,6 @@ pub use font::{EmojiPresentationStyle, Font};
 pub use geometry::*;
 pub use motion::*;
 pub use padding::Padding;
+pub use rect::RectExt;
 pub use tabstops::TabStops;
 pub use types::{CursorPos, Grid, Margins, ScrollRegion};

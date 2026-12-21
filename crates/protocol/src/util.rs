@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 
 /// Decodes a hex-encoded byte string.
 ///
-/// Handles `DECRQSS`/XTGETTCAP payloads. Invalid input decodes to empty.
+/// Handles `DECRQSS`/`XTGETTCAP` payloads. Invalid input decodes to empty.
 #[must_use]
 pub fn hex_decode(bytes: &[u8]) -> Vec<u8> {
     vtty::const_hex::decode(bytes).unwrap_or_default()

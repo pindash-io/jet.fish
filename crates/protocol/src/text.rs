@@ -58,8 +58,8 @@ pub fn text_line_ranges(text: &str) -> Vec<Range<usize>> {
     ranges
 }
 
-/// Returns the byte offset of the start of the `line_index`-th line
-/// , 0-based.
+/// Returns the byte offset of the start of the `line_index`-th line,
+/// 0-based.
 #[must_use]
 #[inline]
 pub fn line_start_byte(text: &str, line_index: usize) -> usize {

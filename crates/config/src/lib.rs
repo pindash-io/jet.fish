@@ -4,12 +4,12 @@
 //! Application configuration and its config.toml loading.
 //!
 //! Compiled constants and the `~/.config/jetfish/config.toml` format, which
-//! `$JETFISH_CONFIG` overrides. Every key is optional; absent keys keep the
+//! `$JETFISH_CONFIG` overrides. Every key is optional. Absent keys keep the
 //! default.
 //!
 //! # Features
 //!
-//! - `serde` (enabled by default): `config.toml` loading (`Config::load`) and
+//! - `serde`, enabled by default, `config.toml` loading, `Config::load` and
 //!   the `Deserialize` impls.
 //!
 //! # Examples
@@ -42,9 +42,9 @@ pub use paths::{theme_dirs, user_themes_dir};
 pub use theme::ThemeConfig;
 pub use window::Window;
 
-/// The point-to-logical-pixel scale factor.
+/// The scale factor from points to logical pixels.
 ///
-/// macOS 72 DPI = 1:1, elsewhere 96/72. The engine multiplies by the window
+/// macOS 72 DPI = `1:1`, elsewhere `96/72`. The engine multiplies by the window
 /// scale factor for physical px.
 pub const POINT_TO_PX: f32 = cfg_select! {
     target_vendor = "apple" => 1.0,
@@ -61,7 +61,7 @@ pub const GAMMA: [f32; 4] = [0.5, 0.5, 0.5, 0.3];
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Config {
-    /// The color theme (a named theme and/or inline colors).
+    /// The color theme, a named theme and/or inline colors.
     pub theme: ThemeConfig,
     /// The font settings.
     pub font: Font,
@@ -69,9 +69,9 @@ pub struct Config {
     pub window: Window,
     /// The input/layout debounce knobs.
     pub debounce: Debounce,
-    /// `SGR 1` bold maps the 8 normal ANSI fg colors to their bright half.
+    /// `SGR 1`, bold, maps the 8 normal ANSI fg colors to their bright half.
     ///
-    /// The legacy xterm "bold-is-bright" behavior; disabled by default.
+    /// The legacy xterm "bold-is-bright" behavior. Disabled by default.
     pub bold_is_bright: bool,
 }
 
@@ -221,9 +221,6 @@ mod tests {
         assert_eq!(cfg.font.family.as_deref(), Some("X"));
         assert_eq!(cfg.font.size, 18.0);
         assert_eq!(cfg.font.line_height, 1.2);
-        assert_eq!(
-            cfg.font.emoji_presentation,
-            jetfish_geometry::EmojiPresentationStyle::Emoji
-        );
+        assert_eq!(cfg.font.emoji_presentation, jetfish_geometry::EmojiPresentationStyle::Emoji);
     }
 }

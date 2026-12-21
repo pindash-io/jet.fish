@@ -7,18 +7,19 @@ use compact_str::CompactString;
 #[cfg(feature = "serde")]
 use serde::Deserialize;
 
-/// The presentation of emoji-capable glyphs.
+/// The emoji presentation style.
 ///
-/// In CSS, this corresponds to the `font-variant-emoji` property:
-/// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-emoji>.
+/// This is the CSS [`font-variant-emoji`] property.
+///
+/// [`font-variant-emoji`]: <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-emoji>
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum EmojiPresentationStyle {
-    /// Color emoji (emoji presentation).
+    /// Color emoji.
     #[default]
     Emoji,
-    /// Monochrome outline (text presentation).
+    /// Monochrome outline.
     Text,
 }
 
@@ -40,11 +41,15 @@ pub struct Font {
     pub size: f32,
     /// The line height relative to the font size.
     pub line_height: f32,
-    /// The regular font weight (400).
+    /// The regular font weight.
+    ///
+    /// Defaults to `400`.
     pub weight: f32,
-    /// The bold font weight (700).
+    /// The bold font weight.
+    ///
+    /// Defaults to `700`.
     pub bold_weight: f32,
-    /// The physical-to-logical pixel scale (2.0 on `HiDPI`).
+    /// The physical-to-logical pixel scale, 2.0 on `HiDPI`.
     pub scale_factor: f32,
     /// The primary font family name.
     ///
@@ -52,7 +57,7 @@ pub struct Font {
     pub family: Option<CompactString>,
     /// The OpenType ligatures + contextual alternates.
     pub ligatures: bool,
-    /// The presentation of emoji-capable glyphs.
+    /// The emoji presentation style.
     #[cfg_attr(feature = "serde", serde(default, deserialize_with = "de_or_default"))]
     pub emoji_presentation: EmojiPresentationStyle,
 }

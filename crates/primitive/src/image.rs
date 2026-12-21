@@ -5,16 +5,16 @@
 
 use glam::{U16Vec2, Vec2};
 
-/// An image quad, drawn 1:1 in device pixels from its own texture.
+/// An image quad, drawn `1:1` in device pixels from its own texture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImagePrimitive {
-    /// The quad origin (top-left) in physical px.
+    /// The quad origin, top-left in physical px.
     pub pos: Vec2,
-    /// The quad dimensions (width, height) in physical px.
+    /// The quad dimensions, width and height, in physical px.
     pub size: Vec2,
-    /// The texture origin (x, y) in texels.
+    /// The texture origin, x and y, in texels.
     pub uv_pos: U16Vec2,
-    /// The texture size (width, height) in texels.
+    /// The texture size, width and height, in texels.
     pub uv_size: U16Vec2,
 }
 

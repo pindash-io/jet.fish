@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Sixel payload decoding to an RGBA pixel buffer.
+//! Sixel payload decoding to an `RGBA` pixel buffer.
 
 use alloc::vec;
 
@@ -14,7 +14,9 @@ use super::image::SixelImage;
 /// The maximum image dimensions, to bound the decode allocation.
 const MAX_DIMENSION: u32 = 4096;
 
-/// Decodes a sixel payload. `None` for an empty/invalid stream.
+/// Decodes a sixel payload.
+///
+/// `None` for an empty/invalid stream.
 ///
 /// `simd` is the dispatch token the caller obtained via
 /// [`dispatch!`](vtty_simd::dispatch). The per-run fill never re-detects
@@ -27,8 +29,9 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
     let mut palette = [[0_u8; 3]; 256];
     let mut pixels = vec![0_u8; (width * height * 4) as usize];
 
-    // `color` is RGBA: an undefined `#0` draws transparent pixels (the terminal
-    // background shows through), as yazi's encoder expects; cache that per `#`.
+    // `color` is `RGBA`. An undefined `#0` draws transparent pixels, the
+    // terminal background shows through, as yazi's encoder expects. Cache
+    // that per `#`.
     let mut color = [255_u8; 4]; // default: white, opaque
     let mut bg_is_color = false;
     let mut col = 0_u32;
@@ -45,7 +48,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
                 i += c;
                 let idx = n.min(255) as usize;
                 if data.get(i) == Some(&b';') {
-                    // #n;colorspace;c1;c2;c3: colorspace 1=hls, 2=RGB.
+                    // #n;colorspace;c1;c2;c3 means colorspace 1=hls, 2=`RGB`.
                     let Some((rgb, c)) = parse_color(&data[i..]) else {
                         break;
                     };
@@ -56,7 +59,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
                     }
                 }
                 let rgb = palette[idx];
-                // An undefined `#0` is transparent (alpha=0); otherwise opaque.
+                // An undefined `#0` is transparent, alpha 0. Otherwise opaque.
                 let alpha = if idx == 0 && !bg_is_color { 0 } else { 255 };
                 color = [rgb[0], rgb[1], rgb[2], alpha];
             }
@@ -96,18 +99,18 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
 /// The `"Pan;Pad;Ph;Pv` raster attributes.
 #[derive(Clone, Copy)]
 struct RasterAttrs {
-    /// The pixel aspect numerator (`Pan`).
+    /// The pixel aspect numerator, `Pan`.
     aspect_x: u16,
-    /// The pixel aspect denominator (`Pad`).
+    /// The pixel aspect denominator, `Pad`.
     aspect_y: u16,
-    /// The width in pixels (`Ph`). 0 = unset.
+    /// The width in pixels, `Ph`. 0 = unset.
     width: u32,
-    /// The height in pixels (`Pv`). 0 = unset.
+    /// The height in pixels, `Pv`. 0 = unset.
     height: u32,
 }
 
-/// Parses a leading `"Pan;Pad;Ph;Pv` raster attribute; returns the attributes
-/// and the consumed count (`(None, 0)` when absent or malformed).
+/// Parses a leading `"Pan;Pad;Ph;Pv` raster attribute.  Returns the attributes
+/// and the consumed count, `, None, 0` when absent or malformed.
 fn parse_raster_attrs(data: &[u8]) -> (Option<RasterAttrs>, usize) {
     let Some(rest) = data.strip_prefix(b"\"") else {
         return (None, 0);
@@ -136,7 +139,7 @@ fn parse_raster_attrs(data: &[u8]) -> (Option<RasterAttrs>, usize) {
     (Some(attrs), pos)
 }
 
-/// Scans the payload for the P1 bounds (max column and sixel row), `None`
+/// Scans the payload for the P1 bounds, max column and sixel row, `None`
 /// when empty.
 fn scan_bounds(mut data: &[u8]) -> Option<(u32, u32)> {
     let mut col = 0_u32;
@@ -153,12 +156,10 @@ fn scan_bounds(mut data: &[u8]) -> Option<(u32, u32)> {
             b'!' => {
                 if let Some((n, c)) = parse_num(data) {
                     data = &data[c..];
-                    if let Some(&s) = data.first()
-                        && (0x3f..=0x7e).contains(&s)
-                    {
+                    if let [0x3f..=0x7e, rest @ ..] = data {
                         col += n;
                         max_col = max_col.max(col);
-                        data = &data[1..];
+                        data = rest;
                     }
                 }
             }
@@ -172,7 +173,7 @@ fn scan_bounds(mut data: &[u8]) -> Option<(u32, u32)> {
     (max_col != 0).then_some((max_col, row))
 }
 
-/// Computes `(width, height, aspect_x, aspect_y)`: the raster attributes (P2)
+/// Computes `(width, height, aspect_x, aspect_y)`. The P2 raster attributes
 /// win. Otherwise the P1 bounds scan of `data` supplies them. Clamped to
 /// [`MAX_DIMENSION`].
 fn dimensions(attrs: Option<RasterAttrs>, data: &[u8]) -> Option<(u32, u32, u16, u16)> {
@@ -191,7 +192,7 @@ fn dimensions(attrs: Option<RasterAttrs>, data: &[u8]) -> Option<(u32, u32, u16,
     Some((width.min(MAX_DIMENSION), height.min(MAX_DIMENSION), aspect_x, aspect_y))
 }
 
-/// Writes one sixel (6 vertical pixels) across `n` columns, clamped to
+/// Writes one sixel, 6 vertical pixels, across `n` columns, clamped to
 /// the buffer bounds. Each row is a contiguous simd broadcast.
 #[inline]
 fn put_sixel_run<S: Simd>(
@@ -208,8 +209,8 @@ fn put_sixel_run<S: Simd>(
     if col >= width || row * 6 >= height {
         return;
     }
-    // Hoist the row/col base + stride out of the bit loop (the 6-iteration
-    // loop stays a simple independent-branch scan that the compiler unrolls).
+    // Hoist the row/col base + stride out of the bit loop, the 6-iteration loop
+    // stays a simple independent-branch scan that the compiler unrolls.
     let bits = sixel - 0x3f;
     let base = (row * 6 * width + col) as usize * 4;
     let stride = width as usize * 4;
@@ -226,7 +227,7 @@ fn put_sixel_run<S: Simd>(
     }
 }
 
-/// Broadcast-fills a contiguous RGBA span via `vtty_simd`.
+/// Broadcast-fills a contiguous `RGBA` span via `vtty_simd`.
 #[inline]
 fn fill_rgba<S: Simd>(simd: S, dst: &mut [u8], color: [u8; 4]) {
     let (chunks, remainder) = dst.as_chunks_mut::<16>();
@@ -244,7 +245,7 @@ fn fill_rgba<S: Simd>(simd: S, dst: &mut [u8], color: [u8; 4]) {
         }
     }
 
-    // The sub-16-byte tail (< 4 pixels) falls back to scalar 4-byte copies;
+    // The sub-16-byte tail, under 4 pixels, falls back to scalar 4-byte copies;
     // a full `u8x16` store needs exactly four pixels, handled by `chunks` above.
     for d in remainder.as_chunks_mut::<4>().0 {
         d.copy_from_slice(&color);
@@ -277,7 +278,7 @@ const fn parse_semicolon_num(data: &[u8]) -> Option<(u32, usize)> {
 }
 
 /// Parses `;colorspace;c1;c2;c3` into `[r, g, b]` and the consumed count. The
-/// colorspace is `1` = HLS (hue, lightness, saturation) or `2` = RGB.
+/// colorspace is `1` = `HLS`, hue, lightness, saturation, or `2` = `RGB`.
 fn parse_color(data: &[u8]) -> Option<([u8; 3], usize)> {
     let mut pos = 0;
     let (colorspace, c) = parse_semicolon_num(data)?;
@@ -289,17 +290,17 @@ fn parse_color(data: &[u8]) -> Option<([u8; 3], usize)> {
     let (c3, c) = parse_semicolon_num(&data[pos..])?;
     pos += c;
     let rgb = match colorspace {
-        // 1 = HLS: hue 0-360, lightness 0-100, saturation 0-100.
+        // 1 = `HLS`, hue 0-360, lightness 0-100, saturation 0-100.
         1 => hsl_to_rgb(c1, c2, c3),
-        // 2 = RGB (or unknown): red, green, blue, each 0-100%.
+        // 2 = `RGB` or unknown, red, green, blue, each 0-100%.
         _ => [scale(c1), scale(c2), scale(c3)],
     };
     Some((rgb, pos))
 }
 
-/// Converts sixel HLS (hue 0-360, lightness 0-100, saturation 0-100) to RGB.
+/// Converts sixel `HLS`, hue 0-360, lightness 0-100, saturation 0-100, to `RGB`.
 fn hsl_to_rgb(hue: u32, light: u32, sat: u32) -> [u8; 3] {
-    // `color`'s `Hsl` is `(hue, saturation, lightness)`; sixel HLS is
+    // `color`'s `Hsl` is `(hue, saturation, lightness)`; sixel `HLS` is
     // `(hue, lightness, saturation)`.
     let [r, g, b, _] = OpaqueColor::<Hsl>::new([hue as f32, sat as f32, light as f32])
         .convert::<Srgb>()
@@ -308,7 +309,7 @@ fn hsl_to_rgb(hue: u32, light: u32, sat: u32) -> [u8; 3] {
     [r, g, b]
 }
 
-/// Scales a sixel color component: `..=100` is a percentage, above is clamped to `255`.
+/// Scales a sixel color component. `..=100` is a percentage, above is clamped to `255`.
 const fn scale(v: u32) -> u8 {
     match v {
         ..=100 => (v * 255 / 100) as u8,

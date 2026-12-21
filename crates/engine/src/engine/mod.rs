@@ -3,28 +3,36 @@
 
 //! Public rendering API.
 //!
-//! The `TextEngine` trait + the GPU primitives.
+//! [`TextEngine`] marker trait over the eight facets a host drives.
 
+mod display;
 mod geometry;
+mod host;
 mod input;
 mod lifecycle;
 mod rendering;
 mod selection;
+mod theme;
 
+pub use display::Display;
 pub use geometry::Geometry;
-pub use input::{Input, KeyEvent};
+pub use host::Host;
+pub use input::Input;
 pub use lifecycle::Lifecycle;
 pub use rendering::{GlyphBatch, Rendering};
-pub use selection::{CellPoint, Selection};
+pub use selection::{CellPoint, Selection, SelectionKind, SelectionState};
+pub use theme::Theme;
 
-/// The engine: a marker over the five facets (Rendering, Input, Geometry,
-/// Lifecycle, Selection).
-pub trait TextEngine<K: Default, E>:
-    Rendering + Input<Keyboard = K, Event = E> + Geometry + Lifecycle + Selection
+/// A marker over the eight facets a host drives.
+///
+/// [`Rendering`], [`Input`], [`Geometry`], [`Display`], [`Lifecycle`],
+/// [`Theme`], [`Host`] and [`Selection`].
+pub trait TextEngine:
+    Rendering + Input + Geometry + Display + Lifecycle + Theme + Host + Selection
 {
 }
 
-impl<K: Default, E, T> TextEngine<K, E> for T where
-    T: Rendering + Input<Keyboard = K, Event = E> + Geometry + Lifecycle + Selection + ?Sized
+impl<T> TextEngine for T where
+    T: Rendering + Input + Geometry + Display + Lifecycle + Theme + Host + Selection + ?Sized
 {
 }

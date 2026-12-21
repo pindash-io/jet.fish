@@ -28,13 +28,13 @@ pub fn percent_decode(bytes: &[u8]) -> String {
     }
     for part in parts {
         let decoded = match part {
-            [h, l, ..] => hex(*h).zip(hex(*l)).map(|(h, l)| h << 4 | l),
+            [h, l, rest @ ..] => hex(*h).zip(hex(*l)).map(|(h, l)| (h << 4 | l, rest)),
             _ => None,
         };
         match decoded {
-            Some(byte) => {
+            Some((byte, rest)) => {
                 out.push(byte);
-                out.extend(&part[2..]);
+                out.extend(rest);
             }
             None => {
                 out.push(b'%');

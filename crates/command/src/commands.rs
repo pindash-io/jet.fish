@@ -4,14 +4,13 @@
 //! Deferred command queue.
 //!
 //! [`Commands`] buffers [`Command`]s and flushes them via
-//! [`Commands::apply_to`]; it also implements [`Perform`], so a parser can
+//! [`Commands::apply_to`]. It also implements [`Perform`], so a parser can
 //! decode a stream into a list without a live screen.
 
 use alloc::vec::Vec;
 
-use glam::USizeVec2;
 use jetfish_color::Palette;
-use jetfish_geometry::{CursorPos, Grid};
+use jetfish_geometry::{CursorPos, Grid, Margins, ScrollRegion};
 use jetfish_style::Style;
 use smallvec::SmallVec;
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, Perform, SgrEffect, TermFlags};
@@ -20,7 +19,7 @@ use crate::command::{Command, Csi, CsiCtx, Esc, Move, Osc, Osc52, Sgr, resolve_s
 
 /// The target that executes a semantic command.
 ///
-/// `CellScreen` implements this; the trait exists so [`Commands`] can apply
+/// `CellScreen` implements this. The trait exists so [`Commands`] can apply
 /// to a grid model.
 pub trait Apply {
     /// Applies one decoded command.
@@ -28,7 +27,7 @@ pub trait Apply {
 
     /// Flushes any buffered printable run.
     ///
-    /// Called before a control sequence is decoded; the cell screen batches
+    /// Called before a control sequence is decoded. The cell screen batches
     /// text, so the default is a no-op.
     fn flush(&mut self) {}
 
@@ -38,12 +37,12 @@ pub trait Apply {
     /// parsing `CSI`.
     fn decode_ctx(&self) -> CsiCtx;
 
-    /// Returns the `OSC` 52 clipboard access policy used when decoding `OSC 52`.
+    /// Returns the `OSC 52` clipboard access policy used when decoding `OSC 52`.
     fn osc_policy(&self) -> Osc52;
 
     /// Dispatches `SGR` directly for the `CSI ... m` hot path.
     ///
-    /// The default builds the owned [`Sgr`]; screens that decode `SGR` in place
+    /// The default builds the owned [`Sgr`]. Screens that decode `SGR` in place
     /// override this to skip the `Command`/`SmallVec` copy.
     fn apply_sgr(&mut self, params: &[i32], sep: u16) {
         self.apply(Command::Sgr(Sgr::new(SmallVec::from(params), sep)));
@@ -51,7 +50,7 @@ pub trait Apply {
 
     /// Takes the 24-byte [`Move`] instead of the whole [`Command`].
     ///
-    /// The cursor-motion family skips the owned command; the default wraps it
+    /// The cursor-motion family skips the owned command. The default wraps it
     /// back into `Command`.
     fn dispatch_move(&mut self, m: Move) {
         self.apply(Command::Move(m));
@@ -71,7 +70,7 @@ pub trait Apply {
 
     /// Dispatches a mode directly for the single-mode form.
     ///
-    /// `CSI Ps h` / `CSI Ps l` (`?2026h`, `?25l`), including the `?` spelling.
+    /// `CSI Ps h` / `CSI Ps l`, `?2026h`, `?25l`, including the `?` spelling.
     fn dispatch_mode(&mut self, code: i32, private: bool, on: bool) {
         let mode = TermFlags::from_mode_code(code, private);
         if mode.is_empty() {
@@ -82,7 +81,7 @@ pub trait Apply {
 
     /// Dispatches `CUP` directly for the `CSI r ; c H` hot path.
     ///
-    /// `pos` is the 0-based `(col, row)`, `DECOM` already applied; the default
+    /// `pos` is the 0-based `(col, row)`, `DECOM` already applied. The default
     /// falls back to [`Apply::apply`].
     fn move_to(&mut self, pos: CursorPos) {
         self.apply(Command::Move(Move::To(pos)));
@@ -94,7 +93,7 @@ pub trait Apply {
     /// per sequence.
     fn apply_effect(&mut self, e: SgrEffect) {
         if matches!(e, SgrEffect::Reset) {
-            // Reset discards the current style entirely: skip the
+            // Reset discards the current style entirely. Skip the
             // `style()` extract + pack round-trip.
             self.set_style(Style::DEFAULT);
             return;
@@ -127,13 +126,13 @@ pub trait Apply {
 
     /// Returns the current raw style.
     ///
-    /// The cell screen projects its packed [`Style`]; the line screen returns
+    /// The cell screen projects its packed [`Style`]. The line screen returns
     /// its flat [`Style`].
     fn style(&self) -> Style;
 
     /// Replaces the current style.
     ///
-    /// The cell screen repacks its pen; the line screen replaces its flat
+    /// The cell screen repacks its pen. The line screen replaces its flat
     /// [`Style`].
     fn set_style(&mut self, style: Style);
 
@@ -142,16 +141,16 @@ pub trait Apply {
     /// Used for `SGR` color resolution.
     fn palette_mut(&mut self) -> &mut Palette;
 
-    /// Returns mutable access to the XTPUSHCOLORS/XTPOPCOLORS color stack.
+    /// Returns mutable access to the `XTPUSHCOLORS`/`XTPOPCOLORS` color stack.
     fn color_stack_mut(&mut self) -> &mut Vec<(ColorId, ColorId)>;
 
-    /// Pushes the current fg/bg onto the color stack (`CSI #P`).
+    /// Pushes the current fg/bg onto the color stack, `CSI #P`.
     fn push_colors(&mut self) {
         let style = self.style();
         self.color_stack_mut().push((style.fg, style.bg));
     }
 
-    /// Pops fg/bg off the color stack for XTPOPCOLORS (`CSI #Q`), if any.
+    /// Pops fg/bg off the color stack for `XTPOPCOLORS`, `CSI #Q`, if any.
     fn pop_colors(&mut self) {
         let Some((fg, bg)) = self.color_stack_mut().pop() else {
             return;
@@ -161,7 +160,7 @@ pub trait Apply {
     }
 }
 
-/// A buffer of [`Command`]s plus the decode context (`CsiCtx` / `Osc52`)
+/// A buffer of [`Command`]s plus the decode context, `CsiCtx` or `Osc52`
 /// used when acting as a [`Perform`] sink. Push commands (or chain the fluent
 /// helpers), then apply the batch via [`Self::apply_to`].
 ///
@@ -186,11 +185,11 @@ impl Default for Commands {
     fn default() -> Self {
         Self {
             queue: Vec::new(),
-            // A conventional 80x24 grid for screen-less decode.
+            // A conventional `80x24` grid for screen-less decode.
             ctx: CsiCtx {
                 size: Grid::new(80, 24),
-                scroll: USizeVec2::new(0, 23),
-                margin: USizeVec2::new(0, 79),
+                scroll: ScrollRegion::new(0, 23),
+                margin: Margins::new(0, 79),
                 decom: false,
             },
             osc52: Osc52::default(),
@@ -205,13 +204,13 @@ impl Commands {
         Self::default()
     }
 
-    /// Buffers a command (chainable).
+    /// Buffers a command, chainable.
     pub fn push(&mut self, cmd: Command) -> &mut Self {
         self.queue.push(cmd);
         self
     }
 
-    /// Buffers several commands (chainable).
+    /// Buffers several commands, chainable.
     pub fn extend(&mut self, cmds: impl IntoIterator<Item = Command>) -> &mut Self {
         self.queue.extend(cmds);
         self
@@ -234,12 +233,12 @@ impl Commands {
         self.queue.clear();
     }
 
-    /// Iterates the buffered commands (in push order).
+    /// Iterates the buffered commands, in push order.
     pub fn iter(&self) -> core::slice::Iter<'_, Command> {
         self.queue.iter()
     }
 
-    /// Drains the buffered commands (in push order), leaving the queue empty.
+    /// Drains the buffered commands, in push order, leaving the queue empty.
     pub fn drain(&mut self) -> alloc::vec::Drain<'_, Command> {
         self.queue.drain(..)
     }
@@ -253,49 +252,49 @@ impl Commands {
 
     /// `CUP` / `HVP`.
     ///
-    /// Moves the cursor to `row`,`col` (0-based).
+    /// Moves the cursor to `row`,`col`, 0-based.
     pub fn move_to(&mut self, row: usize, col: usize) -> &mut Self {
         self.push(Command::Move(Move::To(CursorPos::new(col, row))))
     }
 
-    /// Erases the display (`ED`).
+    /// Erases the display, `ED`.
     ///
     /// `0` below, `1` above, `2` all, `3` scrollback.
     pub fn erase_display(&mut self, mode: u8) -> &mut Self {
         self.push(Command::EraseDisplay(mode))
     }
 
-    /// Scrolls the region up `n` lines (`SU`).
+    /// Scrolls the region up `n` lines, `SU`.
     pub fn scroll_up(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollUp(n))
     }
 
-    /// Scrolls the region down `n` lines (`SD`).
+    /// Scrolls the region down `n` lines, `SD`.
     pub fn scroll_down(&mut self, n: usize) -> &mut Self {
         self.push(Command::ScrollDown(n))
     }
 
-    /// Sets the scroll region (0-based, inclusive) (`DECSTBM`).
+    /// Sets the scroll region, 0-based, inclusive, `DECSTBM`.
     pub fn set_scroll_region(&mut self, top: usize, bottom: usize) -> &mut Self {
         self.push(Command::SetScrollRegion { top, bottom })
     }
 
-    /// Saves the cursor (`DECSC`).
+    /// Saves the cursor, `DECSC`.
     pub fn save_cursor(&mut self) -> &mut Self {
         self.push(Command::SaveCursor)
     }
 
-    /// Restores the cursor (`DECRC`).
+    /// Restores the cursor, `DECRC`.
     pub fn restore_cursor(&mut self) -> &mut Self {
         self.push(Command::RestoreCursor)
     }
 
-    /// Performs a full reset (`RIS`).
+    /// Performs a full reset, `RIS`.
     pub fn reset(&mut self) -> &mut Self {
         self.push(Command::Reset)
     }
 
-    /// Performs a soft reset (`DECSTR`).
+    /// Performs a soft reset, `DECSTR`.
     pub fn soft_reset(&mut self) -> &mut Self {
         self.push(Command::SoftReset)
     }
@@ -303,7 +302,7 @@ impl Commands {
 
 /// Decodes `CSI` / `ESC` / `OSC` into the buffer.
 ///
-/// Uses the `CsiCtx` and `Osc52`, and drops text and DCS passthrough.
+/// Uses the `CsiCtx` and `Osc52`, and drops text and `DCS` passthrough.
 impl Perform for Commands {
     fn csi_dispatch(&mut self, params: &[i32], sep: u16, inters: &[u8], action: u8) {
         let Some(cmd) = Csi::parse(params, sep, inters, action, self.ctx) else {
@@ -401,10 +400,8 @@ mod tests {
         core::assert_matches!(commands.iter().nth(3), Some(Command::Sgr(_)));
     }
 
-    /// The empty `OSC 52` selector copies to the default clipboard.
-    ///
-    /// Empty means the default `c` clipboard (tmux copies a mouse selection
-    /// with `OSC 52 ;; <base64>`).
+    /// An empty `OSC 52` selector copies to the default `c` clipboard. Tmux
+    /// copies a mouse selection with `OSC 52 ;; <base64>`.
     #[test]
     fn osc52_empty_selector_copies_to_the_default_clipboard() {
         let mut commands = Commands::new();

@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Kitty graphics protocol (`DCS q` / `APC _G`).
+//! Kitty graphics protocol, `DCS q` / `APC _G`.
 
 mod decode;
 mod meta;

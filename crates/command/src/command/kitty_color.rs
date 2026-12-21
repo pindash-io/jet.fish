@@ -1,9 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `OSC` 21, the Kitty Color Protocol.
+//! `OSC 21`, the Kitty Color Protocol.
 //!
-//! Queries, sets and resets colors by key (`foreground`, `background`,
+//! Queries, sets and resets colors by key, `foreground`, `background`,
 //! `cursor`, `selection_*`, or an ANSI index).
 
 use alloc::string::String;
@@ -11,31 +11,31 @@ use alloc::vec::Vec;
 
 use bases::Base64;
 use compact_str::{CompactString, format_compact};
-use jetfish_color::{Defaults, Highlight, Palette};
+use jetfish_color::{Colors, Defaults, Palette};
 use smallvec::SmallVec;
 use vtty::{ColorId, rgb_spec};
 
-/// The color key (`Pk` in `Pk = Pv`).
+/// The color key, `Pk` in `Pk = Pv`.
 ///
 /// Default colors, the cursor, the selection, or an ANSI palette entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KittyColorKey {
     /// The empty `Pk=` value.
     ///
-    /// The dynamic color: default fg/bg, reverse-video cursor, or an unset
+    /// The dynamic color, default fg/bg, reverse-video cursor, or an unset
     /// ANSI entry.
     None,
-    /// The default foreground text color (`foreground`).
+    /// The default foreground text color, `foreground`.
     Foreground,
-    /// The default background color (`background`).
+    /// The default background color, `background`.
     Background,
-    /// The color of the text cursor (`cursor`).
+    /// The color of the text cursor, `cursor`.
     Cursor,
-    /// The color of text under the cursor (not tracked) (`cursor_text`).
+    /// The color of text under the cursor, not tracked, `cursor_text`.
     CursorText,
-    /// The selection background color (`selection_background`).
+    /// The selection background color, `selection_background`.
     SelectionBackground,
-    /// The selection foreground color (`selection_foreground`).
+    /// The selection foreground color, `selection_foreground`.
     SelectionForeground,
     /// `0..=255` ANSI palette entry.
     Palette(usize),
@@ -59,7 +59,7 @@ impl KittyColorKey {
         }
     }
 
-    /// Parses an `OSC` 21 key name.
+    /// Parses an `OSC 21` key name.
     ///
     /// A bare `0..=255` index maps to the palette entry.
     #[must_use]
@@ -82,18 +82,18 @@ impl KittyColorKey {
     #[must_use]
     pub(crate) fn resolve_with(
         self,
-        defaults: &Defaults<u32>,
-        highlight: &Highlight<u32>,
+        defaults: &Defaults,
+        highlight: &Colors<Option<u32>>,
         palette: &Palette,
     ) -> Option<u32> {
         let rgb = match self {
             Self::None => return None,
-            // The effective default: the `OSC` 10/11 override, else the theme
+            // The effective default, the `OSC 10/11` override, else the theme
             // default.
-            Self::Foreground => palette.default_fg().unwrap_or(defaults.fg),
-            Self::Background => palette.default_bg().unwrap_or(defaults.bg),
+            Self::Foreground => palette.default_pair(defaults).fg,
+            Self::Background => palette.default_pair(defaults).bg,
             Self::Cursor => defaults.cursor,
-            // Not tracked: dynamic (takes the text color).
+            // Not tracked, dynamic, takes the text color.
             Self::CursorText => return None,
             Self::SelectionBackground => highlight.bg?,
             Self::SelectionForeground => highlight.fg?,
@@ -103,24 +103,24 @@ impl KittyColorKey {
     }
 }
 
-/// A single `Pk = Pv` pair of an `OSC` 21 payload.
+/// A single `Pk = Pv` pair of an `OSC 21` payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KittyColorOp {
-    /// Queries the current value (`Pk = ?`).
+    /// Queries the current value, `Pk = ?`.
     Query(KittyColorKey),
     /// Sets the value.
     ///
-    /// `rgb: None` is the empty `Pk=` value, which sets the dynamic color
-    /// ([`KittyColorKey::None`]).
+    /// `rgb: None` is the empty `Pk=` value, which sets the dynamic color,
+    /// [`KittyColorKey::None`].
     Set {
         /// The color key.
         key: KittyColorKey,
         /// The `0xRRGGBBAA` color, or `None` for the dynamic/empty value.
         rgb: Option<u32>,
     },
-    /// Resets to the default (`Pk` (no `=`)).
+    /// Resets to the default, `Pk`, no `=`.
     Reset(KittyColorKey),
-    /// Unrecognized key, replied as `unknown=<base64>` (kitty).
+    /// Unrecognized key, replied as `unknown=<base64>`, kitty.
     Unknown(String),
 }
 
@@ -130,13 +130,13 @@ impl KittyColorOp {
     /// `None` skips an invalid color value.
     #[must_use]
     pub fn parse(pair: &[u8]) -> Option<Self> {
-        // Split on the first `=`; a pair without one is a bare key (reset).
+        // Split on the first `=`; a pair without one is a bare key, reset.
         let (key, value) = match pair.split_once(|&b| b == b'=') {
             Some((k, v)) => (k, Some(v)),
             None => (pair, None),
         };
         let Some(key) = KittyColorKey::parse(key) else {
-            // An unrecognized key: keep it (queries reply `unknown=`).
+            // An unrecognized key is kept, queries reply `unknown=`.
             return Some(Self::Unknown(String::from_utf8_lossy(key).into()));
         };
         Some(match value {
@@ -147,10 +147,8 @@ impl KittyColorOp {
         })
     }
 
-    /// Decodes the `Pk = Pv ; ...` payload into ops.
-    ///
-    /// Unrecognized keys become [`KittyColorOp::Unknown`] (replied as
-    /// `unknown=`); `None` when no op decodes.
+    /// Decodes the `Pk = Pv ; ...` payload into ops. Unrecognized keys become
+    /// [`KittyColorOp::Unknown`], replied as `unknown=`. `None` when no op decodes.
     #[must_use]
     pub fn parse_all(pairs: &[&[u8]]) -> Option<Vec<Self>> {
         let ops: Vec<_> = pairs.iter().filter_map(|&pair| Self::parse(pair)).collect();
@@ -161,14 +159,14 @@ impl KittyColorOp {
 /// A resolved query-reply field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReplyEntry {
-    /// `Pk = value` (the empty value for the dynamic color).
+    /// `Pk = value`, the empty value for the dynamic color.
     Color(KittyColorKey, Option<u32>),
-    /// `unknown = <base64>` (the raw unrecognized key name).
+    /// `unknown = <base64>`, the raw unrecognized key name.
     Unknown(String),
 }
 
 impl ReplyEntry {
-    /// Appends this entry's `Pk = value` (or `unknown = <base64>`) wire form.
+    /// Appends this entry's `Pk = value`, or `unknown = <base64>`, wire form.
     fn append_to(&self, out: &mut CompactString) {
         match self {
             Self::Color(key, rgb) => {
@@ -186,7 +184,7 @@ impl ReplyEntry {
     }
 }
 
-/// Parses a bare `0..=255` ANSI index (all DECIMAL digits, capped at 255).
+/// Parses a bare `0..=255` ANSI index, all DECIMAL digits, capped at 255.
 fn ansi_index(bytes: &[u8]) -> Option<usize> {
     let mut index = 0_usize;
     for &b in bytes {
@@ -199,15 +197,15 @@ fn ansi_index(bytes: &[u8]) -> Option<usize> {
     Some(index)
 }
 
-/// Applies the full `OSC` 21 payload to the shared color state.
+/// Applies the full `OSC 21` payload to the shared color state.
 ///
 /// Mutates the set/reset ops, resolves the query ops, and returns the reply,
 /// if any.
 #[must_use]
 pub fn apply(
     palette: &mut Palette,
-    defaults: &mut Defaults<u32>,
-    highlight: &mut Highlight<u32>,
+    defaults: &mut Defaults,
+    highlight: &mut Colors<Option<u32>>,
     ops: &[KittyColorOp],
 ) -> Option<CompactString> {
     let mut entries = SmallVec::<ReplyEntry, 2>::new();
@@ -221,13 +219,12 @@ pub fn apply(
                 entries.push(ReplyEntry::Unknown(name.clone()));
             }
             KittyColorOp::Set { key, rgb: None } => match key {
-                // Dynamic: cursor takes the text color, selection reverses.
+                // Dynamic, cursor takes the text color, selection reverses.
                 KittyColorKey::Cursor => defaults.cursor = defaults.fg,
                 KittyColorKey::SelectionBackground => highlight.bg = None,
                 KittyColorKey::SelectionForeground => highlight.fg = None,
-                // `foreground`/`background` have no dynamic value (kitty:
-                // "not applicable"); `cursor_text` and ANSI entries are not
-                // tracked / not allowed to be dynamic.
+                // `foreground`/`background` have no dynamic value, kitty says "not applicable";
+                // `cursor_text` and ANSI entries are not tracked / not allowed to be dynamic.
                 _ => {}
             },
             KittyColorOp::Set { key, rgb: Some(rgb) } => match key {
@@ -265,10 +262,10 @@ pub fn apply(
     reply(&entries)
 }
 
-/// Formats an `OSC` 21 reply for the resolved fields.
+/// Formats an `OSC 21` reply for the resolved fields.
 ///
 /// The wire form is `ESC]21;Pk=value;... ESC \`. A dynamic/unset color is the
-/// empty `Pk=`; an unknown key is `unknown=<base64>`.
+/// empty `Pk=`. An unknown key is `unknown=<base64>`.
 pub(crate) fn reply(entries: &[ReplyEntry]) -> Option<CompactString> {
     if entries.is_empty() {
         return None;
@@ -393,7 +390,7 @@ mod tests {
     #[test]
     fn resolve_maps_keys() {
         let defaults = Defaults { fg: 0x00_11_22_ff, bg: 0x33_44_55_ff, cursor: 0x66_77_88_ff };
-        let highlight = Highlight { fg: Some(0x99_aa_bb_ff), bg: None };
+        let highlight = Colors { fg: Some(0x99_aa_bb_ff), bg: None };
         let mut palette = Palette::new();
         palette.set_entry(7, 0x12_34_56_ff);
         assert_eq!(

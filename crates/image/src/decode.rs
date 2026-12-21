@@ -6,12 +6,12 @@
 #[cfg(any(feature = "kitty", feature = "iterm2"))]
 use alloc::vec::Vec;
 
-/// The maximum kitty-graphics/Sixel payload (64 MiB), bounding an
+/// The maximum kitty-graphics/Sixel payload, 64 MiB, bounding an
 /// unbounded image payload.
 pub const MAX_IMAGE_PAYLOAD: usize = 64 * 1024 * 1024;
 
 /// Returns the aspect-preserving downscale for a `width x height` image to
-/// fit `max_w x max_h`: `(w, h, nw, nh)`. `None` when the source already
+/// fit `max_w x max_h`, `(w, h, nw, nh)`. `None` when the source already
 /// fits.
 #[must_use]
 pub(crate) fn scale_fit(
@@ -49,7 +49,8 @@ pub(crate) fn decode_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     }
 }
 
-/// Expands raw RGB (3 bytes/px) into RGBA (4 bytes/px, `alpha = 255`).
+/// Expands raw `RGB`, 3 bytes per pixel, into `RGBA`, 4 bytes per pixel,
+/// alpha 255.
 #[cfg(feature = "kitty")]
 #[must_use]
 pub(crate) fn rgb_to_rgba(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {

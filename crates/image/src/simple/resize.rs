@@ -10,7 +10,7 @@ use vtty_simd::fearless_simd::prelude::*;
 use vtty_simd::fearless_simd::{Simd, u8x16, u32x4};
 use vtty_simd::{Scanner, dispatch};
 
-/// Downscales RGBA pixels with a box filter to fit `max_w x max_h`,
+/// Downscales `RGBA` pixels with a box filter to fit `max_w x max_h`,
 /// preserving aspect. Alpha averages premultiplied. `None`
 /// when it already fits.
 #[must_use]
@@ -27,8 +27,8 @@ pub fn scale_down_rgba(
     Some((Arc::from(out), nw, nh))
 }
 
-/// Box-summed downscale: for every output pixel, averages the premultiplied
-/// RGBA over the source box `[sx0..sx1) x [sy0..sy1)`, four pixels per simd
+/// Box-summed downscale. For every output pixel, averages the premultiplied
+/// `RGBA` over the source box `[sx0..sx1) x [sy0..sy1)`, four pixels per simd
 /// lane.
 #[inline(always)]
 fn scale_simd<S: Simd>(
@@ -59,8 +59,8 @@ fn scale_simd<S: Simd>(
                 let mut sx = sx0;
                 while sx + 4 <= sx1 {
                     let base = sx as usize * 4;
-                    // One 16-byte load of four packed RGBA pixels, bitcast
-                    // to four u32 lanes (little-endian RGBA).
+                    // One 16-byte load of four packed `RGBA` pixels, bitcast
+                    // to four u32 lanes, little-endian `RGBA`.
                     let px = u8x16::from_slice(simd, &row[base..base + 16]).bitcast::<u32x4<S>>();
                     let alpha = (px >> 24) & mask;
                     r += (px & mask) * alpha;
@@ -97,10 +97,10 @@ fn scale_simd<S: Simd>(
 mod tests {
     use super::scale_down_rgba;
 
-    /// 2x2 image downscaled to fit 1x1 halves each axis.
+    /// `2x2` image downscaled to fit `1x1` halves each axis.
     #[test]
     fn scales_down_and_averages_rgba() {
-        // 2x2 opaque: red, green / blue, white.
+        // `2x2` opaque, red, green / blue, white.
         let px = [
             255, 0, 0, 255, //
             0, 255, 0, 255, //
@@ -109,12 +109,12 @@ mod tests {
         ];
         let (out, w, h) = scale_down_rgba(&px, 2, 2, 1, 1).expect("must scale");
         assert_eq!((w, h), (1, 1));
-        // Average of the four corners = (127, 127, 127) (integer 510/4).
+        // Average of the four corners = (127, 127, 127), integer 510/4.
         assert_eq!(&out[..3], &[127, 127, 127]);
         assert_eq!(out[3], 255);
     }
 
-    /// Already-fitting images return `None` (no resize).
+    /// Already-fitting images return `None`, no resize.
     #[test]
     fn fits_images_are_untouched() {
         let px = [1, 2, 3, 4];
@@ -124,11 +124,11 @@ mod tests {
     /// Wide image scales by width. The aspect ratio is preserved.
     #[test]
     fn wide_image_scales_to_max_width() {
-        // 4x2 opaque green.
+        // `4x2` opaque green.
         let px = [0, 255, 0, 255].repeat(4 * 2);
         let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
         assert_eq!((w, h), (2, 1));
-        // Both output pixels average the whole green row: opaque green.
+        // Both output pixels average the whole green row, opaque green.
         assert_eq!(&out[..4], &[0, 255, 0, 255]);
         assert_eq!(&out[4..], &[0, 255, 0, 255]);
     }
@@ -136,16 +136,16 @@ mod tests {
     /// Transparent pixels must not smear color into an opaque neighbour.
     #[test]
     fn transparent_pixels_do_not_smear() {
-        // 2x1: fully-transparent red next to opaque white.
+        // `2x1`, fully-transparent red next to opaque white.
         let px = [255, 0, 0, 0, 255, 255, 255, 255];
         let (out, w, h) = scale_down_rgba(&px, 2, 1, 1, 1).expect("must scale");
         assert_eq!((w, h), (1, 1));
-        // Alpha-weighted color = white (the transparent red contributes 0).
+        // Alpha-weighted color = white, the transparent red contributes 0.
         assert_eq!(&out[..3], &[255, 255, 255]);
         assert_eq!(out[3], 127); // (0 + 255) / 2
     }
 
-    /// Simd path (a multi-row, non-4-multiple box) must match a naive
+    /// Simd path, a multi-row, non-4-multiple box, must match a naive
     /// scalar reference on an odd-sized downscale.
     #[test]
     fn simd_matches_scalar_reference() {
@@ -159,7 +159,7 @@ mod tests {
         }
         let (out, nw, nh) = scale_down_rgba(&px, w, h, 3, 2).expect("must scale");
         assert_eq!((nw, nh), (2, 2));
-        // Naive box-filter reference (straight alpha, all opaque).
+        // Naive box-filter reference, straight alpha, all opaque.
         for dy in 0..nh {
             let sy0 = dy * h / nh;
             let sy1 = (dy + 1) * h / nh;

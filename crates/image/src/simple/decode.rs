@@ -1,21 +1,22 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dependency-light PNG decode (`simple` feature): a hand-rolled `png`
+//! Dependency-light `PNG` decode, the `simple` feature. A hand-rolled `png`
 //! decoder with simd color expansion.
 
 use vtty_simd::fearless_simd::prelude::*;
 use vtty_simd::fearless_simd::{Simd, u8x16};
 use vtty_simd::{Scanner, dispatch};
 
-/// Expands packed RGB (3 bytes/px) into RGBA (4 bytes/px) with `alpha = 255`.
+/// Expands packed `RGB`, 3 bytes per pixel, into `RGBA`, 4 bytes per pixel,
+/// alpha 255.
 #[inline]
 pub(crate) fn rgb_to_rgba(rgb: &[u8], rgba: &mut [u8]) {
     debug_assert_eq!(rgb.len() / 3 * 4, rgba.len(), "rgba must be 4 bytes per RGB triplet");
     dispatch!(Scanner::DEFAULT.level, simd => rgb_to_rgba_simd(simd, rgb, rgba));
 }
 
-/// Expands four pixels (12 RGB bytes to 16 RGBA bytes) per simd iteration
+/// Expands four pixels, 12 `RGB` bytes to 16 `RGBA` bytes, per simd iteration
 /// via a byte-table shuffle. The `< 4`-pixel tail falls back to scalar.
 #[inline(always)]
 fn rgb_to_rgba_simd<S: Simd>(simd: S, rgb: &[u8], rgba: &mut [u8]) {
@@ -35,7 +36,7 @@ fn rgb_to_rgba_simd<S: Simd>(simd: S, rgb: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Expands packed grayscale (1 byte/px) into RGBA (4
+/// Expands packed grayscale, 1 byte per pixel, into `RGBA`, 4
 /// bytes/px) with `alpha = 255`.
 #[inline]
 pub(crate) fn gray_to_rgba(gray: &[u8], rgba: &mut [u8]) {
@@ -43,7 +44,7 @@ pub(crate) fn gray_to_rgba(gray: &[u8], rgba: &mut [u8]) {
     dispatch!(Scanner::DEFAULT.level, simd => gray_to_rgba_simd(simd, gray, rgba));
 }
 
-/// Converts four grayscale pixels (4 bytes) to 16 RGBA bytes
+/// Converts four grayscale pixels, 4 bytes, to 16 `RGBA` bytes
 /// per simd iteration.
 #[inline(always)]
 fn gray_to_rgba_simd<S: Simd>(simd: S, gray: &[u8], rgba: &mut [u8]) {
@@ -63,14 +64,15 @@ fn gray_to_rgba_simd<S: Simd>(simd: S, gray: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Expands packed grayscale+alpha (2 bytes/px) into RGBA (4 bytes/px).
+/// Expands packed grayscale+alpha, 2 bytes per pixel, into `RGBA`, 4 bytes
+/// per pixel.
 #[inline]
 pub(crate) fn gray_alpha_to_rgba(ga: &[u8], rgba: &mut [u8]) {
     debug_assert_eq!(ga.len() / 2 * 4, rgba.len(), "rgba must be 4 bytes per gray-alpha pair");
     dispatch!(Scanner::DEFAULT.level, simd => gray_alpha_to_rgba_simd(simd, ga, rgba));
 }
 
-/// Converts four grayscale+alpha pixels (8 bytes) to 16 RGBA bytes
+/// Converts four grayscale+alpha pixels, 8 bytes, to 16 `RGBA` bytes
 /// per simd iteration.
 #[inline(always)]
 fn gray_alpha_to_rgba_simd<S: Simd>(simd: S, ga: &[u8], rgba: &mut [u8]) {
@@ -89,12 +91,12 @@ fn gray_alpha_to_rgba_simd<S: Simd>(simd: S, ga: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Decodes a PNG byte stream to `(width, height, RGBA8)` using the `png` crate
-/// (kitten `icat` and iTerm2 inline images transmit PNG).
+/// Decodes a `PNG` byte stream to `(width, height, RGBA8)` using the `png` crate
+/// kitten `icat` and iTerm2 inline images transmit `PNG`.
 #[must_use]
 pub(crate) fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-    // Normalize palettes/tRNS/16-bit so only 8-bit RGB/RGBA remain.
+    // Normalize palettes/tRNS/16-bit so only 8-bit `RGB`/`RGBA` remain.
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().ok()?;
     let size = reader.output_buffer_size()?;

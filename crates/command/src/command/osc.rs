@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `OSC` (`ESC ]`) decoder.
+//! `OSC`, `ESC ]` decoder.
 
 use alloc::vec::Vec;
 
@@ -12,16 +12,17 @@ use vtty::Event;
 
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
 use super::{ColorCommand, Command, DefaultColor, Hyperlink, OscCommand, Query, ShellPrompt};
+use crate::Notification;
 
-/// The cap on the `OSC` 7 working-directory payload.
+/// The cap on the `OSC 7` working-directory payload.
 const MAX_CWD_LEN: usize = 1024;
 
-/// `OSC` 52 clipboard access policy.
+/// `OSC 52` clipboard access policy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Osc52 {
-    /// Ignore `OSC` 52 entirely.
+    /// Ignore `OSC 52` entirely.
     Disabled,
-    /// Accept the copy sequence, reject the read query (the secure default).
+    /// Accept the copy sequence, reject the read query, the secure default.
     #[default]
     OnlyCopy,
     /// Accept the read query, reject the copy sequence.
@@ -31,7 +32,7 @@ pub enum Osc52 {
 }
 
 impl Osc52 {
-    /// Returns `true` if the policy permits the `OSC` 52 copy form.
+    /// Returns `true` if the policy permits the `OSC 52` copy form.
     ///
     /// Clipboard write.
     #[must_use]
@@ -39,7 +40,7 @@ impl Osc52 {
         matches!(self, Self::OnlyCopy | Self::CopyPaste)
     }
 
-    /// Returns `true` if the policy permits the `OSC` 52 query form.
+    /// Returns `true` if the policy permits the `OSC 52` query form.
     ///
     /// Clipboard read.
     #[must_use]
@@ -48,12 +49,12 @@ impl Osc52 {
     }
 }
 
-/// A raw `OSC` dispatch (`ESC ] ...`).
+/// A raw `OSC` dispatch, `ESC ] ...`.
 #[derive(Debug)]
 pub struct Osc<'a> {
     /// `;`-split `OSC` parameters.
     pub params: &'a [&'a [u8]],
-    /// The clipboard access policy gating `OSC` 52.
+    /// The clipboard access policy gating `OSC 52`.
     pub osc52: Osc52,
 }
 
@@ -88,27 +89,32 @@ impl DecodeSeq for Osc<'_> {
 }
 
 impl Osc<'_> {
-    /// Decodes an `OSC` (`ESC ]`) sequence into a [`Command`].
+    /// Decodes an `OSC`, `ESC ]` sequence into a [`Command`].
     ///
-    /// `None` for unhandled sequences; `osc52` gates the clipboard read/write.
+    /// `None` for unhandled sequences. `osc52` gates the clipboard read/write.
     #[must_use]
     pub fn parse(params: &[&[u8]], osc52: Osc52) -> Option<Command> {
-        let cmd = match params.first().copied()? {
+        let [code, body @ ..] = params else { return None };
+        let cmd = match *code {
             b"0" | b"1" | b"2" => {
-                OscCommand::SetTitle(CompactString::from_utf8_lossy(params.get(1)?)).into()
+                OscCommand::SetTitle(CompactString::from_utf8_lossy(body.first()?)).into()
             }
-            // Color coverage: 4/104 palette, 10-12/110-112 defaults, 17/19/
-            // 117/119 highlight. Ignored (unsupported): 5/105 DECPCTERM, 6,
-            // 13-16/113-116 pointer/Tektronix, 18/118.
-            b"4" => match params.get(2).copied() {
-                Some(b"?") => Query::PaletteColor(parse_num(params, 1)?).into(),
+            // Color coverage, `4/104` palette, `10-12/110-112` defaults,
+            // `17/19/117/119` highlight. Ignored, unsupported, `5/105`
+            // `DECPCTERM`, `6`, `13-16/113-116` pointer/Tektronix, `18/118`.
+            b"4" => match body {
+                [_, b"?", ..] => Query::PaletteColor(parse_num(body, 0)?).into(),
                 _ => {
-                    let entries: Vec<(usize, u32)> = (1..params.len() - 1)
-                        .step_by(2)
-                        .filter_map(|i| {
-                            Some((parse_num(params, i)?, vtty::osc_to_rgba_u32(params[i + 1])?))
-                        })
-                        .collect();
+                    let (chunks, remainder) = body.as_chunks::<2>();
+                    // A dangling index with no color is malformed, not silently
+                    // dropped.
+                    if !remainder.is_empty() {
+                        return None;
+                    }
+                    let entries = chunks
+                        .iter()
+                        .map(|pair| Some((parse_num(pair, 0)?, vtty::osc_to_rgba_u32(pair[1])?)))
+                        .collect::<Option<Vec<_>>>()?;
                     if entries.is_empty() {
                         return None;
                     }
@@ -116,26 +122,25 @@ impl Osc<'_> {
                 }
             },
             b"7" => {
-                let v = params.get(1)?;
+                let v = body.first()?;
                 if v.len() > MAX_CWD_LEN {
                     return None;
                 }
                 OscCommand::SetCwd(CompactString::from_utf8_lossy(v)).into()
             }
-            b"8" => OscCommand::parse_hyperlink(params)?.into(),
-            b"9" => OscCommand::parse_osc9(params)?.into(),
-            // `OSC` 21: Kitty Color Protocol (`key=value` pairs).
+            b"8" => OscCommand::parse_hyperlink(body)?.into(),
+            b"9" => OscCommand::parse_osc9(body)?.into(),
+            // `OSC 21`, Kitty Color Protocol, `key=value` pairs.
             b"21" => {
-                OscCommand::KittyColor(super::kitty_color::KittyColorOp::parse_all(&params[1..])?)
-                    .into()
+                OscCommand::KittyColor(super::kitty_color::KittyColorOp::parse_all(body)?).into()
             }
             b"22" => {
-                let name = params.get(1).map(|v| CompactString::from_utf8_lossy(v))?;
+                let name = body.first().map(|v| CompactString::from_utf8_lossy(v))?;
                 OscCommand::MouseCursor(name).into()
             }
             b"50" => {
-                let digit = params
-                    .get(1)
+                let digit = body
+                    .first()
                     .and_then(|v| v.strip_prefix(b"CursorShape="))
                     .and_then(|v| v.first())
                     .copied()?;
@@ -144,26 +149,20 @@ impl Osc<'_> {
                 }
                 OscCommand::CursorShape((digit - b'0') as i32).into()
             }
-            b"52" => Command::parse_osc52(params, osc52)?,
-            // `OSC` 99 (kitty): desktop notifications.
-            b"99" => {
-                OscCommand::Notification(crate::notification::Notification::parse_osc99(params)?)
-                    .into()
-            }
-            b"104" => ColorCommand::ResetPalette(parse_num(params, 1)).into(),
-            // `OSC` 113/114 (mouse fg/bg) and 115/116 (tektronix fg/bg) reset
-            // colors jetfish does not track: ignored.
-            // `OSC` 133: shell integration marker.
-            b"133" => OscCommand::ShellIntegration(ShellPrompt::parse(params)?).into(),
-            // `OSC` 777 (urxvt `notify`): desktop notifications.
-            b"777" => {
-                OscCommand::Notification(crate::notification::Notification::parse_osc777(params)?)
-                    .into()
-            }
+            b"52" => Command::parse_osc52(body, osc52)?,
+            // `OSC 99`, kitty, desktop notifications.
+            b"99" => OscCommand::Notification(Notification::parse_osc99(body)?).into(),
+            b"104" => ColorCommand::ResetPalette(parse_num(body, 0)).into(),
+            // `OSC 113/114`, mouse fg/bg and `115/116`, tektronix fg/bg reset
+            // colors jetfish does not track, ignored.
+            // `OSC 133`, shell integration marker.
+            b"133" => OscCommand::ShellIntegration(ShellPrompt::parse(body)?).into(),
+            // `OSC 777`, urxvt `notify`, desktop notifications.
+            b"777" => OscCommand::Notification(Notification::parse_osc777(body)?).into(),
             #[cfg(feature = "iterm2")]
-            b"1337" => Command::Iterm2Image(jetfish_image::parse_iterm2(params)?),
+            b"1337" => Command::Iterm2Image(jetfish_image::parse_iterm2(body)?),
             code if let Some(color) = OscColor::parse(code) => match color {
-                OscColor::SetDefault(target) => match *params.get(1)? {
+                OscColor::SetDefault(target) => match *body.first()? {
                     b"?" => Query::DefaultColor(target).into(),
                     value => {
                         ColorCommand::SetDefault { target, rgb: vtty::osc_to_rgba_u32(value)? }
@@ -173,7 +172,7 @@ impl Osc<'_> {
                 OscColor::ResetDefault(target) => ColorCommand::ResetDefault(target).into(),
                 OscColor::SetHighlight(target) => ColorCommand::SetHighlight {
                     target,
-                    rgb: vtty::osc_to_rgba_u32(params.get(1)?)?,
+                    rgb: vtty::osc_to_rgba_u32(body.first()?)?,
                 }
                 .into(),
                 OscColor::ResetHighlight(target) => ColorCommand::ResetHighlight(target).into(),
@@ -184,7 +183,7 @@ impl Osc<'_> {
     }
 }
 
-/// Parses the byte slice at `index` as a `usize` (lossy UTF-8).
+/// Parses the byte slice at `index` as a `usize`, lossy UTF-8.
 fn parse_num(params: &[&[u8]], index: usize) -> Option<usize> {
     params
         .get(index)
@@ -194,13 +193,13 @@ fn parse_num(params: &[&[u8]], index: usize) -> Option<usize> {
 
 /// The Xterm `OSC` color codes.
 enum OscColor {
-    /// `10`/`11`/`12`: set the default fg/bg/cursor.
+    /// `10`/`11`/`12`, set the default fg/bg/cursor.
     SetDefault(DefaultColor),
-    /// `110`/`111`/`112`: reset the default fg/bg/cursor.
+    /// `110`/`111`/`112`, reset the default fg/bg/cursor.
     ResetDefault(DefaultColor),
-    /// `17`/`19`: set the selection highlight bg/fg.
+    /// `17`/`19`, set the selection highlight bg/fg.
     SetHighlight(DefaultColor),
-    /// `117`/`119`: reset the selection highlight.
+    /// `117`/`119`, reset the selection highlight.
     ResetHighlight(DefaultColor),
 }
 
@@ -226,24 +225,23 @@ impl OscColor {
 }
 
 impl OscCommand {
-    /// Decodes `OSC` 8 (hyperlink open/close).
-    fn parse_hyperlink(params: &[&[u8]]) -> Option<Self> {
-        // `params` holds colon-separated `key=value` pairs; only `id=` matters.
+    /// Decodes `OSC 8`, hyperlink open/close.
+    fn parse_hyperlink(body: &[&[u8]]) -> Option<Self> {
+        // The first body param holds colon-separated `key=value` pairs; only
+        // `id=` matters.
         let mut id = None;
-        let uri = match params.len() {
-            2 if !params[1].is_empty() => Some(CompactString::from_utf8_lossy(params[1])),
-            3.. => {
-                for kv in params[1].split(|&b| b == b':') {
-                    if let Some(v) = kv.strip_prefix(b"id=")
-                        && !v.is_empty()
-                    {
-                        id = Some(CompactString::from_utf8_lossy(v));
-                    }
-                }
-                let uri = params[2..].join(&b';');
+        let uri = match body {
+            // A single non-empty param is the bare URI, no `id=` section.
+            [uri] => (!uri.is_empty()).then(|| CompactString::from_utf8_lossy(uri)),
+            [pairs, rest @ ..] => {
+                id = pairs
+                    .split(|&b| b == b':')
+                    .find_map(|pair| pair.strip_prefix(b"id=").filter(|v| !v.is_empty()))
+                    .map(CompactString::from_utf8_lossy);
+                let uri = rest.join(&b';');
                 (!uri.is_empty()).then(|| CompactString::from_utf8_lossy(&uri))
             }
-            _ => None,
+            [] => None,
         };
         // Empty URI with `id=` is invalid; only a bare `OSC 8;;` closes.
         if uri.is_none() && id.is_some() {
@@ -252,19 +250,17 @@ impl OscCommand {
         Some(Self::SetHyperlink(uri.map(|uri| Hyperlink { uri, id })))
     }
 
-    /// Decodes `OSC` 9 (`ConEmu` tab title / progress, iTerm2 notification).
-    fn parse_osc9(params: &[&[u8]]) -> Option<Self> {
-        match params.get(1).copied()? {
-            b"3" => {
-                Some(Self::SetTabTitle(params.get(2).map(|v| CompactString::from_utf8_lossy(v))))
-            }
+    /// Decodes `OSC 9`, `ConEmu` tab title / progress, iTerm2 notification.
+    fn parse_osc9(body: &[&[u8]]) -> Option<Self> {
+        match body.first().copied()? {
+            b"3" => Some(Self::SetTabTitle(body.get(1).map(|v| CompactString::from_utf8_lossy(v)))),
             b"4" => {
-                let state = params.get(2).and_then(|v| v.first()).copied()?;
+                let state = body.get(1).and_then(|v| v.first()).copied()?;
                 let progress = match state {
                     b'0' => Progress::Indeterminate,
                     b'1' => {
-                        let percent = params
-                            .get(3)
+                        let percent = body
+                            .get(2)
                             .and_then(|v| CompactString::from_utf8(v).ok())
                             .and_then(|s| s.parse::<u8>().ok())
                             .unwrap_or(0)
@@ -277,8 +273,8 @@ impl OscCommand {
                 };
                 Some(Self::Progress(progress))
             }
-            // ConEmu digit commands (1/2/5/6/10/11/12) are ignored; a non-digit
-            // second param is an iTerm2 notification.
+            // ConEmu digit commands, `1/2/5/6/10/11/12` are ignored. A non-digit
+            // first param is an iTerm2 notification.
             msg if !msg.is_empty() && !msg.iter().all(u8::is_ascii_digit) => {
                 Some(Self::Notify(CompactString::from_utf8_lossy(msg)))
             }
@@ -288,18 +284,18 @@ impl OscCommand {
 }
 
 impl Command {
-    /// Decodes `OSC` 52 (clipboard copy/query), gated by the access policy.
-    fn parse_osc52(params: &[&[u8]], osc52: Osc52) -> Option<Self> {
-        // tmux (and other TUIs) send an empty clipboard selector for the default
-        // clipboard (`OSC 52 ;; <base64>`); xterm treats an empty Pc as `c`.
-        let selector = match params.get(1).and_then(|v| v.first()) {
+    /// Decodes `OSC 52`, clipboard copy/query, gated by the access policy.
+    fn parse_osc52(body: &[&[u8]], osc52: Osc52) -> Option<Self> {
+        // tmux, and other TUIs send an empty clipboard selector for the default
+        // clipboard, `OSC 52 ;; <base64>`; xterm treats an empty Pc as `c`.
+        let selector = match body.first().and_then(|v| v.first()) {
             Some(&sel) => sel,
             None => b'c',
         };
         if !matches!(selector, b'c' | b'p' | b's') {
             return None;
         }
-        let payload = params.get(2)?;
+        let payload = body.get(1)?;
         match payload == b"?" {
             true if osc52.allows_paste() => Some(Query::Clipboard(selector).into()),
             false if osc52.allows_copy() => {
@@ -330,7 +326,7 @@ mod tests {
     fn cwd_path_strips_scheme_and_host() {
         assert_eq!(cwd_path("file://host/path"), Some("/path".into()));
         assert_eq!(cwd_path("file://localhost/home/alice"), Some("/home/alice".into()));
-        // Empty host: three slashes.
+        // Empty host, three slashes.
         assert_eq!(cwd_path("file:///home/user"), Some("/home/user".into()));
     }
 

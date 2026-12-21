@@ -13,30 +13,30 @@ use vtty::hex_to_rgba_u32 as parse_hex;
 
 /// A named theme file and/or inline colors.
 ///
-/// Generic over the color representation (`CompactString` for config hex,
-/// `u32` once resolved).
+/// Generic over the color representation. `CompactString` holds the config
+/// hex `#RRGGBB`, and `u32` is the resolved value.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct ThemeConfig<T = CompactString> {
-    /// The bundled theme name (`name = "Flexoki Light"`), optional.
+    /// The bundled theme name.
     pub name: Option<CompactString>,
-    /// The default foreground, hex `#RRGGBB`.
+    /// The default foreground.
     pub foreground: Option<T>,
-    /// The default background, hex `#RRGGBB`.
+    /// The default background.
     pub background: Option<T>,
-    /// The cursor color, hex `#RRGGBB`.
+    /// The cursor color.
     pub cursor: Option<T>,
-    /// The cursor text color, hex `#RRGGBB`.
+    /// The cursor text color.
     ///
-    /// Accepted for theme compat; the block cursor inverts with the default
+    /// Accepted for theme compat. The block cursor inverts with the default
     /// background instead.
     pub cursor_text: Option<T>,
-    /// The selection background, hex `#RRGGBB`.
+    /// The selection background.
     pub selection: Option<T>,
-    /// The selection foreground (text), hex `#RRGGBB`.
+    /// The selection foreground text.
     pub selection_text: Option<T>,
-    /// The 16 palette colors, hex `#RRGGBB` (index 0..15).
+    /// The 16 palette colors, indexed `0..15`.
     pub palette: Vec<T>,
 }
 
@@ -58,7 +58,7 @@ impl<T> Default for ThemeConfig<T> {
 impl ThemeConfig<CompactString> {
     /// Resolves the theme.
     ///
-    /// The named file (if `name`) overlaid with the inline keys.
+    /// Loads the named file, if `name`, and overlays the inline keys.
     #[must_use]
     #[cfg_attr(not(feature = "serde"), allow(unused_variables))]
     pub fn resolve(&self, themes_dirs: &[PathBuf]) -> Theme {
@@ -94,7 +94,7 @@ impl ThemeConfig<CompactString> {
 
     /// Overlays the set keys over `resolved`.
     fn merge_into(&self, resolved: &mut ThemeConfig<u32>) {
-        // A palette entry keeps its index: an inline color replaces the theme
+        // A palette entry keeps its index. An inline color replaces the theme
         // file's slot, and any beyond that append.
         for (i, v) in self
             .palette

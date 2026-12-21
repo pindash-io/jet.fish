@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Packed `SGR` attributes (fg | bg | flags in one u64).
+//! Packed `SGR` attributes.
 
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, UnderlineStyle};
 
@@ -10,7 +10,7 @@ use crate::style::Style;
 
 /// The stored render-style bits.
 ///
-/// Every [`SgrFlags`] bit except the parse-only `BLINK_RAPID` (`SGR 6`) and
+/// Every [`SgrFlags`] bit except the parse-only `BLINK_RAPID` and the
 /// `RESET` mark.
 const STYLE_MASK: u64 =
     (SgrFlags::all().bits() & !(SgrFlags::BLINK_RAPID.bits() | SgrFlags::RESET.bits())) as u64;
@@ -23,7 +23,7 @@ const UNDERLINE_STYLE_SHIFT: u32 = 9;
 const UNDERLINE_STYLE_MASK: u64 = 0b111 << UNDERLINE_STYLE_SHIFT;
 const UNDERLINE_COLOR_SHIFT: u32 = 12;
 /// 17 bits holding the `SGR 58` id plus one, so `0` means unset and
-/// `ColorId(0)` (xterm black) round-trips.
+/// `ColorId(0)`, the xterm black color, round-trips.
 const UNDERLINE_COLOR_MASK: u64 = 0x1_ffff << UNDERLINE_COLOR_SHIFT;
 
 /// The compile-time guard, asserting the style bits occupy exactly the low
@@ -39,24 +39,24 @@ const _: () = assert!(
 ///
 /// Fg, bg, and the nine style flags in one u64.
 ///
-/// | bits     | field                                        |
-/// |----------|----------------------------------------------|
-/// | `0..9`   | style flags ([`SgrFlags`], `SGR`-code order) |
-/// | `9..12`  | underline style                              |
-/// | `12..29` | underline color id + 1 ([`ColorId`])         |
-/// | `32..48` | foreground ([`ColorId`])                     |
-/// | `48..64` | background ([`ColorId`])                     |
+/// | bits     | field                         |
+/// |----------|-------------------------------|
+/// | `0..9`   | style flags, `SGR`-code order |
+/// | `9..12`  | underline style               |
+/// | `12..29` | underline color id + 1        |
+/// | `32..48` | foreground                    |
+/// | `48..64` | background                    |
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Attrs(u64);
 
 impl Attrs {
-    /// The default pen (a blank cell).
+    /// The default pen, a blank cell.
     ///
     /// Default fg/bg, no flags, no underline.
     pub const DEFAULT: Self =
         Self(((DEFAULT_FG_ID.0 as u64) << FG_SHIFT) | ((DEFAULT_BG_ID.0 as u64) << BG_SHIFT));
 
-    /// Returns the style flags (the nine [`SgrFlags`] bits).
+    /// Returns the nine stored [`SgrFlags`] bits.
     #[must_use]
     #[inline]
     pub const fn flags(self) -> SgrFlags {
@@ -140,7 +140,7 @@ impl Attrs {
         self.contains(SgrFlags::INVERSE)
     }
 
-    /// Returns `true` if `SGR 8` invisible (conceal) is set.
+    /// Returns `true` if `SGR 8` invisible, conceal, is set.
     #[must_use]
     #[inline]
     pub const fn invisible(self) -> bool {
@@ -356,9 +356,9 @@ mod tests {
         assert!(!a.underline() && !a.blink() && !a.inverse());
     }
 
-    /// `SGR 6` (`BLINK_RAPID`) is parse-only.
+    /// `SGR 6`, `BLINK_RAPID`, is parse-only.
     ///
-    /// Must not leak into the packed underline-style bits (9..11).
+    /// Must not leak into the packed underline-style bits at `9..11`.
     #[test]
     fn apply_flags_masks_parse_only_bits() {
         let a = Attrs::DEFAULT.apply_flags(SgrFlags::BLINK_RAPID, true);
@@ -373,7 +373,7 @@ mod tests {
         let flags = a.span_flags();
         assert!(flags.contains(SgrFlags::BOLD));
         assert!(flags.contains(SgrFlags::ITALIC));
-        // inverse is excluded: the cell screen resolves it at RGB level.
+        // inverse is excluded, the cell screen resolves it at RGB level.
         assert!(!flags.contains(SgrFlags::INVERSE));
     }
 
@@ -383,7 +383,7 @@ mod tests {
         let style = a.to_span_style();
         assert!(style.flags.contains(SgrFlags::BOLD));
         assert!(!style.flags.contains(SgrFlags::INVERSE));
-        // `to_style` keeps the full flags (inverse included).
+        // `to_style` keeps the full flags, inverse included.
         assert!(a.to_style().flags.contains(SgrFlags::INVERSE));
     }
 
@@ -397,7 +397,7 @@ mod tests {
         assert!(!off.underline());
         // `SGR 24` drops the style, so a later `SGR 4` does not resume curly.
         assert_eq!(off.underline_style(), UnderlineStyle::None);
-        // `SGR 24` leaves `SGR 58` alone: they are separate attributes, and the
+        // `SGR 24` leaves `SGR 58` alone. They are separate attributes, and the
         // colour is simply unused until underline returns.
         assert_eq!(off.underline_color(), Some(ColorId(3)));
         assert_eq!(
@@ -415,7 +415,7 @@ mod tests {
         assert!(!b.underline(), "None clears the flag");
     }
 
-    /// `ColorId(0)` (xterm black) is a valid `SGR 58` color, not `None`.
+    /// `ColorId(0)`, xterm black, is a valid `SGR 58` color, not `None`.
     #[test]
     fn underline_color_zero_is_not_none() {
         let a = Attrs::DEFAULT.with_underline_color(Some(ColorId(0)));

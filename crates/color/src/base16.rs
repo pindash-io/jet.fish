@@ -6,10 +6,10 @@
 //! Supplies the default foreground and background plus the baked 16-color ANSI
 //! palette.
 
-/// The conventional default foreground (ANSI black, `0x100f0fff`).
+/// The conventional default foreground, ANSI black.
 pub const DEFAULT_FG: u32 = 0x10_0f_0f_ff;
 
-/// The conventional default background (ANSI white, `0xfffcf0ff`).
+/// The conventional default background, ANSI white.
 ///
 /// Must stay in sync with the GUI window clear color.
 pub const DEFAULT_BG: u32 = 0xff_fc_f0_ff;

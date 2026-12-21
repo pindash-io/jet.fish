@@ -28,15 +28,15 @@ impl PathShape {
 /// A shape quad drawn by the path shader, with no atlas or texture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PathPrimitive {
-    /// The quad origin (top-left) in physical px.
+    /// The quad origin, top-left in physical px.
     pub pos: Vec2,
-    /// The quad dimensions (width, height) in physical px.
+    /// The quad dimensions, width and height, in physical px.
     pub size: Vec2,
     /// The shape's color, packed `0xRRGGBBAA`.
     pub color: u32,
     /// The shape to draw.
     pub shape: PathShape,
-    /// The draw-order page; the UI overlay gets the last page.
+    /// The draw-order page. The UI overlay gets the last page.
     pub page_index: u32,
 }
 

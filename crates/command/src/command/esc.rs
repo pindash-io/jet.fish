@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `ESC` (`ESC x`) decoder.
+//! `ESC`, `ESC x` decoder.
 
 use smallvec::SmallVec;
 use vtty::{Charset, Event};
@@ -9,10 +9,10 @@ use vtty::{Charset, Event};
 use super::codec::{DecodeSeq, EncodeSeq, Encoded};
 use super::{CharsetMarker, Command, Move, Query};
 
-/// A raw `ESC` dispatch (`ESC x`).
+/// A raw `ESC` dispatch, `ESC x`.
 #[derive(Debug)]
 pub struct Esc<'a> {
-    /// The intermediate bytes (`(`, `)`, `*`, `+`, `#`).
+    /// The intermediate bytes, `(`, `)`, `*`, `+`, `#`.
     pub ints: &'a [u8],
     /// The final byte.
     pub byte: u8,
@@ -35,7 +35,7 @@ impl DecodeSeq for Esc<'_> {
 }
 
 impl Esc<'_> {
-    /// Decodes an `ESC` (`ESC x`) sequence into a [`Command`].
+    /// Decodes an `ESC`, `ESC x` sequence into a [`Command`].
     ///
     /// `None` for unhandled sequences.
     #[must_use]
@@ -46,24 +46,24 @@ impl Esc<'_> {
                 let g = marker.index();
                 return Some(Command::CharsetDesignate { g, charset });
             }
-            // `DECALN` (`ESC # 8`).
+            // `DECALN`, `ESC # 8`.
             if marker == b'#' && byte == b'8' {
                 return Some(Command::AlignmentTest);
             }
         }
         let cmd = match byte {
-            b'D' => Move::Index.into(),                    // IND
-            b'M' => Move::ReverseIndex.into(),             // RI
-            b'E' => Move::NewLine.into(),                  // NEL
-            b'H' => Command::TabSet,                       // HTS
-            b'7' => Command::SaveCursor,                   // DECSC
-            b'8' => Command::RestoreCursor,                // DECRC
-            b'=' => Command::SetKeypad(true),              // DECKPAM
-            b'>' => Command::SetKeypad(false),             // DECPNM
-            b'c' => Command::Reset,                        // RIS
-            b'Z' => Command::Query(Query::DeviceAttrs(1)), // decide = DA1
-            b'n' => Command::LockingShift(2),              // LS2
-            b'o' => Command::LockingShift(3),              // LS3
+            b'D' => Move::Index.into(),                    // `IND`
+            b'M' => Move::ReverseIndex.into(),             // `RI`
+            b'E' => Move::NewLine.into(),                  // `NEL`
+            b'H' => Command::TabSet,                       // `HTS`
+            b'7' => Command::SaveCursor,                   // `DECSC`
+            b'8' => Command::RestoreCursor,                // `DECRC`
+            b'=' => Command::SetKeypad(true),              // `DECKPAM`
+            b'>' => Command::SetKeypad(false),             // `DECPNM`
+            b'c' => Command::Reset,                        // `RIS`
+            b'Z' => Command::Query(Query::DeviceAttrs(1)), // `DA1`
+            b'n' => Command::LockingShift(2),              // `LS2`
+            b'o' => Command::LockingShift(3),              // `LS3`
             _ => return None,
         };
         Some(cmd)

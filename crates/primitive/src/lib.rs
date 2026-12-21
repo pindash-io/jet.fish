@@ -36,8 +36,9 @@ pub use glyph::{GlyphKind, GlyphPrimitive};
 pub use image::ImagePrimitive;
 pub use path::{PathPrimitive, PathShape};
 
-/// The draw-order page for cursor quads: above the selection, below the
-/// glyphs.
+/// The draw-order page for cursor quads.
+///
+/// Above the selection, below the glyphs.
 pub const CURSOR_PAGE: u32 = u32::MAX - 1;
 
 /// A draw command, discriminated by the pipeline that draws it.
@@ -52,8 +53,9 @@ pub enum Primitive {
 }
 
 impl Primitive {
-    /// A solid rectangle, for a cursor block or bar, a cell
-    /// background, or a split divider.
+    /// A solid rectangle.
+    ///
+    /// For a cursor block or bar, a cell background, or a split divider.
     #[must_use]
     pub const fn solid(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
         Self::shape(x, y, w, h, color, PathShape::Solid)
@@ -65,21 +67,23 @@ impl Primitive {
         Self::shape(x, y, w, h, color, PathShape::Rounded)
     }
 
-    /// A curly-underline wave; the path shader computes its SDF over this
-    /// box.
+    /// A curly-underline wave.
+    ///
+    /// The path shader computes its SDF over this box.
     #[must_use]
     pub const fn curly(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
         Self::shape(x, y, w, h, color, PathShape::Curly)
     }
 
-    /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`, drawn as
-    /// `shape`.
+    /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`.
+    ///
+    /// Drawn as `shape`.
     #[must_use]
     pub const fn shape(x: f32, y: f32, w: f32, h: f32, color: u32, shape: PathShape) -> Self {
         Self::Path(PathPrimitive::new(Vec2::new(x, y), Vec2::new(w, h), color, shape))
     }
 
-    /// Returns the quad origin (top-left) in physical px.
+    /// Returns the quad origin, top-left in physical px.
     #[must_use]
     pub const fn pos(&self) -> Vec2 {
         match self {
@@ -89,7 +93,7 @@ impl Primitive {
         }
     }
 
-    /// Returns the quad dimensions (width, height) in physical px.
+    /// Returns the quad dimensions, width and height, in physical px.
     #[must_use]
     pub const fn size(&self) -> Vec2 {
         match self {
@@ -127,7 +131,7 @@ impl Primitive {
         }
     }
 
-    /// Moves this primitive to `page` (the UI overlay gets the last page).
+    /// Moves this primitive to `page`, the UI overlay gets the last page.
     pub fn set_page(&mut self, page: u32) {
         match self {
             Self::Glyph(g) => g.page_index = page,
@@ -180,9 +184,10 @@ mod tests {
 
     use super::*;
 
-    /// `shaders/glyph.wesl` branches on `kind`: 0 samples the atlas alpha,
-    /// any other value passes RGBA through. The enum is `repr(u32)` because the
-    /// value rides in a vertex field.
+    /// `shaders/glyph.wesl` branches on `kind`.
+    ///
+    /// 0 samples the atlas alpha, any other value passes `RGBA` through. The
+    /// enum is `repr(u32)` because the value rides in a vertex field.
     #[test]
     fn glyph_kind_matches_the_shader() {
         assert_eq!(GlyphKind::Outline as u32, 0);
@@ -190,15 +195,16 @@ mod tests {
         assert_eq!(GlyphKind::Bitmap as u32, 2);
         assert_eq!(size_of::<GlyphKind>(), 4, "the vertex field is one u32");
 
-        // Bitmap rasterizes to the same straight-alpha RGBA as Colr, so the
+        // Bitmap rasterizes to the same straight-alpha `RGBA` as `Colr`, so the
         // shader takes the same branch for both.
         assert_eq!(GlyphKind::Outline.kind(), 0);
         assert_eq!(GlyphKind::Colr.kind(), 1);
         assert_eq!(GlyphKind::Bitmap.kind(), 1);
     }
 
-    /// `shaders/path.wesl` has one branch per shape; the discriminants are
-    /// the `kind` it matches on.
+    /// `shaders/path.wesl` has one branch per shape.
+    ///
+    /// The discriminants are the `kind` it matches on.
     #[test]
     fn path_shape_matches_the_shader() {
         assert_eq!(PathShape::Solid.kind(), 0);

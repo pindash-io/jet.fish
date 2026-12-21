@@ -22,14 +22,14 @@ fn u1_materializes_a_virtual_placement() {
         screen_start: 0,
     };
 
-    // `a=t` transmits a 2x2 RGBA image id 1.
+    // `a=t` transmits a `2x2` `RGBA` image id 1.
     let transmit = format!("a=t,f=32,s=2,v=2,i=1;{b64}");
     core::assert_matches!(
         parser.parse(transmit.as_bytes(), b'G', ctx),
         ParseOutcome::Handled(_)
     );
 
-    // `a=p,U=1` registers a virtual placement id 7 with a 4x2 box.
+    // `a=p,U=1` registers a virtual placement id 7 with a `4x2` box.
     let place = "a=p,U=1,i=1,p=7,c=4,r=2,z=-1;";
     core::assert_matches!(
         parser.parse(place.as_bytes(), b'G', ctx),
@@ -67,7 +67,7 @@ fn capability_query_acks_in_kitty_format() {
         screen_start: 0,
     };
 
-    // yazi's KGP capability probe: `a=q,t=d,f=24` must answer ok.
+    // yazi's KGP capability probe, `a=q,t=d,f=24`, must answer ok.
     let ParseOutcome::Handled(ParsedImage {
         reply: Some(ok_reply),
         ..
@@ -80,8 +80,8 @@ fn capability_query_acks_in_kitty_format() {
         "the OK ack must be `Gi=<id>;OK` (yazi matches status == OK)"
     );
 
-    // yazi's shared-memory probe: `a=q,t=s,f=24` is unsupported, so it
-    // must answer enoent (anything that is not exactly `ok`).
+    // yazi's shared-memory probe, `a=q,t=s,f=24`, is unsupported, so it
+    // must answer enoent, anything that is not exactly `ok`.
     let ParseOutcome::Handled(ParsedImage {
         reply: Some(shm_reply),
         ..
@@ -97,7 +97,7 @@ fn capability_query_acks_in_kitty_format() {
 
 #[test]
 fn parses_header_fields() {
-    // `a=t` transmits (stores) only, with the full header field set.
+    // `a=t` only stores, with the full header field set.
     let meta = KittyMeta::new(b"a=t,f=24,s=10,v=10,i=42,p=7,C=1,X=3,Y=4,z=-1");
     assert_eq!(meta.id, 42);
     assert_eq!(meta.action, 't');
@@ -116,7 +116,7 @@ fn parses_header_fields() {
 
 #[test]
 fn parses_cell_dimensions() {
-    // jcode (and other clients) send cell dimensions `c=`/`r=` instead of
+    // jcode and other clients send cell dimensions `c=`/`r=` instead of
     // pixel dimensions `s=`/`v=`. Both forms must parse.
     let meta = KittyMeta::new(b"a=T,f=100,c=40,r=12,m=0");
     assert_eq!(meta.cell_size, UVec2::new(40, 12));
@@ -125,7 +125,7 @@ fn parses_cell_dimensions() {
 
 #[test]
 fn decodes_raw_rgba() {
-    // 2x2 RGBA, uncompressed (kitty f=32 stores bytes directly).
+    // `2x2` `RGBA`, uncompressed, kitty `f=32` stores bytes directly.
     let rgba = [
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ];
@@ -137,7 +137,7 @@ fn decodes_raw_rgba() {
 
 #[test]
 fn decodes_raw_rgb_expands_alpha() {
-    // f=24 has no alpha channel: alpha becomes 255.
+    // `f=24` has no alpha channel, alpha becomes 255.
     let rgb = [255_u8, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
     let b64 = Base64::encode(&rgb);
     let (w, h, out) = decode_kitty_rgba(b64.as_bytes(), 24, 2, 2, false).unwrap();
@@ -152,7 +152,7 @@ fn decodes_raw_rgb_expands_alpha() {
 
 #[test]
 fn decodes_zlib_compressed_rgba() {
-    // kitty `o=z`: the base64 payload is zlib (rfc 1950) of the raw RGBA.
+    // kitty `o=z`, the base64 payload is zlib, rfc 1950, of the raw `RGBA`.
     let rgba = [
         255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
     ];

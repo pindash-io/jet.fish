@@ -4,7 +4,7 @@
 //! Terminal-sequence codec.
 //!
 //! [`EncodeSeq`] serializes a [`Command`] to canonical bytes and [`DecodeSeq`]
-//! parses a raw dispatch back; the two are inverses for textual commands.
+//! parses a raw dispatch back. The two are inverses for textual commands.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -23,12 +23,12 @@ use super::{
 
 /// A byte buffer that keeps short sequences inline.
 ///
-/// `CSI`/`ESC` stay inline; long `OSC`/DCS payloads spill to the heap.
+/// `CSI`/`ESC` stay inline. Long `OSC`/`DCS` payloads spill to the heap.
 pub type Encoded = SmallVec<u8, 8>;
 
 /// The encoding of a command into its canonical escape-sequence bytes.
 pub trait EncodeSeq {
-    /// `CSI`/`ESC`/`OSC` sequence (including the `ESC` introducer).
+    /// `CSI`/`ESC`/`OSC` sequence, including the `ESC` introducer.
     fn encode(self) -> Encoded;
 }
 
@@ -70,7 +70,7 @@ impl EncodeSeq for Command {
             }
             Self::SetMode { mode, on } => encode_mode(mode, on),
             Self::SetModes { modes, on } => {
-                // Rebuild the combined form (`CSI` ?1006;1000h) so a
+                // Rebuild the combined form, `CSI ?1006;1000h`, so a
                 // multi-parameter mode sequence round-trips as one command.
                 let mut codes = SmallVec::<i32, 4>::new();
                 let mut private = None;
@@ -79,7 +79,7 @@ impl EncodeSeq for Command {
                         continue;
                     };
                     if private.is_some_and(|prev| prev != p) {
-                        // Mixed ANSI/private params: fall back to one
+                        // Mixed ANSI/private params fall back to one
                         // sequence per mode.
                         return Encoded::from_iter(modes.iter().flat_map(|m| encode_mode(*m, on)));
                     }
@@ -175,7 +175,7 @@ impl EncodeSeq for Command {
             Self::LockingShift(g) => SmallVec::from(match g {
                 2 => [0x1b, b'n'],
                 3 => [0x1b, b'o'],
-                _ => [0x1b, b'n'], // unreachable: only LS2/LS3 decode to LockingShift
+                _ => [0x1b, b'n'], // unreachable, only `LS2`/`LS3` decode to LockingShift
             }),
             Self::Reset => SmallVec::from([0x1b, b'c']),
             Self::SoftReset => Csi::build(None, &[], Some(b"!"), b'p'),
@@ -189,7 +189,7 @@ impl EncodeSeq for Command {
                 Csi::build(Some(b"="), &[flags as i32, mode as i32], None, b'u')
             }
             Self::KittyKeyboardPop(n) => Csi::build(Some(b"<"), &[n as i32], None, b'u'),
-            // Image payloads are decode-only; they don't round-trip.
+            // Image payloads are decode-only. They don't round-trip.
             #[cfg(feature = "kitty")]
             Self::KittyImage(_) => SmallVec::new(),
             #[cfg(feature = "iterm2")]

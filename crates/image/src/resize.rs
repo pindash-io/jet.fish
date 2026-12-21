@@ -8,7 +8,9 @@ use alloc::sync::Arc;
 
 use image::imageops::FilterType;
 
-/// Downscales RGBA pixels to fit `max_w x max_h`, preserving aspect. `None`
+/// Downscales `RGBA` pixels to fit `max_w x max_h`, preserving aspect.
+///
+/// `None`
 /// when already fitting.
 #[must_use]
 pub fn scale_down_rgba(
@@ -28,10 +30,10 @@ pub fn scale_down_rgba(
 mod tests {
     use super::*;
 
-    /// 2x2 image downscaled to fit 1x1 halves each axis.
+    /// `2x2` image downscaled to fit `1x1` halves each axis.
     #[test]
     fn scales_down_and_averages_rgba() {
-        // 2x2 opaque: red, green / blue, white.
+        // `2x2` opaque, red, green / blue, white.
         let px = [
             255, 0, 0, 255, //
             0, 255, 0, 255, //
@@ -44,7 +46,7 @@ mod tests {
         assert_eq!(out[3], 255);
     }
 
-    /// Already-fitting images return `None` (no resize).
+    /// Already-fitting images return `None`, no resize.
     #[test]
     fn fits_images_are_untouched() {
         let px = [1, 2, 3, 4];
@@ -54,11 +56,11 @@ mod tests {
     /// Wide image scales by width. The aspect ratio is preserved.
     #[test]
     fn wide_image_scales_to_max_width() {
-        // 4x2 opaque green.
+        // `4x2` opaque green.
         let px = [0, 255, 0, 255].repeat(4 * 2);
         let (out, w, h) = scale_down_rgba(&px, 4, 2, 2, 512).expect("must scale");
         assert_eq!((w, h), (2, 1));
-        // Both output pixels average the whole green row: opaque green.
+        // Both output pixels average the whole green row, opaque green.
         assert_eq!(&out[..4], &[0, 255, 0, 255]);
         assert_eq!(&out[4..], &[0, 255, 0, 255]);
     }

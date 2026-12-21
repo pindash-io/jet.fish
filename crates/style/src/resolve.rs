@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! SGR color resolution: a [`Style`] plus a palette resolve to the packed fg/bg.
+//! Resolves a [`Style`] plus a palette to the packed fg/bg.
 
 use jetfish_color::{ColorPair, Palette};
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, blend_faint};
@@ -43,7 +43,7 @@ pub const fn reverse_colors(fg: ColorId, bg: ColorId, reverse: bool) -> (ColorId
     (fg, bg)
 }
 
-/// `SGR 1` (bold) maps the 8 normal ANSI fg colors to their bright half.
+/// `SGR 1`, bold, maps the 8 normal ANSI fg colors to their bright half.
 ///
 /// Adds 8 to the id when `bright` is set.
 #[must_use]
@@ -86,7 +86,7 @@ mod tests {
     fn apply_sgr_effects_conceals_faints_and_inverts() {
         let fg = 0xff0000ff;
         let bg = 0x000000ff;
-        // No effects: unchanged.
+        // No effects, unchanged.
         assert_eq!(apply_sgr_effects(fg, bg, false, false, false), ColorPair::new(fg, bg));
         // Invisible paints the fg with the bg.
         assert_eq!(apply_sgr_effects(fg, bg, false, true, false), ColorPair::new(bg, bg));
@@ -105,7 +105,7 @@ mod tests {
             reverse_colors(DEFAULT_FG_ID, DEFAULT_BG_ID, false),
             (DEFAULT_FG_ID, DEFAULT_BG_ID)
         );
-        // On: a default id crosses to the other default ...
+        // When on, a default id crosses to the other default ...
         assert_eq!(
             reverse_colors(DEFAULT_FG_ID, DEFAULT_BG_ID, true),
             (DEFAULT_BG_ID, DEFAULT_FG_ID)
@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(bold_to_bright(normal, false, true), normal);
         // An index already in the bright half is not lifted again.
         assert_eq!(bold_to_bright(already_bright, true, true), already_bright);
-        // The default fg (an id above the 16 ANSI colors) is untouched.
+        // The default fg, an id above the 16 ANSI colors, is untouched.
         assert_eq!(bold_to_bright(DEFAULT_FG_ID, true, true), DEFAULT_FG_ID);
     }
 

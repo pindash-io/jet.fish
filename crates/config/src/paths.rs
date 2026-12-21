@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-/// Returns the theme directory (`~/.config/jetfish/themes`).
+/// Returns the theme directory, `~/.config/jetfish/themes`.
 #[must_use]
 pub fn user_themes_dir() -> PathBuf {
     config_base_dir().join("themes")

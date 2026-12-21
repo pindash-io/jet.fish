@@ -3,15 +3,15 @@
 
 //! Kitty payload decoding.
 //!
-//! Decodes Base64 to raw RGB/RGBA or PNG.
+//! Decodes Base64 to raw `RGB`/`RGBA` or `PNG`.
 
 use alloc::vec::Vec;
 
 use crate::MAX_IMAGE_PAYLOAD;
 
-/// Decodes kitty image data to RGBA pixels.
+/// Decodes kitty image data to `RGBA` pixels.
 ///
-/// Decodes Base64 to raw RGB/RGBA (`f=24`/`f=32`) or PNG (`f=100`).
+/// Decodes Base64, then the raw bytes via [`decode_kitty_raw`].
 #[must_use]
 pub fn decode_kitty_rgba(
     data: &[u8],
@@ -23,7 +23,7 @@ pub fn decode_kitty_rgba(
     use bases::Base64;
     let decoded = Base64::decode(data).ok()?;
     let decoded = if compressed {
-        // Inflate a zlib (RFC 1950) stream.
+        // Inflate a zlib stream, RFC 1950.
         miniz_oxide::inflate::decompress_to_vec_zlib(&decoded).ok()?
     } else {
         decoded
@@ -31,11 +31,11 @@ pub fn decode_kitty_rgba(
     decode_kitty_raw(&decoded, format, width, height)
 }
 
-/// Decodes raw kitty image bytes (base64 already decoded) to RGBA.
+/// Decodes raw kitty image bytes, base64 already decoded, to `RGBA`.
 ///
-/// - `f=24` is RGB, expanded to RGBA (alpha=255).
-/// - `f=32` is RGBA.
-/// - `f=100` is PNG.
+/// - `f=24` is `RGB`, expanded to `RGBA` with alpha 255.
+/// - `f=32` is `RGBA`.
+/// - `f=100` is `PNG`.
 #[must_use]
 pub fn decode_kitty_raw(
     data: &[u8],
@@ -49,7 +49,7 @@ pub fn decode_kitty_raw(
     let decoded = match format {
         24 => {
             let want_rgb = px.checked_mul(3)?;
-            // Reject absurd declared dimensions: the payload is capped, but a hostile
+            // Reject absurd declared dimensions. The payload is capped, but a hostile
             // `s=`/`v=` header could still drive a huge allocation.
             if want_rgb > MAX_IMAGE_PAYLOAD {
                 return None;
@@ -91,7 +91,7 @@ pub fn decode_kitty_file(
     decode_kitty_raw(&bytes, format, width, height)
 }
 
-/// Crops an RGBA raster to a source rectangle (`x`, `y`, `w`, `h`). `w=0`
+/// Crops an `RGBA` raster to a source rectangle, `x`, `y`, `w`, `h`. `w=0`
 /// or `h=0` means "to the edge". Clamped to the raster.
 #[must_use]
 pub(super) fn crop_rgba(
@@ -132,9 +132,9 @@ mod parser_tests {
 
     #[test]
     fn crop_rgba_clamps_overflowing_extent() {
-        // 2x2 RGBA.
+        // `2x2` `RGBA`.
         let rgba = [255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
-        // x=1, w=2, disp_w=u32::MAX: `x + disp_w` would overflow u32 without
+        // `x=1`, `w=2`, disp_w=u32::MAX: `x + disp_w` would overflow u32 without
         // the saturating clamp; the crop must clamp to the raster edge.
         let (cw, ch, out) = crop_rgba(&rgba, 2, 2, 1, 0, u32::MAX, 0);
         assert_eq!((cw, ch), (1, 2));
@@ -143,8 +143,8 @@ mod parser_tests {
 
     #[test]
     fn kitty_file_transmission_decodes() {
-        // broot's default medium: `t=t` with a base64 temp-file path holding
-        // raw RGBA. Write the file, then drive the parser.
+        // broot's default medium, `t=t`, with a base64 temp-file path holding
+        // raw `RGBA`. Write the file, then drive the parser.
         let dir = std::env::temp_dir();
         let path = dir.join("jetfish_kitty_file_test.rgba");
         let rgba = [255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];

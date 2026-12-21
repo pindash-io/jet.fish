@@ -49,8 +49,8 @@ impl Span {
     }
 }
 
-/// A sorted `SGR` color spans list with byte-index lookups
-/// , `Vec<Span>` wrapper.
+/// A sorted `SGR` color spans list with byte-index lookups,
+/// `Vec<Span>` wrapper.
 ///
 /// # Examples
 ///
