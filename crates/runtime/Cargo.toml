@@ -1,22 +1,27 @@
 [package]
 name = "jetfish_runtime"
-description = "Terminal runtime: generic Term shell, PTY/input encoding, backend registry."
-keywords = ["terminal", "pty"]
+description = "Terminal runtime, a generic shell over a PTY."
+keywords = ["pty", "runtime", "shell", "terminal"]
 categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
-log.workspace = true
 jetfish_log.workspace = true
-jetfish_protocol.workspace = true
+jetfish_protocol = { workspace = true, features = ["std"] }
 jetfish_geometry.workspace = true
 jetfish_shell.workspace = true
 vtty.workspace = true
 
 glam.workspace = true
+
+log.workspace = true
 
 compact_str.workspace = true
 snafu.workspace = true
