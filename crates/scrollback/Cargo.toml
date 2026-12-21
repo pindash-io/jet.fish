@@ -1,16 +1,21 @@
 [package]
 name = "jetfish_scrollback"
-description = "Disk-backed append-only mmap'd scrollback archive."
-keywords = ["terminal", "scrollback"]
-categories = ["command-line-interface"]
+description = "Disk-backed append-only memory-mapped scrollback archive."
+keywords = ["log", "mmap", "scrollback", "terminal"]
+categories = ["data-structures"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
-log.workspace = true
 jetfish_protocol.workspace = true
+
+log.workspace = true
 
 rustix = { workspace = true, features = ["process"] }
 memmap2.workspace = true
