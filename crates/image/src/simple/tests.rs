@@ -118,7 +118,7 @@ fn decode_png_preserves_transparent_background() {
 
 #[test]
 fn decode_png_grayscale_and_alpha() {
-    // `2x1` grayscale+alpha, gray is replicated into `RGB`, alpha preserved.
+    // `2x1` grayscale + alpha, gray is replicated into `RGB`, alpha preserved.
     let mut data = Vec::new();
     {
         let mut enc = png::Encoder::new(std::io::Cursor::new(&mut data), 2, 1);
