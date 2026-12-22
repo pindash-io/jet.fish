@@ -1,23 +1,30 @@
 [package]
 name = "jetfish_shell"
-description = "Main/alt dual-buffer Screen + ScreenShared context."
-keywords = ["terminal", "screen"]
+description = "Main and alternate buffer shell."
+keywords = ["screen", "shell", "terminal"]
 categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
-default = ["kitty", "iterm2", "sixel", "simd"]
-simd = ["jetfish_protocol/simd", "vtty/simd-transcode"]
-kitty = ["jetfish_command/kitty", "jetfish_image/kitty"]
-iterm2 = ["jetfish_command/iterm2", "jetfish_image/iterm2"]
-sixel = ["jetfish_image/sixel"]
+default = ["std", "kitty", "iterm2", "sixel", "simd"]
+simd = ["jetfish_protocol/simd", "vtty/simd_transcode"]
+kitty = ["std", "jetfish_command/kitty", "dep:jetfish_image", "jetfish_image/kitty"]
+iterm2 = ["std", "jetfish_command/iterm2", "dep:jetfish_image", "jetfish_image/iterm2"]
+sixel = ["std", "dep:jetfish_image", "jetfish_image/sixel"]
+# The decoded terminal images, Sixel / kitty / iTerm2. Disable for a
+# `no_std` + `alloc` build of the pure buffer/screen shell.
+std = []
 
 [dependencies]
 jetfish_command.workspace = true
-jetfish_image = { workspace = true, features = ["simple"] }
+jetfish_image = { workspace = true, optional = true }
 jetfish_protocol.workspace = true
 jetfish_color.workspace = true
 jetfish_geometry.workspace = true
