@@ -10,13 +10,12 @@ const COLS: usize = 40;
 const ROWS: usize = 10;
 
 fn fixture_names() -> Vec<String> {
-    let mut names: Vec<String> =
-        std::fs::read_dir(jetfish_replay::fixture_dir("apps", "fancy-cat"))
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.path().extension().is_some_and(|x| x == "stdout"))
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
+    let mut names: Vec<String> = std::fs::read_dir(jetfish_replay::app_dir("fancy-cat"))
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().extension().is_some_and(|x| x == "stdout"))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
@@ -28,7 +27,7 @@ fn fancy_cat_image() {
 
     let mut failures = Vec::new();
     for name in &names {
-        let path = jetfish_replay::fixture_dir("apps", "fancy-cat").join(name);
+        let path = jetfish_replay::app_dir("fancy-cat").join(name);
         let bytes = std::fs::read(&path).unwrap();
 
         let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -45,9 +44,7 @@ fn fancy_cat_image() {
         }
         let expected = std::fs::read_to_string(&snapshot_path).unwrap();
         if got != expected {
-            failures.push(format!(
-                "{name}:\n--- expected ---\n{expected}--- got ---\n{got}"
-            ));
+            failures.push(format!("{name}:\n--- expected ---\n{expected}--- got ---\n{got}"));
         }
     }
 

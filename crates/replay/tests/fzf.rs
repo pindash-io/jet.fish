@@ -12,7 +12,7 @@ const COLS: usize = 80;
 const ROWS: usize = 24;
 
 /// Dump the visible viewport into a stable, diff-friendly string. Wide chars
-/// are annotated `{col}:w=2`; non-default attributes are annotated per cell.
+/// are annotated `{col}:w=2`. Non-default attributes are annotated per cell.
 fn dump(screen: &CellScreen) -> String {
     let mut out = String::new();
     let lines = &screen.lines;
@@ -24,7 +24,7 @@ fn dump(screen: &CellScreen) -> String {
         let cells = line.visible_cells(&screen.text, screen.offset);
         for cell in &cells {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');
@@ -78,7 +78,7 @@ fn dump(screen: &CellScreen) -> String {
 
 #[test]
 fn fzf_session() {
-    let path = jetfish_replay::fixture_dir("apps", "fzf").join("session.stdout");
+    let path = jetfish_replay::app_dir("fzf").join("session.stdout");
     let bytes = std::fs::read(&path).unwrap();
 
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -88,24 +88,21 @@ fn fzf_session() {
     screen.flush();
 
     let got = dump(&screen);
-    let snapshot_path = jetfish_replay::fixture_dir("apps", "fzf").join("session.snapshot");
+    let snapshot_path = jetfish_replay::app_dir("fzf").join("session.snapshot");
     if std::env::var("UPDATE_SNAPSHOTS").is_ok() || !snapshot_path.exists() {
         std::fs::write(&snapshot_path, &got).unwrap();
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "fzf session snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "fzf session snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }
 
-/// fzf's `▌` (U+258C) pointer survives the alt-screen replay: 10 items, 10
+/// fzf's `▌`, U+258C pointer survives the alt-screen replay: 10 items, 10
 /// pointers. The selected item's pointer is bold + colored + highlighted;
 /// the others are plain.
 #[test]
 fn fzf_thumb_pointer_preserved() {
-    let path = jetfish_replay::fixture_dir("apps", "fzf").join("thumb.session.stdout");
+    let path = jetfish_replay::app_dir("fzf").join("thumb.session.stdout");
     let mut bytes = std::fs::read(&path).unwrap();
     // Stop before the final `?1049l` so the alt screen is still active.
     if let Some(pos) = bytes.windows(8).position(|w| w == b"\x1b[?1049l") {
@@ -117,23 +114,20 @@ fn fzf_thumb_pointer_preserved() {
     let mut parser = vtty::Parser::new();
     parser.advance(&mut screen, &bytes);
     screen.flush();
-    assert!(
-        screen.is_alt(),
-        "thumb session must still be in the alt screen"
-    );
+    assert!(screen.is_alt(), "thumb session must still be in the alt screen");
 
     // Collect the `▌` pointers as (row, col, attrs), one per item row.
     let mut pointers = Vec::new();
     for r in 0..screen.lines.len() {
         let cells = screen.lines[r].visible_cells(&screen.text, screen.offset);
         if let Some((col, cell)) = cells.iter().enumerate().find(|(_, c)| c.ch() == '▌') {
-            pointers.push((r, col, cell.attrs(screen.styles.slice())));
+            pointers.push((r, col, cell.attrs(&screen.styles)));
         }
     }
     assert_eq!(pointers.len(), 10, "one `▌` pointer per item");
 
-    // The selected item is the first pointer row (reverse layout): bold +
-    // colored fg + highlighted bg. The rest are plain (no bold, no bg).
+    // The selected item is the first pointer row, reverse layout: bold +
+    // colored fg + highlighted bg. The rest are plain, no bold, no bg.
     let (_, sel_col, sel_attrs) = pointers[0];
     assert!(sel_attrs.bold(), "selected item's pointer must be bold");
     assert_ne!(
@@ -147,19 +141,13 @@ fn fzf_thumb_pointer_preserved() {
         "selected pointer must sit on the highlighted row"
     );
     for &(r, col, attrs) in &pointers[1..] {
-        assert!(
-            !attrs.bold(),
-            "non-selected pointer at r{r} must not be bold"
-        );
+        assert!(!attrs.bold(), "non-selected pointer at r{r} must not be bold");
         assert_ne!(
             attrs.fg(),
             vtty::DEFAULT_FG_ID,
             "non-selected pointer at r{r} must keep its colored foreground"
         );
-        assert_eq!(
-            col, sel_col,
-            "non-selected pointer at r{r} must stay in the pointer gutter"
-        );
+        assert_eq!(col, sel_col, "non-selected pointer at r{r} must stay in the pointer gutter");
     }
 }
 
@@ -168,7 +156,7 @@ fn fzf_thumb_pointer_preserved() {
 /// cursor lands back on the prompt.
 #[test]
 fn fzf_move_session_keeps_pointer_and_cursor() {
-    let path = jetfish_replay::fixture_dir("apps", "fzf").join("move.session.stdout");
+    let path = jetfish_replay::app_dir("fzf").join("move.session.stdout");
     let mut bytes = std::fs::read(&path).unwrap();
     if let Some(pos) = bytes.windows(8).position(|w| w == b"\x1b[?1049l") {
         bytes.truncate(pos);
@@ -179,18 +167,15 @@ fn fzf_move_session_keeps_pointer_and_cursor() {
     let mut parser = vtty::Parser::new();
     parser.advance(&mut screen, &bytes);
     screen.flush();
-    assert!(
-        screen.is_alt(),
-        "move session must still be in the alt screen"
-    );
+    assert!(screen.is_alt(), "move session must still be in the alt screen");
 
-    // The hardware cursor rests on the prompt (row 1, after "> ") and stays
+    // The hardware cursor rests on the prompt, row 1, after "> " and stays
     // visible.
     assert_eq!(screen.cursor_row(), 1, "cursor must return to the prompt");
     assert_eq!(screen.cursor_col(), 4, "cursor sits after the prompt");
     assert!(screen.cursor_visible(), "cursor must stay visible");
 
-    // The pointer moved from "one" (row 3) to "two" (row 4): row 4's pointer
+    // The pointer moved from "one", row 3 to "two", row 4: row 4's pointer
     // is now bold, row 3's is plain.
     let mut selected = None;
     let mut plain = 0_usize;
@@ -200,7 +185,7 @@ fn fzf_move_session_keeps_pointer_and_cursor() {
             continue;
         };
         assert_eq!(col, 2, "pointer must stay in the pointer gutter at r{r}");
-        let attrs = cell.attrs(screen.styles.slice());
+        let attrs = cell.attrs(&screen.styles);
         if attrs.bold() {
             assert!(selected.is_none(), "exactly one selected pointer");
             selected = Some(r);

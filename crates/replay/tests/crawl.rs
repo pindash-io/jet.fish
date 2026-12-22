@@ -8,23 +8,16 @@ use jetfish_geometry::Grid;
 
 fn dump(screen: &CellScreen) -> String {
     let mut out = String::new();
-    out.push_str(&format!(
-        "cursor {} {}\n",
-        screen.cursor_row(),
-        screen.cursor_col()
-    ));
+    out.push_str(&format!("cursor {} {}\n", screen.cursor_row(), screen.cursor_col()));
     for (r, line) in screen.lines.iter().enumerate() {
-        out.push_str(&format!(
-            "r{r} {:?}\n",
-            line.text(&screen.text, screen.offset).trim_end()
-        ));
+        out.push_str(&format!("r{r} {:?}\n", line.text(&screen.text, screen.offset).trim_end()));
     }
     out
 }
 
 #[test]
 fn crawl_frames_cumulatively() {
-    let dir = jetfish_replay::fixture_dir("conformance", "vt100/data/crawl");
+    let dir = jetfish_replay::conformance_dir("vt100").join("data/crawl");
     let mut screen = CellScreen::new(Grid::new(80, 0));
     screen.set_rows(24);
     let mut parser = vtty::Parser::new();

@@ -16,10 +16,6 @@ pub fn insc(c: char) -> Insc {
 }
 
 /// The preposed, visual-position left spacing vowels the terminal shapes.
-///
-/// `InSC` alone cannot separate these from the postposed vowels.
-/// `Indic_Positional_Category` would, but it is not exposed by ICU4X yet, so
-/// this small list stands in for `InPC::Left`.
 #[must_use]
 #[inline]
 pub const fn is_preposed_vowel(c: char) -> bool {

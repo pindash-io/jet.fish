@@ -5,9 +5,7 @@
 
 use memmap2::MmapMut;
 
-/// Advises the resident pages of `[0, offset)` away, so the file re-faults
-/// them. Darwin's call only marks the range and flushes on the calling thread,
-/// which is why the trim path skips it there.
+/// Advises the resident pages of `[0, offset)` away.
 #[inline]
 pub(super) fn free_pages(map: &MmapMut, offset: usize) {
     cfg_select! {

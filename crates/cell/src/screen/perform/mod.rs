@@ -1,18 +1,17 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! `vtty` [`Perform`] impl for [`CellScreen`]. CSI/ESC/OSC use the shared
-//! handlers; print and DCS stay cell-screen specific.
+//! `vtty` [`Perform`] impl for [`CellScreen`]. `CSI`/`ESC`/`OSC` use the shared
+//! handlers. Print and `DCS` stay cell-screen specific.
 
 use compact_str::CompactString;
 use glam::USizeVec2;
-
-use jetfish_command::{Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler};
+use jetfish_command::{
+    Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler, csi_param_0, csi_param_1,
+};
 use jetfish_geometry::CursorPos;
 use jetfish_style::Attrs;
-use vtty::Perform;
-use vtty::{ColorId, SgrFlags, TermFlags};
-use vtty::{PerformProgramStatus, ProgramStatus};
+use vtty::{ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags};
 
 mod dcs;
 mod print;
@@ -20,9 +19,7 @@ mod print;
 use crate::CellScreen;
 
 impl CellScreen {
-    /// Whether the fused `print_line`/`print_crlf_line` ASCII fast path is
-    /// valid: no buffered pending run, no SS2/SS3 single shift, the ASCII
-    /// charset, and LNM off (bare lf is an index, CRLF homes via the cr).
+    /// Returns `true` if the ASCII fast path is valid.
     #[inline]
     fn fused_ascii_line_ok(&self) -> bool {
         self.pending.is_empty()
@@ -30,12 +27,7 @@ impl CellScreen {
             && !self.buf.flags.contains(TermFlags::LINEFEED)
     }
 
-    /// The common `print_line`/`print_crlf_line` body.
-    ///
-    /// The fused ASCII fast path and the general path differ only in the
-    /// `crlf` carriage-return. LNM is off in the fast path (gated by
-    /// [`Self::fused_ascii_line_ok`]), so the line end is `index()`, not
-    /// `newline()`.
+    /// Runs the `print_line`/`print_crlf_line` body.
     #[inline]
     fn print_line_impl(&mut self, s: &[u8], crlf: bool) {
         if self.fused_ascii_line_ok() {
@@ -56,19 +48,14 @@ impl CellScreen {
         self.index_or_newline();
     }
 
-    /// The line ended.
-    ///
-    /// The next mark attaches to the char at the cursor (not the base before
-    /// it), and the trailing-char state clears.
+    /// Resets the line-end state.
     #[inline]
     fn reset_line_end(&mut self) {
         self.set_zwj_open(false);
         self.last_char = None;
     }
 
-    /// Applies a direct SGR from the raw params (no buffered text). Returns
-    /// true when the params matched one of the common forms: reset, ANSI
-    /// color, 256-color, or bold+truecolor, and the pen was updated.
+    /// Applies a direct `SGR` from the raw params, no buffered text.
     pub(crate) fn direct_sgr(&mut self, params: &[i32], grapheme_open: bool) -> bool {
         let pen = match params {
             [] | [0] => Attrs::DEFAULT,
@@ -95,8 +82,8 @@ impl CellScreen {
         true
     }
 
-    /// Place a decoded kitty image at the cursor, advancing past it unless the
-    /// command asked otherwise.
+    /// Places a decoded kitty image at the cursor, advancing past it unless
+    /// the command asked otherwise.
     #[cfg(feature = "kitty")]
     pub(crate) fn place_kitty_image(&mut self, img: &jetfish_image::KittyImage) {
         let ctx = jetfish_image::ImageCtx {
@@ -118,8 +105,7 @@ impl CellScreen {
         self.set_cursor(self.cursor.x + cols, self.cursor.y + rows.saturating_sub(1));
     }
 
-    /// Decode + place an iTerm2 inline image (PNG) at the cursor, then move
-    /// the cursor past it unless `doNotMoveCursor=1`.
+    /// Decodes and places an iTerm2 inline image at the cursor.
     #[cfg(feature = "iterm2")]
     pub(crate) fn place_iterm2_image(&mut self, img: &jetfish_image::Iterm2Image) {
         let ctx = jetfish_image::ImageCtx {
@@ -151,21 +137,19 @@ impl Perform for CellScreen {
         print::Print.print_bytes(self, s);
     }
 
-    /// Batched non-ASCII print.
-    ///
-    /// The parser already coalesces consecutive code points into one
-    /// `print_codepoints` call; the cell screen pushes width-consuming runs
-    /// into the pending buffer in bulk.
+    /// Prints a batch of non-ASCII code points.
     fn print_codepoints(&mut self, codepoints: &[u32]) {
         print::Print.print_codepoints(self, codepoints);
     }
 
-    /// Fused `print_bytes` + bare `\n` (the raw-lf streaming hot path).
+    /// Performs the fused `print_bytes` + bare `\n`, the raw-`LF` streaming hot
+    /// path.
     fn print_line(&mut self, s: &[u8]) {
         self.print_line_impl(s, false);
     }
 
-    /// Fused `print_bytes` + `\r` + `\n` (the opost/PTY streaming hot path).
+    /// Performs the fused `print_bytes` + `\r` + `\n`, the opost/PTY streaming hot
+    /// path.
     fn print_crlf_line(&mut self, s: &[u8]) {
         self.print_line_impl(s, true);
     }
@@ -173,21 +157,16 @@ impl Perform for CellScreen {
     fn execute(&mut self, b: u8) {
         self.close_grapheme();
         print::Print.execute(self, b);
-        // C0 controls (LF/CR/BS/DEL/HT/…) are grapheme-breaking.
+        // C0 controls, `LF`/`CR`/`BS`/`DEL`/`HT`/`...` are grapheme-breaking.
         self.set_zwj_open(false);
     }
 
     fn csi_dispatch(&mut self, params: &[i32], sep: u16, ints: &[u8], final_byte: u8) {
-        // Direct CUP (`CSI r;c H` / `f`) with nothing buffered: skips the
-        // CsiHandler flush and the grapheme save/restore below, matching
-        // `dispatch_csi`'s H/f arm.
+        // Direct `CUP` with nothing buffered: skips the flush and save/restore.
         if matches!(final_byte, b'H' | b'f') && ints.is_empty() && self.pending.is_empty() {
-            let mut pos = CursorPos::new(
-                params.get(1).copied().unwrap_or(1).max(1) as usize - 1,
-                params.first().copied().unwrap_or(1).max(1) as usize - 1,
-            );
-            // DECOM normalization is the rare case: defer the full CsiCtx
-            // construction to it (the common path only needs the origin bit).
+            let mut pos = CursorPos::new(csi_param_0(params, 1), csi_param_0(params, 0));
+            // `DECOM` normalization is the rare case: defer the full CsiCtx
+            // construction to it, the common path only needs the origin bit.
             if self.buf.flags.contains(TermFlags::ORIGIN) {
                 let ctx = self.decode_ctx();
                 pos = (pos + CursorPos::new(ctx.margin.x, ctx.scroll.x))
@@ -198,20 +177,15 @@ impl Perform for CellScreen {
             self.set_zwj_open(false);
             return;
         }
-        // SGR (`m`), REP (`b`) and DECSTBM (`r`) are non-breaking (UAX #29
-        // GB9): a 0-width mark after an SGR still attaches to the base before
-        // it. `CsiHandler.csi` resets `grapheme_open`, so restore it here.
+        // `SGR`/`REP`/`DECSTBM` are non-breaking, so restore the grapheme.
         let non_breaking = matches!(final_byte, b'm' | b'b' | b'r');
         let grapheme_open = self.grapheme_open();
-        // Close the grapheme before the CSI only when it was open; a closed
-        // grapheme needs no save/restore round-trip (the empty-pending flush
-        // leaves it closed, and a non-empty flush resets it to closed).
+        // Close the grapheme before the `CSI` only when it was open.
         if grapheme_open {
             self.close_grapheme();
         }
-        // Direct SGR with no buffered text: apply the pen straight from the
-        // raw params, skipping the CsiHandler flush + dispatch_csi +
-        // parse_effects + apply_effect chain (the per-word SGR corpus shapes).
+        // With no buffered text, a direct `SGR` applies the pen straight from
+        // the raw params, skipping the decode chain.
         if final_byte == b'm'
             && ints.is_empty()
             && self.pending.is_empty()
@@ -219,15 +193,13 @@ impl Perform for CellScreen {
         {
             return;
         }
-        // Relative motion, erase and single modes need no grapheme
-        // save/restore: they are controls, so the open grapheme closes and
-        // stays closed. Placed after the SGR path, which is the one shape
-        // frequent enough to deserve no prologue at all.
+        // Relative motion/erase/single modes are controls: the open grapheme
+        // closes and stays closed. After the `SGR` path, the hot one.
         if self.pending.is_empty() {
             match final_byte {
                 b'm' => {}
                 b'A' | b'k' | b'B' | b'e' | b'C' | b'a' | b'D' | b'j' if ints.is_empty() => {
-                    let n = params.first().copied().unwrap_or(1).max(1) as usize;
+                    let n = csi_param_1(params, 0);
                     let m = match final_byte {
                         b'A' | b'k' => Move::Up(n),
                         b'B' | b'e' => Move::Down(n),
@@ -240,8 +212,8 @@ impl Perform for CellScreen {
                     return;
                 }
                 b'h' | b'l' if ints.len() <= 1 => {
-                    // Single private/public mode: the same shape
-                    // `dispatch_csi` takes, minus the flush and context.
+                    // A single private/public mode takes the same shape as
+                    // `dispatch_csi`, minus the flush and context.
                     let private = ints == b"?";
                     if (private || ints.is_empty())
                         && let [code] = params
@@ -268,9 +240,7 @@ impl Perform for CellScreen {
         }
         CsiHandler.csi(self, params, sep, ints, final_byte);
         if final_byte == b'b' {
-            // REP's `repeat_char` already re-opened the grapheme (the next
-            // mark attaches to the repeated base): keep that, don't restore
-            // the pre-CSI value.
+            // `REP` already re-opened the grapheme; keep that.
             return;
         }
         if non_breaking {
@@ -299,9 +269,7 @@ impl Perform for CellScreen {
     }
 
     fn put_slice(&mut self, bytes: &[u8]) {
-        // DCS payload bulk append: the kitty `_G` corpus is a single 4 KB
-        // base64 run per sequence, so the per-byte `put` dispatch is pure
-        // overhead.
+        // `DCS` payloads append in bulk.
         self.shared.image.push_slice(bytes);
     }
 
@@ -310,30 +278,35 @@ impl Perform for CellScreen {
     }
 
     fn osc_dispatch(&mut self, params: &[&[u8]], bell_terminated: bool) {
-        let first = params.first().copied();
+        let [code, body @ ..] = params else {
+            self.close_grapheme();
+            OscHandler.osc(self, params, bell_terminated);
+            self.set_zwj_open(false);
+            return;
+        };
+        let code = *code;
         // Extension hooks claim first; fall through to the built-in handler.
-        // Check the OSC number here so the common 0/1/52/1337 shapes skip the
+        // Check the `OSC` number here so the common 0/1/52/1337 shapes skip the
         // ProgramStatus parse inside `route_osc_7501`.
-        if matches!(first, Some(b"7501")) && self.route_osc_7501(params) {
+        if code == b"7501" && self.route_osc_7501(params) {
             return;
         }
         self.close_grapheme();
-        // Direct title (OSC 0/1/2) with no buffered text: skip the
-        // OscHandler flush + dispatch_osc + Osc::parse + apply chain.
+        // With no buffered text, a direct title skips the Osc chain.
         if self.pending.is_empty()
-            && matches!(first, Some(b"0" | b"1" | b"2"))
-            && let Some(v) = params.get(1)
+            && matches!(code, b"0" | b"1" | b"2")
+            && let Some(v) = body.first()
         {
             self.set_title(CompactString::from_utf8_lossy(v));
             self.set_zwj_open(false);
             return;
         }
-        // Direct clipboard copy (OSC 52;c/p/s;base64) with no buffered text
+        // Direct clipboard copy, `OSC 52;c/p/s;base64` with no buffered text
         // and a permissive policy: skip the same chain.
         if self.pending.is_empty()
-            && matches!(first, Some(b"52"))
-            && matches!(params.get(1).copied(), Some(b"c" | b"p" | b"s"))
-            && let Some(payload) = params.get(2)
+            && code == b"52"
+            && matches!(body.first().copied(), Some(b"c" | b"p" | b"s"))
+            && let Some(payload) = body.get(1)
             && *payload != b"?"
             && matches!(self.osc_policy(), Osc52::OnlyCopy | Osc52::CopyPaste)
         {
@@ -341,10 +314,10 @@ impl Perform for CellScreen {
             self.set_zwj_open(false);
             return;
         }
-        // Direct iTerm2 image (OSC 1337;File=…) with no buffered text.
+        // Direct iTerm2 image, `OSC 1337;File=...`, with no buffered text.
         #[cfg(feature = "iterm2")]
-        if self.pending.is_empty() && matches!(first, Some(b"1337")) {
-            if let Some(img) = jetfish_image::parse_iterm2(params) {
+        if self.pending.is_empty() && code == b"1337" {
+            if let Some(img) = jetfish_image::parse_iterm2(body) {
                 self.place_iterm2_image(&img);
             }
             self.set_zwj_open(false);
@@ -355,8 +328,8 @@ impl Perform for CellScreen {
     }
 }
 
-/// OSC 7501 report → store it. `osc_dispatch` routes it before the built-in
-/// handler.
+/// Stores the `OSC 7501` report. `osc_dispatch` routes it before
+/// the built-in handler.
 impl PerformProgramStatus for CellScreen {
     fn program_status(&mut self, status: ProgramStatus) {
         self.set_program_status(status);

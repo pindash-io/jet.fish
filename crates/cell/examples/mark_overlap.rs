@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Probe: `( U+0301`: does the combining acute attach to the paren, and how
-//! does it render?
+//! Probe: whether the combining acute in `( U+0301` attaches to the paren, and
+//! how it renders.
 //!
 //! Run: `cargo run -p jetfish_cell --example mark_overlap`
 
@@ -18,12 +18,7 @@ fn main() {
     let m = s.visible_cells_at(0);
     println!("cells: {}", m.cells.len());
     for (i, c) in m.cells.iter().enumerate() {
-        println!(
-            "  cell[{i}] ch={:?} width={} combining={:?}",
-            c.ch(),
-            c.width(),
-            m.combining(i),
-        );
+        println!("  cell[{i}] ch={:?} width={} combining={:?}", c.ch(), c.width(), m.combining(i),);
     }
     println!("text: {:?}", s.lines[0].text(&s.text, s.offset));
 }

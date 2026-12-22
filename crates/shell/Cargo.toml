@@ -23,15 +23,16 @@ sixel = ["std", "dep:jetfish_image", "jetfish_image/sixel"]
 std = []
 
 [dependencies]
+jetfish_color.workspace = true
 jetfish_command.workspace = true
+jetfish_geometry.workspace = true
 jetfish_image = { workspace = true, optional = true }
 jetfish_protocol.workspace = true
-jetfish_color.workspace = true
-jetfish_geometry.workspace = true
 vtty.workspace = true
 
-compact_str.workspace = true
 glam.workspace = true
+
+compact_str.workspace = true
 
 [lints]
 workspace = true

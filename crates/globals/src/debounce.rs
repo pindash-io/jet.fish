@@ -9,7 +9,7 @@ pub use jetfish_protocol::Debounce;
 
 static DEBOUNCE: OnceLock<Debounce> = OnceLock::new();
 
-/// Overrides the debounce knobs. Call once at startup, before engines spawn.
+/// Overrides the debounce knobs.
 pub fn set_debounce(d: Debounce) {
     let _ = DEBOUNCE.set(d);
 }

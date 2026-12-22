@@ -10,8 +10,7 @@ use image::imageops::FilterType;
 
 /// Downscales `RGBA` pixels to fit `max_w x max_h`, preserving aspect.
 ///
-/// `None`
-/// when already fitting.
+/// `None` when already fitting.
 #[must_use]
 pub fn scale_down_rgba(
     pixels: &[u8],

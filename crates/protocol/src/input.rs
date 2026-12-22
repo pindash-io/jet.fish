@@ -64,16 +64,15 @@ pub fn encode_mouse_report(
 #[must_use]
 pub fn alt_screen_action(mode: TermFlags, on: bool) -> Option<AltScreenSwitch> {
     if mode.contains(TermFlags::ALT_SCREEN) {
-        // Mode 47 is a persistent grid, never saves the cursor or clears.
+        // Mode 47 is a persistent grid, no save or clear.
         return Some(AltScreenSwitch::empty());
     }
     if mode.contains(TermFlags::ALT_SCREEN_1047) {
-        // Mode 1047 clears on exit, save false and clear not on.
+        // Mode 1047 clears on exit.
         return Some(if on { AltScreenSwitch::empty() } else { AltScreenSwitch::CLEAR });
     }
     if mode.contains(TermFlags::ALT_SCREEN_1049) {
-        // Mode 1049 saves/restores the cursor, clears on entry, save true
-        // and clear on.
+        // Mode 1049 clears on entry and saves the cursor both ways.
         return Some(if on {
             AltScreenSwitch::SAVE | AltScreenSwitch::CLEAR
         } else {

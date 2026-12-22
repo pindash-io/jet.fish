@@ -14,7 +14,9 @@ all-features = true
 
 [dependencies]
 vtty.workspace = true
+
 color.workspace = true
+
 hashbrown.workspace = true
 smallvec.workspace = true
 

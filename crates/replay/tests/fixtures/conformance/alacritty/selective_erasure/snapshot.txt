@@ -1,0 +1,4 @@
+cursor 2 0
+r0 " BC"
+r1 "ABC       "
+r2 "          "

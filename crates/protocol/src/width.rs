@@ -3,8 +3,7 @@
 
 //! Byte/cell width helpers.
 //!
-//! Re-exported from `vtty_width`, the width model's source of truth, so the
-//! line and cell screens share one implementation.
+//! Re-exported from `vtty_width`, the width model's source of truth.
 
 use alloc::string::String;
 
@@ -17,7 +16,7 @@ use crate::insc::{IndicJoin, Insc, indic_join_override, is_preposed_vowel};
 
 /// Returns the byte offset just past the trailing width-0 marks at `byte`.
 ///
-/// Widths come from the whole `text` so a ZWJ continuation stays 0-width.
+/// Widths come from the whole `text`.
 #[must_use]
 #[inline]
 pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
@@ -26,12 +25,8 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 }
 
 /// Returns `true` if `c` joins the preceding base, a vowel or mark written
-/// after the consonant.
-///
-/// Unicode classifies these as `Other`/`Extend`/`SpacingMark`, but they form
-/// one visual syllable with the preceding consonant. The rule is
-/// property-driven. `Gcb::Extend`/`SpacingMark`, the postposed
-/// [`Insc`] values, and the Lao `ອ`/`ຽ` override.
+/// after the consonant: `Gcb::Extend`/`SpacingMark`, the postposed [`Insc`]
+/// values, and the Lao `ອ`/`ຽ` override.
 #[must_use]
 #[inline]
 pub fn joins_preceding_base(c: char) -> bool {
@@ -42,13 +37,9 @@ pub fn joins_preceding_base(c: char) -> bool {
         || matches!(indic_join_override(c), IndicJoin::Preceding)
 }
 
-/// Returns `true` if `c` joins the following base, a preposed vowel or a virama
-/// written before the consonant it belongs to, so the two are one visual
-/// syllable.  Lao `ເ ແ ໂ ໃ ໄ`, Khmer `្`, coeng, Myanmar `ေ`/`္`, Sinhala `්`
-/// and Malayalam `്` all draw the following consonant as a subscript or
-/// ligature, which is why the cluster has to start here rather than after it.
-/// The rule is property-driven. [`Insc::Virama`], virama, coeng/stacker,
-/// preceding-repha, plus the preposed vowels.
+/// Returns `true` if `c` joins the following base, a preposed vowel or a
+/// virama: [`Insc::Virama`], virama, coeng/stacker, preceding-repha, plus the
+/// preposed vowels.
 #[must_use]
 #[inline]
 pub fn joins_following_base(c: char) -> bool {
@@ -59,8 +50,8 @@ pub fn joins_following_base(c: char) -> bool {
 
 /// Returns the byte offset of the cluster start for `byte`.
 ///
-/// `SpacingMark`, Thai `ำ`, Lao `ໍ`, and more and `Extend` join the preceding base,
-/// so cursor isolation splits at the base, not inside the cluster.
+/// `SpacingMark`, Thai `ำ`, Lao `ໍ`, and more and `Extend` join the preceding
+/// base, so cursor isolation splits at the base.
 #[must_use]
 pub fn grapheme_start(text: &str, byte: usize) -> usize {
     // When `byte` sits on a base, not a mark, not joined by a preceding
@@ -93,8 +84,7 @@ pub fn grapheme_start(text: &str, byte: usize) -> usize {
 /// Returns the byte offset just past the grapheme cluster containing `byte`.
 ///
 /// Includes trailing `Extend`/`SpacingMark` chars, Thai `ำ` and Lao `ໍ`, the Thai
-/// spacing vowels `ะ`/`า`, and the Lao postposed/preposed vowels. ZWJ families
-/// keep their member isolation, so `ZWJ` is not included.
+/// spacing vowels `ะ`/`า`, and the Lao postposed/preposed vowels.
 #[must_use]
 pub fn grapheme_end(text: &str, byte: usize) -> usize {
     let mut end = byte;
@@ -171,8 +161,7 @@ pub(crate) fn row_cell_char(text: &str, col: usize) -> Option<char> {
 /// Returns the `DECRQCRA`, `CSI ... * y` rectangle checksum.
 ///
 /// Sum of every cell's codepoint, blank or past-end cells count as 32,
-/// masked to 16
-/// bits, matching xterm's `checksumExtension`.
+/// masked to 16 bits, matching xterm's `checksumExtension`.
 #[must_use]
 #[inline]
 pub fn decrcra_checksum(

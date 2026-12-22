@@ -113,8 +113,7 @@ impl Mouse {
         Some(if focused { b"\x1b[I" } else { b"\x1b[O" })
     }
 
-    /// `DECSTR`, soft reset: clears the focus, UTF-8 and alternate-scroll modes,
-    /// while the exclusive tracking mode and the `SGR`/pixel flags survive.
+    /// `DECSTR`, soft reset: clears the focus, UTF-8 and alternate-scroll modes.
     #[inline]
     pub const fn soft_reset(&mut self) {
         self.focus = false;

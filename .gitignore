@@ -12,3 +12,20 @@ coverage/
 npm-debug.log*
 .npm-cache/
 website/public/assets/term/
+
+# Assembled macOS app bundle (cargo packager)
+/Jetfish.app
+
+# cargo-packager outputs
+*.dmg
+*.deb
+*.AppImage
+*.tar.gz
+*.msi
+*.exe
+target/release/bundle/
+
+# cargo-packager pacman staging + generated PKGBUILD
+.cargo-packager/
+/pkg
+/PKGBUILD

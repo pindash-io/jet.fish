@@ -5,16 +5,17 @@
 //!
 //! [`ThemeConfig`] section and its resolved [`Theme`].
 
+use alloc::vec::Vec;
+#[cfg(feature = "std")]
 use std::path::PathBuf;
 
 use compact_str::CompactString;
+#[cfg(feature = "std")]
 use jetfish_color::Theme;
+#[cfg(feature = "std")]
 use vtty::hex_to_rgba_u32 as parse_hex;
 
 /// A named theme file and/or inline colors.
-///
-/// Generic over the color representation. `CompactString` holds the config
-/// hex `#RRGGBB`, and `u32` is the resolved value.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
@@ -28,9 +29,6 @@ pub struct ThemeConfig<T = CompactString> {
     /// The cursor color.
     pub cursor: Option<T>,
     /// The cursor text color.
-    ///
-    /// Accepted for theme compat. The block cursor inverts with the default
-    /// background instead.
     pub cursor_text: Option<T>,
     /// The selection background.
     pub selection: Option<T>,
@@ -59,6 +57,7 @@ impl ThemeConfig<CompactString> {
     /// Resolves the theme.
     ///
     /// Loads the named file, if `name`, and overlays the inline keys.
+    #[cfg(feature = "std")]
     #[must_use]
     #[cfg_attr(not(feature = "serde"), allow(unused_variables))]
     pub fn resolve(&self, themes_dirs: &[PathBuf]) -> Theme {
@@ -93,6 +92,7 @@ impl ThemeConfig<CompactString> {
     }
 
     /// Overlays the set keys over `resolved`.
+    #[cfg(feature = "std")]
     fn merge_into(&self, resolved: &mut ThemeConfig<u32>) {
         // A palette entry keeps its index. An inline color replaces the theme
         // file's slot, and any beyond that append.
@@ -100,9 +100,8 @@ impl ThemeConfig<CompactString> {
             .palette
             .iter()
             .take(16)
-            .map(CompactString::as_str)
-            .filter_map(parse_hex)
             .enumerate()
+            .filter_map(|(i, s)| parse_hex(s.as_str()).map(|v| (i, v)))
         {
             match resolved.palette.get_mut(i) {
                 Some(slot) => *slot = v,
@@ -124,7 +123,7 @@ impl ThemeConfig<CompactString> {
     }
 }
 
-#[cfg(all(test, feature = "serde"))]
+#[cfg(all(test, feature = "serde", feature = "std"))]
 mod tests {
     use super::*;
 

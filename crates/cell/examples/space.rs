@@ -1,21 +1,17 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Spaces produce a quad with no ink.
-//!
-//! Parley positions one per space, the rasterizer emits nothing for it, and
-//! the quad's size is zero. Prints the quad count beside the count that has
-//! ink.
+//! Spaces produce a quad with no ink: parley positions one per space, the
+//! rasterizer emits nothing for it, and the quad's size is zero. Prints the quad
+//! count beside the count that has ink.
 //!
 //! Run: `cargo run -p jetfish_cell --example space`
 
-use parley::LayoutContext;
-
 use jetfish_color::Palette;
-use jetfish_layout::build_line_layout;
-use jetfish_layout::rasterize_and_build_gpu_glyphs;
+use jetfish_layout::{build_line_layout, rasterize_and_build_gpu_glyphs};
 use jetfish_protocol::Spans;
 use jetfish_text::{ColorBrush, Raster};
+use parley::LayoutContext;
 
 fn main() {
     let mut font_context = jetfish_text::FontManager::shared().context();
@@ -34,11 +30,7 @@ fn main() {
             text,
             (0, text.len()),
             &Spans::new(),
-            jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 2.0,
-                ..Default::default()
-            },
+            jetfish_geometry::Font { size: 14.0, scale_factor: 2.0, ..Default::default() },
             cell_h,
             [1.0; 4],
             [0.0; 4],
@@ -48,22 +40,16 @@ fn main() {
             true,
         );
         layout.break_all_lines(Some(400.0));
-        layout.set_alignment(
-            parley::Alignment::Start,
-            parley::AlignmentOptions::default(),
-        );
+        layout.set_alignment(parley::Alignment::Start, parley::AlignmentOptions::default());
         let res = Raster::shared().resources();
         let _ =
             rasterize_and_build_gpu_glyphs(&layout, &res, true, f32::MIN, f32::MAX, cell_w, text)
                 .unwrap();
-        let _ = Raster::shared().drain();
+        let _ = Raster::shared().drain(1);
         let (glyphs, _) =
             rasterize_and_build_gpu_glyphs(&layout, &res, false, f32::MIN, f32::MAX, cell_w, text)
                 .unwrap();
-        let inked = glyphs
-            .iter()
-            .filter(|p| p.size().x > 0.0 && p.size().y > 0.0)
-            .count();
+        let inked = glyphs.iter().filter(|p| p.size().x > 0.0 && p.size().y > 0.0).count();
         println!("{text:?} -> {} quads, {inked} with ink", glyphs.len());
     }
 }

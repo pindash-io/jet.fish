@@ -1,45 +1,52 @@
 [package]
 name = "jetfish_window"
-description = "Window/tab/split shell, overlay scrollbar."
+description = "Window, tab and split shell with the overlay scrollbar."
 keywords = ["window", "terminal"]
 categories = ["gui"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 hotpath = ["dep:hotpath"]
 
 [dependencies]
-log.workspace = true
+jetfish_color.workspace = true
+jetfish_config.workspace = true
 jetfish_engine.workspace = true
+jetfish_geometry.workspace = true
 jetfish_globals.workspace = true
 jetfish_gpu.workspace = true
-jetfish_protocol.workspace = true
-jetfish_geometry.workspace = true
 jetfish_log.workspace = true
-jetfish_text.workspace = true
 jetfish_primitive.workspace = true
+jetfish_protocol.workspace = true
+jetfish_text.workspace = true
 vtty.workspace = true
 
+fearless_simd.workspace = true
 glam = { workspace = true, features = ["bytemuck"] }
 vello_cpu.workspace = true
 
 bases.workspace = true
 compact_str.workspace = true
-fastrace.workspace = true
-fearless_simd.workspace = true
-rayon.workspace = true
 smallvec.workspace = true
+
 snafu.workspace = true
+fastrace.workspace = true
+log.workspace = true
 
 # Only the Pixmap type is shared with the host; rasterization stays with the
 # host (jetfish_window never builds a vello render context itself).
 arboard.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
 # muda core types (Menu, MenuEvent) are referenced cross-platform; the macOS
-# menu construction lives in macos.rs. No gtk3/libxdo backends are needed.
+# menu construction lives in platform/menu/macos. No gtk3/libxdo backends are
+# needed.
 muda = { workspace = true, default-features = false }
 open.workspace = true
 pollster.workspace = true
@@ -57,10 +64,10 @@ winit = { workspace = true, default-features = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-quartz-core.workspace = true
 objc2-app-kit.workspace = true
 objc2-core-graphics.workspace = true
 objc2-foundation.workspace = true
+objc2-quartz-core.workspace = true
 winit-appkit.workspace = true
 
 [lints]

@@ -1,55 +1,45 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Regression probe for "selected two dots disappear".
+//! Regression probe for "selected two dots disappear": renders `...` under a
+//! background-color selection, copy-mode sends `\x1b[48;2;...m`, not `SGR` 7 and
+//! prints each glyph's resolved color.
 //!
-//! Render `...` with a background-color selection (tmux copy-mode sends
-//! `\x1b[48;2;…m`, not SGR 7) and print each glyph's resolved color.
-//!
-//! Run: `cargo run -p jetfish_cell --example render_dots_selection`. Writes
+//! Run: `cargo run -p jetfish_cell --example render_dots_selection`, which writes
 //! `/tmp/dots_selection.png` and the per-glyph positions on stdout.
 #![allow(clippy::cast_possible_truncation, reason = "diagnostic")]
 
 use glam::U16Vec2;
-use vello_cpu::color::PremulRgba8;
-
-use jetfish_engine::{Rendering, SpawnConfig};
+use jetfish_engine::{GlyphBatch, Rendering, SpawnConfig};
 use jetfish_primitive::{GlyphPrimitive, Primitive};
-use jetfish_term::{CellConfig, CellTerm};
+use jetfish_term::{CellConfig, CellTerm, TerminalInfo};
 use jetfish_text::Raster;
+use vello_cpu::color::PremulRgba8;
 use vtty::{CursorStyle, TermFlags};
 
 fn main() {
-    let mut term = CellTerm::new(
-        &CellConfig {
-            grid: U16Vec2::new(12, 1),
-            font: jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 2.0,
-                ..Default::default()
-            },
-            cursor_style: CursorStyle::Block,
-        },
-        &SpawnConfig {
-            cwd: None,
-            command: None,
-        },
+    let mut term = CellTerm::try_new(
+        &CellConfig::new(
+            U16Vec2::new(12, 1),
+            jetfish_geometry::Font { size: 14.0, scale_factor: 2.0, ..Default::default() },
+            CursorStyle::Block,
+            TerminalInfo::default(),
+        ),
+        &SpawnConfig::new(None, None),
     )
     .unwrap();
 
     // Alt screen + `...`, then pi's selection redraw: two inverted dots.
     let mut parser = vtty::Parser::new();
     parser.advance(&mut term.0.state, b"\x1b[?1049h...");
-    parser.advance(
-        &mut term.0.state,
-        b"\r\x1b[38;2;26;26;26m\x1b[48;2;184;134;11m..\x1b[m\x1b[91m.",
-    );
+    parser
+        .advance(&mut term.0.state, b"\r\x1b[38;2;26;26;26m\x1b[48;2;184;134;11m..\x1b[m\x1b[91m.");
     term.0.state.buf.flags.set(TermFlags::CURSOR_VISIBLE, false);
 
     let width = 12.0 * term.0.cell_size().x;
     let _ = term.layout(width, 0.0, 1000.0).unwrap();
-    let _ = Raster::shared().drain();
-    let (glyphs, atlas_pages) = term.layout(width, 0.0, 1000.0).unwrap();
+    let _ = Raster::shared().drain(1);
+    let GlyphBatch { glyphs, pixmaps: atlas_pages } = term.layout(width, 0.0, 1000.0).unwrap();
 
     let masks: Vec<&Primitive> = glyphs
         .iter()
@@ -59,8 +49,8 @@ fn main() {
     for g in &masks {
         let g = g.glyph().unwrap();
         println!(
-            "pos=({:.1},{:.1}) bearing={:.1} size=({:.1},{:.1}) color={:?} bg={:?}",
-            g.pos.x, g.pos.y, g.bearing_x, g.size.x, g.size.y, g.color, g.bg_color
+            "pos=({:.1},{:.1}) cell_col={} size=({:.1},{:.1}) color={:?} bg={:?}",
+            g.pos.x, g.pos.y, g.cell_col, g.size.x, g.size.y, g.color, g.bg_color
         );
     }
 
@@ -103,11 +93,7 @@ fn main() {
                 }
                 let coverage = page.sample(sx, sy).a as f32 / 255.0;
                 let idx = (yy as usize) * w as usize + xx as usize;
-                blend_over(
-                    &mut px.data_mut()[idx],
-                    vtty::u32_to_rgba(g.color),
-                    coverage,
-                );
+                blend_over(&mut px.data_mut()[idx], vtty::u32_to_rgba(g.color), coverage);
             }
         }
     }

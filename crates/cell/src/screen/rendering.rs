@@ -6,8 +6,7 @@
 //! Color resolution, palette, cursor shape/visibility, and image payloads.
 
 use glam::USizeVec2;
-
-use jetfish_color::Palette;
+use jetfish_color::{ColorPair, Palette};
 use jetfish_command::DefaultColor;
 use jetfish_globals::Bold;
 use jetfish_image::Image;
@@ -19,60 +18,58 @@ use crate::CellScreen;
 
 /// The kitty `U=1` placeholder character.
 ///
-/// The fg color encodes the image id and the underline color encodes the
-/// placement id.
+/// Fg color encodes the image id and the underline color
+/// encodes the placement id.
 const IMAGE_PLACEHOLDER: char = '\u{10EEEE}';
 
 impl CellScreen {
-    /// Whether the cursor is currently visible (`CSI ?25h/l`).
+    /// Returns `true` if the cursor is currently visible, `CSI ?25h/l`.
+    #[must_use]
     pub fn cursor_visible(&self) -> bool {
         self.buf.flags.contains(TermFlags::CURSOR_VISIBLE)
     }
 
-    /// Whether the cursor should blink (DEC 12 `CSI ?12h/l`).
+    /// Returns `true` if the cursor should blink, `DEC 12`, `CSI ?12h/l`.
+    #[must_use]
     pub fn cursor_blink(&self) -> bool {
         self.buf.flags.contains(TermFlags::CURSOR_BLINK)
     }
 
-    /// Whether any cell carries the SGR 5 blink attribute (so the host knows
-    /// to run the text-blink tick). Scans the dedup'd style table: O(styles),
-    /// not O(cells).
+    /// Returns `true` if any cell carries the `SGR 5` blink attribute.
+    #[must_use]
     pub fn has_blink(&self) -> bool {
-        self.styles.iter().any(|a| {
-            a.flags()
-                .intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
-        })
+        self.styles.iter().any(|a| a.flags().intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID))
     }
 
-    /// The DECSCUSR cursor shape.
+    /// Returns the `DECSCUSR` cursor shape.
     ///
-    /// 0 = block, 1 = bar, 2 = underline.
+    /// - `0` = block.
+    /// - `1` = bar.
+    /// - `2` = underline.
     #[must_use]
     pub fn cursor_shape(&self) -> CursorStyle {
         self.buf.cursor_shape
     }
 
-    /// The active hyperlink URL (OSC 8).
+    /// Returns the active hyperlink URL, `OSC 8`.
+    #[must_use]
     pub fn hyperlink(&self) -> Option<&str> {
         self.pen_hyperlink.as_deref().map(|h| h.uri.as_str())
     }
 
-    /// The current SGR 58 underline color, if set.
+    /// Returns the current `SGR 58` underline color, if set.
     #[must_use]
     pub fn pen_underline_color(&self) -> Option<ColorId> {
         self.pen.underline_color()
     }
 
-    /// The pen as stored in cells.
-    ///
-    /// The packed [`Attrs`] (fg / bg / flags / underline style / underline
-    /// color in one value).
+    /// Returns the pen as stored in cells.
     #[must_use]
     pub fn pen_attrs(&self) -> Attrs {
         self.pen
     }
 
-    /// A default color (OSC 10/11/12) as 0xRRGGBBAA.
+    /// Returns the default color, `OSC 10/11/12` as `0xRRGGBBAA`.
     #[must_use]
     pub fn default_color(&self, target: DefaultColor) -> Option<u32> {
         match target {
@@ -82,34 +79,34 @@ impl CellScreen {
         }
     }
 
-    /// A palette entry (OSC 4 overrides the static table) as 0xRRGGBBAA.
+    /// Returns the palette entry, `OSC 4` overriding the static table, as
+    /// `0xRRGGBBAA`.
     #[must_use]
     pub fn palette_color(&self, index: usize) -> u32 {
         self.active_palette().get(ColorId::from(index)).unwrap_or(0)
     }
 
-    /// Resolves a cell's effective foreground.
-    ///
-    /// `Default` → the screen's default fg, `Indexed` → the palette, then SGR
-    /// 7 inverse swaps fg/bg and SGR 2/8 (faint/invisible) blend toward the
-    /// background.
+    /// Resolves a cell's effective foreground. `Default` maps to the screen's
+    /// default fg and `Indexed` to the palette. `SGR` 7 inverse then swaps fg
+    /// and bg, while `SGR` 2/8, faint/invisible blend toward the background.
     #[must_use]
+    #[inline]
     pub fn resolve_fg(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> u32 {
-        self.resolve_pair(a, default_fg, default_bg).0
+        self.resolve_pair(a, default_fg, default_bg).fg
     }
 
-    /// Resolves a cell's effective background (see [`Self::resolve_fg`]).
+    /// Resolves a cell's effective background, see [`Self::resolve_fg`].
     #[must_use]
+    #[inline]
     pub fn resolve_bg(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> u32 {
-        self.resolve_pair(a, default_fg, default_bg).1
+        self.resolve_pair(a, default_fg, default_bg).bg
     }
 
-    /// Both effective colors via [`jetfish_color::resolve_colors`]: DECSCNM
-    /// reverse → bold→bright → palette → faint/invisible/inverse. Use this once,
-    /// not `resolve_fg` + `resolve_bg`, which each run the palette lookup.
+    /// Resolves both effective colors via [`jetfish_style::resolve_colors`].
     #[must_use]
-    pub fn resolve_pair(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> (u32, u32) {
-        jetfish_color::resolve_colors(
+    #[inline]
+    pub fn resolve_pair(&self, a: &Attrs, default_fg: u32, default_bg: u32) -> ColorPair {
+        jetfish_style::resolve_colors(
             self.active_palette(),
             a.to_style(),
             self.buf.flags.contains(TermFlags::REVERSE_COLORS),
@@ -119,15 +116,15 @@ impl CellScreen {
         )
     }
 
-    /// Borrow the dynamic color table (256 + defaults + interned RGBs).
+    /// Returns the dynamic color table, 256 + defaults + interned RGBs.
+    #[must_use]
+    #[inline]
     pub fn palette_colors(&self) -> &Palette {
         self.active_palette()
     }
 
-    /// Materialize a kitty `U=1` virtual placement when `text` starts with
-    /// `U+10EEEE`: the fg color encodes the image id, the underline color the
-    /// placement id. Returns whether the placeholder cells were consumed. An
-    /// already-placed image is re-anchored from the latest `a=p`, not decoded.
+    /// Materializes a kitty `U=1` virtual placement. Returns `true` if
+    /// consumed.
     pub fn materialize_placeholder_if(&mut self, text: &str) -> bool {
         if !text.starts_with(IMAGE_PLACEHOLDER) {
             return false;
@@ -140,13 +137,8 @@ impl CellScreen {
             (image_id, placement_id)
         };
         if self.buf.images.contains_key(&image_id) {
-            // Already placed: a resize re-sent `a=p` with a new `c`/`r` box.
-            // Update the scale in place (pixels + anchor are unchanged).
-            if let Some(vp) = self
-                .shared
-                .image
-                .parsers
-                .virtual_placement(image_id, placement_id)
+            // The image was already placed; update the scale in place.
+            if let Some(vp) = self.shared.image.parsers.virtual_placement(image_id, placement_id)
                 && let Some(img) = self.buf.images.get_mut(&image_id)
             {
                 img.cell_size = vp.cell_size;
@@ -157,13 +149,10 @@ impl CellScreen {
         }
         let anchor = USizeVec2::new(self.cursor.x, self.cursor.y);
         let Some(image) =
-            self.shared
-                .image
-                .parsers
-                .materialize_placeholder(image_id, placement_id, anchor)
+            self.shared.image.parsers.materialize_placeholder(image_id, placement_id, anchor)
         else {
-            // The image is unknown (e.g. a failed `t=f` conversion). Still
-            // consume the cell: the U+10EEEE tofu must never render.
+            // The image is unknown; still consume the cell, the tofu must never
+            // render.
             info!(target: "image",
                 "placeholder: image_id={image_id} placement_id={placement_id} has no image; blanking",
             );
@@ -174,7 +163,8 @@ impl CellScreen {
         true
     }
 
-    /// The most recently decoded image (Sixel / kitty / iTerm2).
+    /// Returns the most recently decoded image, Sixel / kitty / iTerm2.
+    #[must_use]
     pub fn image(&self) -> Option<&Image> {
         self.buf.image()
     }

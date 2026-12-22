@@ -19,32 +19,16 @@ fn main() {
     for (i, e) in rec.iter().enumerate() {
         match &e {
             Event::Print(c) => cell.print(*c),
-            Event::CsiDispatch {
-                params,
-                sep,
-                intermediates,
-                final_byte,
-            } => {
+            Event::CsiDispatch { params, sep, intermediates, final_byte } => {
                 cell.csi_dispatch(params, *sep, intermediates, *final_byte);
             }
-            Event::EscDispatch {
-                intermediates,
-                byte,
-            } => {
+            Event::EscDispatch { intermediates, byte } => {
                 cell.esc_dispatch(intermediates, *byte);
             }
             Event::Execute(b) => cell.execute(*b),
             _ => {}
         }
-        let row0 = cell
-            .lines
-            .front()
-            .map(|l| l.text(&cell.text, cell.offset))
-            .unwrap_or_default();
-        println!(
-            "[{i}] {e:?} row0={row0:?} cursor=({},{})",
-            cell.cursor_row(),
-            cell.cursor_col()
-        );
+        let row0 = cell.lines.front().map(|l| l.text(&cell.text, cell.offset)).unwrap_or_default();
+        println!("[{i}] {e:?} row0={row0:?} cursor=({},{})", cell.cursor_row(), cell.cursor_col());
     }
 }

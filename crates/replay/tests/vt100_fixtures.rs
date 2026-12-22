@@ -1,29 +1,23 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! vt100-rust fixture conformance tests.
-//!
-//! Runs the cumulative VT100 escape-sequence fixtures (from the vt100-rust
-//! project's `tests/data/fixtures`) through `jetfish_cell::CellScreen` and compares the
-//! resulting cursor position and per-cell contents/attributes/colors against
-//! the expected json state.
-//!
-//! Fixture model (vt100-rust).
-//!
-//! A fresh 24x80 screen, then each numbered `.typescript` is appended
-//! cumulatively and compared against `.json`.
-//!
-//! Run: `cargo test -p jetfish_replay --test vt100_fixtures -- --nocapture` for a report.
+//! vt100-rust fixture conformance tests.  Runs the cumulative VT100 escape-
+//! sequence fixtures, from the vt100-rust project's `tests/data/fixtures`,
+//! through `jetfish_cell::CellScreen` and compares the resulting cursor
+//! position and per-cell contents/attributes/colors against the expected json
+//! state.  Fixture model, vt100-rust.  A fresh `24x80` screen, then each
+//! numbered `.typescript` is appended cumulatively and compared against
+//! `.json`.  Run: `cargo test -p jetfish_replay --test vt100_fixtures --
+//! --nocapture` for a report.
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize as _;
-
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
+use serde::Deserialize as _;
 use vtty::ColorId;
 
-/// A cell's color as written in the fixture json.
+/// Cell's color as written in the fixture json.
 #[derive(serde::Deserialize, Clone, PartialEq, Debug)]
 enum FxColor {
     Rgb(u32),
@@ -31,7 +25,7 @@ enum FxColor {
     Default,
 }
 
-/// A cell from the expected fixture (subset we compare).
+/// Cell from the expected fixture, subset we compare.
 #[derive(serde::Deserialize, Clone, PartialEq)]
 struct FixtureCell {
     #[serde(default)]
@@ -72,7 +66,7 @@ where
     })
 }
 
-/// Compare a cell's palette id against the fixture's color.
+/// Compares a cell's palette id against the fixture's color.
 fn color_matches(
     screen: &CellScreen,
     id: ColorId,
@@ -100,20 +94,20 @@ fn load_input(path: &std::path::Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Returns the char + attrs of the cell at (row, col), accounting for wide
-/// (2-cell) characters (the continuation cell reads as a blank with the wide
-/// char's attrs).
+/// Returns the char + attrs of the cell at (row, col), accounting for wide,
+/// 2-cell characters, the continuation cell reads as a blank with the wide
+/// char's attrs.
 fn vtty_cell(screen: &CellScreen, row: usize, col: usize) -> Option<(char, jetfish_style::Attrs)> {
     let line = screen.lines.get(row)?;
     let mut c = 0;
     let cells = line.visible_cells(&screen.text, screen.offset);
     for cell in &cells {
         if col >= c && col < c + cell.width() as usize {
-            // The continuation cell of a wide char is empty with default
-            // attrs in the reference model (vt100-rust clears it with
-            // default attrs), not the wide char's own attrs.
+            // The continuation cell of a wide char is empty with default attrs in the
+            // reference model, vt100-rust clears it with default attrs, not the wide
+            // char's own attrs.
             return Some(if col == c {
-                (cell.ch(), cell.attrs(screen.styles.slice()))
+                (cell.ch(), cell.attrs(&screen.styles))
             } else {
                 (' ', jetfish_style::Attrs::DEFAULT)
             });
@@ -139,7 +133,7 @@ fn run_fixture(dir: &std::path::Path, pre_enter_alt: bool) -> Option<String> {
         let expected = load_json(&json_path);
 
         // vt100-rust uses a fresh screen per sequence, feeding the cumulative
-        // input. The alt screen is our equivalent fixed 24x80 grid: except
+        // input. The alt screen is our equivalent fixed `24x80` grid: except
         // for the alternate_buffer fixture, which starts on the main screen.
         let mut screen = CellScreen::new(Grid::new(80, 0));
         screen.set_rows(24);
@@ -161,7 +155,7 @@ fn run_fixture(dir: &std::path::Path, pre_enter_alt: bool) -> Option<String> {
             ));
         }
 
-        // Per-cell comparison (only non-default cells are in the map).
+        // Per-cell comparison, only non-default cells are in the map.
         for (key, cell) in &expected.cells {
             let (row, col) = key.split_once(',').unwrap();
             let row: usize = row.parse().unwrap();
@@ -234,16 +228,12 @@ fn run_fixture(dir: &std::path::Path, pre_enter_alt: bool) -> Option<String> {
         }
         i += 1;
     }
-    if failures.is_empty() {
-        None
-    } else {
-        Some(failures.join("\n"))
-    }
+    if failures.is_empty() { None } else { Some(failures.join("\n")) }
 }
 
-/// List the fixture names (the `.in` files).
+/// List the fixture names, the `.in` files.
 fn fixture_names() -> Vec<String> {
-    let dir = jetfish_replay::fixture_dir("conformance", "vt100");
+    let dir = jetfish_replay::conformance_dir("vt100");
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .filter_map(|e| e.ok())
@@ -257,7 +247,7 @@ fn fixture_names() -> Vec<String> {
 
 #[test]
 fn vt100_fixtures_conformance() {
-    let fixtures_dir = jetfish_replay::fixture_dir("conformance", "vt100");
+    let fixtures_dir = jetfish_replay::conformance_dir("vt100");
     let mut passed = 0;
     let mut failed = 0;
     for name in fixture_names() {
@@ -279,8 +269,5 @@ fn vt100_fixtures_conformance() {
     println!("=== {passed} passed, {failed} failed ===");
     // Regression floor: we must never pass fewer fixtures than the recorded
     // baseline. Bump this when fixing gaps.
-    assert!(
-        passed >= 10,
-        "too many fixture regressions: {passed} passed"
-    );
+    assert!(passed >= 10, "too many fixture regressions: {passed} passed");
 }

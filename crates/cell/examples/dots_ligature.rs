@@ -9,13 +9,11 @@
 
 use core::range::Range;
 
-use parley::LayoutContext;
-
 use jetfish_color::Palette;
-use jetfish_layout::build_line_layout;
-use jetfish_layout::rasterize_and_build_gpu_glyphs;
+use jetfish_layout::{build_line_layout, rasterize_and_build_gpu_glyphs};
 use jetfish_protocol::Spans;
 use jetfish_text::{ColorBrush, Raster};
+use parley::LayoutContext;
 
 fn main() {
     let mut font_context = jetfish_text::FontManager::shared().context();
@@ -24,11 +22,10 @@ fn main() {
     let palette = Palette::default();
     let cell_w = jetfish_text::FontManager::monospace_advance(bytes.as_ref(), 14.0 * 2.0).ceil();
 
-    // (label, cursor byte range on the middle dot)
-    for (label, cursor) in [
-        ("no cursor", None),
-        ("cursor on middle dot", Some(Range { start: 1, end: 2 })),
-    ] {
+    // label, cursor byte range on the middle dot
+    for (label, cursor) in
+        [("no cursor", None), ("cursor on middle dot", Some(Range { start: 1, end: 2 }))]
+    {
         let text = "...";
         let mut layout = parley::Layout::default();
         let cell_h = jetfish_text::FontManager::measure_natural_line_height(None, 14.0 * 2.0);
@@ -39,11 +36,7 @@ fn main() {
             text,
             (0, text.len()),
             &Spans::new(),
-            jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 2.0,
-                ..Default::default()
-            },
+            jetfish_geometry::Font { size: 14.0, scale_factor: 2.0, ..Default::default() },
             cell_h,
             [1.0; 4],
             [0.0; 4],
@@ -53,16 +46,13 @@ fn main() {
             true,
         );
         layout.break_all_lines(Some(400.0));
-        layout.set_alignment(
-            parley::Alignment::Start,
-            parley::AlignmentOptions::default(),
-        );
+        layout.set_alignment(parley::Alignment::Start, parley::AlignmentOptions::default());
 
         let res = Raster::shared().resources();
         let _ =
             rasterize_and_build_gpu_glyphs(&layout, &res, true, f32::MIN, f32::MAX, cell_w, text)
                 .unwrap();
-        let _ = Raster::shared().drain();
+        let _ = Raster::shared().drain(1);
         let (glyphs, _) =
             rasterize_and_build_gpu_glyphs(&layout, &res, false, f32::MIN, f32::MAX, cell_w, text)
                 .unwrap();

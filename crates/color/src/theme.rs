@@ -10,11 +10,6 @@ use vtty::u32_to_array;
 use super::palette::Palette;
 
 /// A foreground/background pair, generic over the color representation.
-///
-/// `Colors<u32>` is a resolved pair of packed `0xRRGGBBAA`. `Colors<Option<u32>>`
-/// is an optional override for the selection highlight `OSC 17`/`OSC 19` and
-/// the themed defaults `OSC 10`/`OSC 11`, where `None` falls back to the engine
-/// default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Colors<T> {
     /// The foreground color.
@@ -49,8 +44,6 @@ pub struct Defaults {
 
 impl Default for Defaults {
     /// Returns the power-on defaults, the dark-on-cream engine theme.
-    ///
-    /// The raw [`Self::fg`]/[`Self::bg`] always match what the renderer draws.
     #[inline]
     fn default() -> Self {
         let fg = super::base16::DEFAULT_FG;
@@ -82,10 +75,7 @@ pub struct Theme {
     pub defaults: Defaults,
     /// The selection highlight colors, `OSC 17` fg and `OSC 19` bg.
     pub highlight: Colors<Option<u32>>,
-    /// The host-reported color scheme.
-    ///
-    /// `Some(1)` dark, `Some(2)` light. `None` until reported, then derived
-    /// from the default background luminance.
+    /// The host-reported color scheme, `Some(1)` dark, `Some(2)` light.
     pub detected_scheme: Option<u8>,
 }
 
@@ -134,19 +124,15 @@ impl Theme {
 }
 
 /// Returns the effective color scheme, `1` dark and `2` light.
-///
-/// Host-reported when set, else derived from the default
-/// background's relative luminance.
 #[must_use]
 pub const fn color_scheme(detected: Option<u8>, default_bg: u32) -> u8 {
     match detected {
         Some(scheme) => scheme,
         None => {
             let [r, g, b] = u32_to_array(default_bg);
-            // sRGB relative luminance, Rec. 709 weights, scaled by 10000 so
-            // integer arithmetic avoids the float division.
+            // sRGB relative luminance, Rec. 709 weights, scaled by 10000.
             let lum = 2126 * r as u32 + 7152 * g as u32 + 722 * b as u32;
-            // Half the max scaled luminance, about 0.5. Dark below, light above.
+            // Half the max scaled luminance, about 0.5; dark below, light above.
             if lum < 1_280_000 { 1 } else { 2 }
         }
     }

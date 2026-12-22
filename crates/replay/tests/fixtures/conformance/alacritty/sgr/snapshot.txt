@@ -1,0 +1,36 @@
+cursor 26 0
+r0 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38:2:255:0:255;4mTEST\\e[0m\""
+r1 "TEST"  [0:fg=258,U 1:fg=258,U 2:fg=258,U 3:fg=258,U]
+r2 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38:2:0:255:0:255;4mTEST\\e[0m\""
+r3 "TEST"  [0:fg=258,U 1:fg=258,U 2:fg=258,U 3:fg=258,U]
+r4 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38:5:1;4mTEST\\e[0m\""
+r5 "TEST"  [0:fg=1,U 1:fg=1,U 2:fg=1,U 3:fg=1,U]
+r6 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48:2:255:0:255;4mTEST\\e[0m\""
+r7 "TEST"  [0:bg=258,U 1:bg=258,U 2:bg=258,U 3:bg=258,U]
+r8 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48:2:0:255:0:255;4mTEST\\e[0m\""
+r9 "TEST"  [0:bg=258,U 1:bg=258,U 2:bg=258,U 3:bg=258,U]
+r10 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48:5:1;4mTEST\\e[0m\""
+r11 "TEST"  [0:bg=1,U 1:bg=1,U 2:bg=1,U 3:bg=1,U]
+r12 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38;2;255;0;255;4mTEST\\e[0m\""
+r13 "TEST"  [0:fg=258,U 1:fg=258,U 2:fg=258,U 3:fg=258,U]
+r14 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38;2;0;255;0;255;4mTEST\\e[0m\""
+r15 "TEST"  [0:fg=259,U 1:fg=259,U 2:fg=259,U 3:fg=259,U]
+r16 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;38;5;1;4mTEST\\e[0m\""
+r17 "TEST"  [0:fg=1,U 1:fg=1,U 2:fg=1,U 3:fg=1,U]
+r18 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48;2;255;0;255;4mTEST\\e[0m\""
+r19 "TEST"  [0:bg=258,U 1:bg=258,U 2:bg=258,U 3:bg=258,U]
+r20 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48;2;0;255;0;255;4mTEST\\e[0m\""
+r21 "TEST"  [0:bg=259,U 1:bg=259,U 2:bg=259,U 3:bg=259,U]
+r22 "[undeadleech@archhq sgr]$ echo -e \"\\e[9;48;5;1;4mTEST\\e[0m\""
+r23 "TEST"  [0:bg=1,U 1:bg=1,U 2:bg=1,U 3:bg=1,U]
+r24 "[undeadleech@archhq sgr]$ exit"
+r25 "exit"
+r26 ""
+r27 ""
+r28 ""
+r29 ""
+r30 ""
+r31 ""
+r32 ""
+r33 ""
+r34 ""

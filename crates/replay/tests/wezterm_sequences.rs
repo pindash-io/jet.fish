@@ -1,18 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! wezterm vt-sequence regression tests (transcribed from wezterm's
-//! `term/src/test/{c0,c1,csi}.rs`).
-//!
-//! These exercise the *screen* layer's per-sequence behavior.
-//!
-//! Cursor movement, erase vs insert semantics, scroll regions, BCE, not just
-//! the parser. Each test replays a compact vt sequence and asserts the cursor
-//! + visible lines.
-//!
-//! wezterm's `TestTerm::new(rows, cols, scrollback=0)` is a fixed grid, which
-//! maps to cell screen's alternate screen (the same fixed-grid model used by the
-//! vt100-rust harness).
+//! wezterm vt-sequence regression tests, transcribed from wezterm's
+//! `term/src/test/{c0,c1,csi}.rs`.  These exercise the *screen* layer's per-
+//! sequence behavior.  Cursor movement, erase versus insert semantics, scroll
+//! regions, BCE, not just the parser. Each test replays a compact vt sequence
+//! and asserts the cursor + visible lines.  wezterm's `TestTerm::new(rows,
+//! cols, scrollback=0)` is a fixed grid, which maps to cell screen's alternate
+//! screen, the same fixed-grid model used by the vt100-rust harness.
 
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
@@ -30,11 +25,7 @@ impl T {
         let mut parser = vtty::Parser::new();
         parser.advance(&mut screen, b"\x1b[?1049h");
         screen.flush();
-        Self {
-            screen,
-            parser,
-            rows,
-        }
+        Self { screen, parser, rows }
     }
 
     fn print(&mut self, s: &str) {
@@ -46,19 +37,15 @@ impl T {
         (self.screen.cursor_col(), self.screen.cursor_row())
     }
 
-    /// The `rows` visible lines, trailing blanks trimmed (wezterm prunes
-    /// trailing blank cells; the semantic content is what these tests assert).
+    /// `rows` visible lines, trailing blanks trimmed, wezterm prunes trailing blank
+    /// cells. The semantic content is what these tests assert.
     fn visible(&self) -> Vec<String> {
         (0..self.rows)
             .map(|r| {
                 self.screen
                     .lines
                     .get(r)
-                    .map(|l| {
-                        l.text(&self.screen.text, self.screen.offset)
-                            .trim_end()
-                            .to_string()
-                    })
+                    .map(|l| l.text(&self.screen.text, self.screen.offset).trim_end().to_string())
                     .unwrap_or_default()
             })
             .collect()
@@ -151,9 +138,9 @@ fn ri_moves_up_and_scrolls() {
     let mut t = T::new(4, 2);
     t.print("a\r\nb\r\nc\r\nd.");
     t.assert_visible(&["a", "b", "c", "d."]);
-    // Four RIs scroll the grid down, dropping the bottom line; the last ri
-    // clamps at the top. (Cursor-at-wrap-point is a wezterm/vt100-rust
-    // convention difference, so only content is asserted here.)
+    // Four RIs scroll the grid down, dropping the bottom line; the last ri clamps
+    // at the top., Cursor-at-wrap-point is a wezterm/vt100-rust convention
+    // difference, so only content is asserted here.
     t.print("\x1bM\x1bM\x1bM\x1bM");
     t.assert_visible(&["", "a", "b", "c"]);
 }
@@ -172,7 +159,7 @@ fn vpa_is_one_based() {
 
 #[test]
 fn rep_persists_across_cursor_move() {
-    // xterm persists the REP preceding-character across control commands;
+    // xterm persists the `REP` preceding-character across control commands;
     // only a new print or reset updates it.
     let mut t = T::new(3, 4);
     t.print("h");
@@ -286,7 +273,7 @@ fn ed_2_erases_with_bce() {
     t.print("\x1b[3;2H");
     t.print("\x1b[J");
     t.assert_visible(&["abc", "def", "g"]);
-    // ED=2 clears the whole screen, painting with the current bg (BCE).
+    // `ED`=2 clears the whole screen, painting with the current bg (BCE).
     t.print("\x1b[44m");
     t.print("\x1b[2J");
     // After a full clear the text is gone; only the cursor row matters.
@@ -295,7 +282,7 @@ fn ed_2_erases_with_bce() {
 
 #[test]
 fn dch_789_erases_not_deletes() {
-    // `CSI 2 P` after an erase-to-line must blank (not delete) the last two
+    // `CSI 2 P` after an erase-to-line must blank, not delete the last two
     // cells, leaving "foo" intact.
     let mut t = T::new(1, 8);
     t.print("\x1b[40m\x1b[Kfoo\x1b[2P");
@@ -323,9 +310,9 @@ fn delete_lines_respects_scroll_region() {
     t.print("\x1b[4;1H");
     t.print("aaa\r\nbbb");
     t.print("\x1b[2;1H");
-    // Scroll region rows 2-4 (1-based); DECSTBM homes to (0,0), so
-    // reposition the cursor into the region before dl (wezterm does the
-    // same `cup(0, 1)` after `set_scroll_region`).
+    // Scroll region rows 2-4, 1-based; `DECSTBM` homes to (0,0), so reposition the
+    // cursor into the region before dl, wezterm does the same `cup(0, 1)` after
+    // `set_scroll_region`.
     t.print("\x1b[2;4r");
     t.print("\x1b[2;1H");
     t.print("\x1b[2M");
@@ -348,7 +335,7 @@ fn su_scrolls_up_without_moving_cursor() {
     let mut t = T::new(3, 1);
     t.print("a\r\nb\r\nc");
     t.print("\x1b[1;1H");
-    t.print("\x1b[S"); // SU: scroll region up one line
+    t.print("\x1b[S"); // `SU`: scroll region up one line
     t.assert_visible(&["b", "c", ""]);
     t.assert_cursor(0, 0);
 }
@@ -356,18 +343,18 @@ fn su_scrolls_up_without_moving_cursor() {
 #[test]
 fn cht_cbt_move_to_tab_stops() {
     let mut t = T::new(2, 25);
-    // "1234567890..." fills the line; CHT jumps forward to the next tab stop,
-    // CBT jumps back.
+    // "1234567890..." fills the line; `CHT` jumps forward to the next tab stop,
+    // `CBT` jumps back.
     t.print("a");
-    t.print("\x1b[2I"); // CHT 2: forward two tab stops (8 → 16)
+    t.print("\x1b[2I"); // `CHT` 2: forward two tab stops (8: 16)
     t.assert_cursor(16, 0);
-    t.print("\x1b[1Z"); // CBT 1: back one tab stop (16 → 8)
+    t.print("\x1b[1Z"); // `CBT` 1: back one tab stop (16: 8)
     t.assert_cursor(8, 0);
 }
 
 #[test]
 fn ideographic_space_is_double_width() {
-    // U+3000 (ideographic space) is double-width; a following narrow char
+    // U+3000, ideographic space is double-width; a following narrow char
     // lands on the continuation column.
     let mut t = T::new(1, 5);
     t.print("x\u{3000}x");
@@ -376,7 +363,7 @@ fn ideographic_space_is_double_width() {
 
 #[test]
 fn hangul_jamo_cluster_round_trips() {
-    // ᄒ + ᅡ + ᆫ (three jamo) form one 2-cell grapheme "한"; the combining
+    // `ᄒ` + `ᅡ` + `ᆫ`, three jamo form one 2-cell grapheme "`한`"; the combining
     // marks must round-trip rather than be dropped.
     let mut t = T::new(2, 5);
     t.print("\u{1112}\u{1161}\u{11ab}");
@@ -388,7 +375,7 @@ fn hangul_jamo_cluster_round_trips() {
 fn alt_screen_scroll_region_scrolls_only_region() {
     let mut t = T::new(5, 3);
     t.print("1\r\n2\r\n3\r\n4\r\n5");
-    t.print("\x1b[2;3r"); // scroll region rows 1-2 (0-based)
+    t.print("\x1b[2;3r"); // scroll region rows 1-2, 0-based
     t.print("\x1b[3;1H"); // cursor at region bottom (row 2)
     t.print("\r\na"); // LF scrolls only rows 1-2
     t.assert_visible(&["1", "3", "a", "4", "5"]);
@@ -396,7 +383,7 @@ fn alt_screen_scroll_region_scrolls_only_region() {
 
 #[test]
 fn decslrm_wide_char_at_right_margin_wraps_whole_to_left_margin() {
-    // DECSLRM 3..7 (0-based 2..=6) + autowrap: a wide char straddling the
+    // `DECSLRM` 3..7, `0-based 2..=6` + autowrap: a wide char straddling the
     // right margin wraps whole to the left margin of the next line.
     let mut t = T::new(3, 10);
     t.print("\x1b[?69h\x1b[3;7s\x1b[3G"); // margins, cursor at left margin
@@ -420,7 +407,7 @@ fn irm_wide_char_inserts_at_left_margin() {
 
 #[test]
 fn rep_repeats_a_wide_char_as_two_cells() {
-    // REP (`CSI b`) repeats the last width-consuming char at its full width.
+    // `REP`, `CSI b` repeats the last width-consuming char at its full width.
     let mut t = T::new(2, 10);
     t.print("\u{6587}\x1b[b");
     t.assert_cursor(4, 0);
@@ -429,8 +416,5 @@ fn rep_repeats_a_wide_char_as_two_cells() {
     // width, so assert the cell widths directly.
     let line = &t.screen.lines[0];
     let cells = line.visible_cells(&t.screen.text, t.screen.offset);
-    assert_eq!(
-        cells.cells.iter().map(|c| c.width()).collect::<Vec<_>>(),
-        [2, 2]
-    );
+    assert_eq!(cells.cells.iter().map(|c| c.width()).collect::<Vec<_>>(), [2, 2]);
 }

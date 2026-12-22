@@ -1,15 +1,17 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Probe: exercise the four resize/scroll scenarios and verify content +
+//! Probe: exercises the four resize/scroll scenarios and verifies content +
 //! cursor stability. The shell's relative redraw is simulated with the exact
-//! starship byte sequence (up-1 + erase + OSC 133 A + erase-below).
+//! starship byte sequence, up-1 + erase + `OSC 133` A + erase-below.
+//!
+//! Run: `cargo run -p jetfish_replay --example resize_scenarios`
 
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
 fn initial_prompt(s: &mut CellScreen, p: &mut vtty::Parser, text: &str) {
-    // starship's first draw: no `CSI A` (the cursor is already on the line).
+    // starship's first draw: no `CSI A`, the cursor is already on the line.
     p.advance(s, b"\x1b]133;A\x1b\\");
     p.advance(s, text.as_bytes());
     p.advance(s, b"\r\n\x1b]133;B\x1b\\");
@@ -18,7 +20,7 @@ fn initial_prompt(s: &mut CellScreen, p: &mut vtty::Parser, text: &str) {
 }
 
 fn redraw_prompt(s: &mut CellScreen, p: &mut vtty::Parser, text: &str) {
-    // starship's redraw: up 1, erase line, OSC 133 A, erase below.
+    // starship's redraw: up 1, erase line, `OSC 133` A, erase below.
     p.advance(s, b"\x1b[A\x1b[K\x1b]133;A\x1b\\\x1b[J");
     p.advance(s, text.as_bytes());
     p.advance(s, b"\r\n\x1b]133;B\x1b\\");
@@ -28,11 +30,7 @@ fn redraw_prompt(s: &mut CellScreen, p: &mut vtty::Parser, text: &str) {
 }
 
 fn joined(s: &CellScreen) -> String {
-    s.lines
-        .iter()
-        .map(|l| l.text(&s.text, s.offset))
-        .collect::<Vec<_>>()
-        .join("\n")
+    s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect::<Vec<_>>().join("\n")
 }
 
 fn main() {
@@ -41,23 +39,11 @@ fn main() {
         let mut s = CellScreen::new(Grid::new(80, 0));
         s.set_rows(25);
         let mut p = vtty::Parser::new();
-        initial_prompt(
-            &mut s,
-            &mut p,
-            "jetfish on HEAD (60c45d5) is a long starship prompt",
-        );
+        initial_prompt(&mut s, &mut p, "jetfish on HEAD (60c45d5) is a long starship prompt");
         s.set_cols(40);
-        redraw_prompt(
-            &mut s,
-            &mut p,
-            "jetfish on HEAD (60c45d5) is a long starship prompt",
-        );
+        redraw_prompt(&mut s, &mut p, "jetfish on HEAD (60c45d5) is a long starship prompt");
         s.set_cols(80);
-        redraw_prompt(
-            &mut s,
-            &mut p,
-            "jetfish on HEAD (60c45d5) is a long starship prompt",
-        );
+        redraw_prompt(&mut s, &mut p, "jetfish on HEAD (60c45d5) is a long starship prompt");
         let j = joined(&s);
         println!(
             "1. width-only: {}",
@@ -110,7 +96,7 @@ fn main() {
         println!("3. width+height: {}", if ok { "OK" } else { "FAIL" });
     }
 
-    // 4. scroll (scrollback growth via lf)
+    // 4. scroll, scrollback growth via lf
     {
         let mut s = CellScreen::new(Grid::new(80, 0));
         s.set_rows(5);

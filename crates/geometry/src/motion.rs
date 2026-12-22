@@ -3,9 +3,8 @@
 
 //! Vertical cursor-motion disposition, `DEC STD 070`.
 
-/// The disposition of a vertical cursor motion, `LF` or `RI`, per `DEC STD 070`.
-///
-/// `Grow` is line-feed-only, where the main screen accumulates scrollback.
+/// The disposition of a vertical cursor motion, `LF` or `RI`, per
+/// `DEC STD 070`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum VerticalMotion {
     /// Grow scrollback, main screen, full-viewport region, `LF` only.
@@ -22,11 +21,8 @@ pub enum VerticalMotion {
     Noop,
 }
 
-/// Returns the disposition of the line-feed controls `LF`, `IND`, `VT`, and `FF`.
-///
-/// `at_bottom` is the caller's region-bottom test, `inside` is
-/// [`crate::inside_margins`], and `grow` is `true` on the main screen, where
-/// scrollback can absorb the row.
+/// Returns the disposition of the line-feed controls `LF`, `IND`, `VT`, and
+/// `FF`.
 #[must_use]
 #[inline]
 pub const fn line_feed(at_bottom: bool, inside: bool, grow: bool) -> VerticalMotion {
@@ -39,9 +35,6 @@ pub const fn line_feed(at_bottom: bool, inside: bool, grow: bool) -> VerticalMot
 }
 
 /// Returns the reverse-index disposition.
-///
-/// `at_top` is the caller's "cursor at the region top" test. `RI` never grows
-/// scrollback.
 #[must_use]
 #[inline]
 pub const fn reverse_index(at_top: bool, inside: bool) -> VerticalMotion {

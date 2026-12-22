@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! hotpath-rs profile of any `vtty_vs_libghostty` corpus.
+//!
 //! Run: `cargo run --release -p jetfish_cell --example prof_case --features hotpath -- <case>`
 #![allow(
     clippy::cast_possible_truncation,
@@ -24,7 +25,7 @@ fn utf8_mixed(total: usize) -> Vec<u8> {
     let mut line = String::new();
     for i in 0..40 {
         line += &format!("ascii{i} ");
-        line += "日本語テキスト ";
+        line += "詠泳咏怺栐咏水 ";
         line += "🚀✨🎯 ";
         line += "e\u{301} ";
     }
@@ -46,11 +47,7 @@ fn ansi_mixed(total: usize) -> Vec<u8> {
             (i * 67) % 256,
             (i * 13) % 256
         );
-        line += if i % 2 == 1 {
-            "\x1b[3mital\x1b[0m "
-        } else {
-            "\x1b[4munder\x1b[0m "
-        };
+        line += if i % 2 == 1 { "\x1b[3mital\x1b[0m " } else { "\x1b[4munder\x1b[0m " };
     }
     line += "\r\n";
     line.repeat(total / line.len() + 1).into_bytes()
@@ -62,7 +59,7 @@ fn bracketed_paste(total: usize) -> Vec<u8> {
     for i in 0..20 {
         line += &format!("pasted block {i}: ");
         line += "quoted 'text' and \"double\" quotes\t";
-        line += "日本語 🚀 ";
+        line += "詠泳咏 🚀 ";
         line += "\x1b[32mstyled\x1b[0m ";
         line += "\r\n";
     }
@@ -231,9 +228,7 @@ fn kitty(total: usize) -> Vec<u8> {
 
 #[hotpath::main(functions_limit = 40)]
 fn main() {
-    let case = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "utf8_mixed".into());
+    let case = std::env::args().nth(1).unwrap_or_else(|| "utf8_mixed".into());
     let raw: Vec<u8> = match case.as_str() {
         "plain" => plain(1 << 20),
         "utf8_mixed" => utf8_mixed(1 << 20),
@@ -255,7 +250,7 @@ fn main() {
         let mut s = CellScreen::new(Grid::new(COLS as usize, 0));
         s.set_rows(ROWS as usize);
         s.reserve_lines(10_000);
-        let mut p = vtty::Parser::with_simd();
+        let mut p = vtty::Parser::new();
         p.advance(&mut s, &raw);
         s.flush();
     }

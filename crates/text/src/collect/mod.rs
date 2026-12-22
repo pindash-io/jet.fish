@@ -12,5 +12,4 @@ pub use positioned::PositionedGlyph;
 pub use runs::GlyphRunInfo;
 
 #[cfg(test)]
-#[path = "../../tests/collect/mod.rs"]
 mod tests;

@@ -5,8 +5,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-/// Locks `mutex`. Treats a poisoned lock as an unrecoverable invariant
-/// violation, the writer panicked mid-update.
+/// Locks `mutex`, treating a poisoned lock as unrecoverable.
 #[inline]
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)

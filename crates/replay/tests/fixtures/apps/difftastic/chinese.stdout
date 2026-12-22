@@ -1,0 +1,38 @@
+[1m[93mchinese_2.po[39m[0m[2m --- 1/3 --- Text[0m
+[2mFile permissions changed from 100755 to 100644.[0m
+[2m 1 [0m#: ../errors.h:589                    [2m 1 [0m#: ../errors.h:589
+[2m 2 [0m# reorder if possible                 [2m 2 [0m# reorder if possible
+[2m 3 [0m#, fuzzy, c-format                    [2m 3 [0m#, fuzzy, c-format
+[91;1m 4 [0m[91mmsgid "E244: Illegal %s name \"%s\" [0m  [92;1m 4 [0m[92;1m# [0m[92mmsgid "E244: Illegal %s name \"%s\[0m
+[91;1m[2m . [0m[0m[91min font name \"%s\""[0m                  [92;1m[2m . [0m[0m[92m" in font name \"%s\""[0m
+[91;1m 5 [0m[91mmsgstr "E244: 字体名 \"%3$s\" 中有非[0m  [92;1m 5 [0m[92;1m# [0m[92mmsgstr "E244: 字体名 \"%3$s\" 中有[0m
+[91;1m[2m . [0m[0m[91m法 %1$s 名称 \"%2$s\""[0m                [92;1m[2m . [0m[0m[92m非法 %1$s 名称 \"%2$s\""[0m
+[2m 6 [0m                                      [2m 6 [0m
+[2m 7 [0m#: ../errors.h:591                    [2m 7 [0m#: ../errors.h:591
+[2m 8 [0m#, c-format                           [2m 8 [0m#, c-format
+
+[1mchinese_2.po[0m[2m --- 2/3 --- Text[0m
+[2m21 [0m#: ../errors.h:788                    [2m21 [0m#: ../errors.h:788
+[2m22 [0m# reorder if possible                 [2m22 [0m# reorder if possible
+[2m23 [0m#, fuzzy, c-format                    [2m23 [0m#, fuzzy, c-format
+[91;1m24 [0m[91mmsgid "E316: ml_get: Cannot find lin[0m  [92;1m24 [0m[92;1m# [0m[92mmsgid "E316: ml_get: Cannot find l[0m
+[91;1m[2m.. [0m[0m[91me %ld in buffer %d %s"[0m                [92;1m[2m.. [0m[0m[92mine %ld in buffer %d %s"[0m
+[91;1m25 [0m[91mmsgstr "E316: ml_get: 在缓冲区 %2$d [0m  [92;1m25 [0m[92;1m# [0m[92mmsgstr "E316: ml_get: 在缓冲区 %2$[0m
+[91;1m[2m.. [0m[0m[91m%3$s 中找不到第 %1$ld 行"[0m             [92;1m[2m.. [0m[0m[92md %3$s 中找不到第 %1$ld 行"[0m
+[2m26 [0m                                      [2m26 [0m
+[2m27 [0m#: ../errors.h:790                    [2m27 [0m#: ../errors.h:790
+[2m28 [0mmsgid "E317: Pointer block id wrong"  [2m28 [0mmsgid "E317: Pointer block id wrong"
+
+[1mchinese_2.po[0m[2m --- 3/3 --- Text[0m
+[2m43 [0m#: ../errors.h:2705                   [2m43 [0m#: ../errors.h:2705
+[2m44 [0m# reorder if possible                 [2m44 [0m# reorder if possible
+[2m45 [0m#, fuzzy, c-format                    [2m45 [0m#, fuzzy, c-format
+[91;1m46 [0m[91mmsgid "E1037: Cannot use \"%s\" with[0m  [92;1m46 [0m[92;1m# [0m[92mmsgid "E1037: Cannot use \"%s\" wi[0m
+[91;1m[2m.. [0m[0m[91m %s"[0m                                  [92;1m[2m.. [0m[0m[92mth %s"[0m
+[91;1m47 [0m[91mmsgstr "E1037: 不能对 %2$s 使用 \"%1[0m  [92;1m47 [0m[92;1m# [0m[92mmsgstr "E1037: 不能对 %2$s 使用 \"[0m
+[91;1m[2m.. [0m[0m[91m$s\""[0m                                 [92;1m[2m.. [0m[0m[92m%1$s\""[0m
+[2m48 [0m                                      [2m48 [0m
+[2m49 [0m#: ../errors.h:2707                   [2m49 [0m#: ../errors.h:2707
+[2m50 [0mmsgid "E1038: \"vim9script\" can onl  [2m50 [0mmsgid "E1038: \"vim9script\" can onl
+[2m[2m.. [0m[0my be used in a script"                [2m[2m.. [0m[0my be used in a script"
+

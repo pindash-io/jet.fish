@@ -14,17 +14,9 @@ use calloop::{LoopHandle, RegistrationToken};
 pub type WakeSlot = std::sync::Arc<std::sync::Mutex<Option<jetfish_protocol::WakeCallback>>>;
 
 /// The minimum gap between PTY data wake notifications.
-///
-/// The data still flows through the channel on every read. The wake only
-/// asks the event loop to drain it, and a busy stream would otherwise turn
-/// the winit/macOS loop at the byte rate. Shell exit still wakes immediately,
-/// bypassing the throttle.
 const WAKE_INTERVAL: Duration = Duration::from_millis(16);
 
 /// Per-PTY wake throttling.
-///
-/// Throttles wakes to [`WAKE_INTERVAL`] and arms a one-shot trailing wake so
-/// the final bytes of a busy stream still flush once the stream goes quiet.
 pub(crate) struct WakeThrottle {
     pub(crate) wake: WakeSlot,
     last_wake: Cell<Instant>,

@@ -8,8 +8,7 @@ fn main() {
     for name in ["glyph", "path", "image"] {
         wesl::Compiler::new(wesl::CompileOptions::default())
             .compile(format!("shaders/{name}.wesl"))
-            .inspect_err(|e| eprintln!("{e}"))
-            .expect("WESL shader compilation failed")
+            .unwrap_or_else(|e| panic!("WESL {name} shader compilation failed: {e}"))
             .write_artifact(name);
     }
 }

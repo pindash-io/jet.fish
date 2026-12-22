@@ -115,9 +115,7 @@ impl Csi<'_> {
         final_byte: u8,
         ctx: CsiCtx,
     ) -> Option<Command> {
-        // The private marker, `?` is always the first intermediate byte when
-        // present; a scalar `first()` check is cheaper than `[u8]::contains`,
-        // which dispatches to simd memchr even for empty/1-byte slices.
+        // The private marker, `?`, is always the first intermediate byte.
         let int = ints.first().copied();
         let private = int == Some(b'?');
         let p0 = params.first().copied().unwrap_or(0);
@@ -146,9 +144,8 @@ impl Csi<'_> {
             (b'B', _) => Move::Down(n(0)).into(),
             (b'C', _) => Move::Right(n(0)).into(),
             (b'D', _) => Move::Left(n(0)).into(),
-            // `CHA` / `HPA`, `CSI Ps G` or `CSI Ps \`, the column is
-            // relative to the `DECSLRM` left margin under origin mode and
-            // clamps right.
+            // `CHA` / `HPA`, the column is relative to the `DECSLRM` left
+            // margin.
             (b'G' | b'`', _) => {
                 let mut col = p(0, 1).max(1) as usize - 1;
                 if ctx.decom {
@@ -173,8 +170,7 @@ impl Csi<'_> {
             (b'J', _) => Command::EraseDisplay(p0 as u8),
             (b'K', Some(b'?')) => Command::SelectiveEraseLine(p0 as u8),
             (b'K', _) => Command::EraseLine(p0 as u8),
-            // Plain `SGR`, no intermediate is the common form. Match it before
-            // the two intermediate-carrying variants below.
+            // Plain `SGR`, no intermediate, is the common form.
             (b'm', None) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
             // `CSI > ... m` is kitty keyboard, not `SGR`. Only plain `CSI` m.
             (b'm', Some(b'>')) if p0 == 4 => {
@@ -187,15 +183,11 @@ impl Csi<'_> {
             (b'm', Some(b'?')) if p0 == 4 => Query::ModifyOtherKeys.into(),
             (b'm', Some(b'>')) => return None,
             (b'm', _) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
-            // `DECXCPR`, `CSI ?6n`, extended cursor position with the `?`
-            // prefix so ultraviolet can disambiguate it from plain `CPR`.
+            // `DECXCPR`, `CSI ?6n`, extended cursor position.
             (b'n', Some(b'?')) if p0 == 6 => Query::ExtendedCursorPosition.into(),
             (b'n', Some(b'?')) if matches!(p0, 996 | 997) => Query::ColorScheme.into(),
             (b'n', _) => Query::DeviceStatus(p0 as u8).into(),
-            // `DA2` answers the no-parameter query only, `CSI > c`, `CSI > 0 c`.
-            // xterm reads `Ps` as a selector and ignores anything but 0; tmux
-            // probes with `CSI > 1 c` to tell a real terminal from a fake one, so
-            // answering it would put the reply in the shell's input.
+            // `DA2` answers the no-parameter query only; tmux probes `CSI > 1 c`.
             (b'c', Some(b'>')) if p0 == 0 => Query::DeviceAttrs(2).into(),
             (b'c', Some(b'>')) => return None,
             (b'c', Some(b'=')) => Query::DeviceAttrs(3).into(),

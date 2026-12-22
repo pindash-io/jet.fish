@@ -6,8 +6,10 @@
 //! A hand-rolled `png` decoder with simd color expansion and a premultiplied
 //! box downscale.
 
+#[cfg(not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")))]
 mod resize;
 
+#[cfg(not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")))]
 pub use resize::scale_down_rgba;
 
 /// `PNG` decode + color expansion, used by the kitty/iTerm2 parsers.

@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn broot_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "broot"),
+        &jetfish_replay::app_dir("broot"),
         "stdout",
         COLS,
         ROWS,

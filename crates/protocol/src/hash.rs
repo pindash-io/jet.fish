@@ -8,6 +8,7 @@
 use core::hash::BuildHasher;
 
 pub use foldhash::fast::{FixedState, FoldHasher};
+pub use hashbrown::hash_map::Entry;
 
 /// A `hashbrown` map with the deterministic foldhash hasher.
 pub type HashMap<K, V> = hashbrown::HashMap<K, V, FixedState>;

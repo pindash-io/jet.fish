@@ -1,10 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Plain flamegraph/samply target.
-//!
-//! Parse a generated `utf8_mixed` corpus through the cell screen `N` times,
-//! no hotpath instrumentation.
+//! Plain flamegraph target: parses a generated `utf8_mixed` corpus through the
+//! cell screen `N` times, with no hotpath instrumentation.
 //!
 //! Run: `samply record ./target/release/examples/flame_utf8`
 
@@ -15,7 +13,7 @@ fn utf8_mixed(total: usize) -> Vec<u8> {
     let mut line = String::new();
     for i in 0..40 {
         line += &format!("ascii{i} ");
-        line += "日本語テキスト ";
+        line += "詠泳咏怺栐咏水 ";
         line += "🚀✨🎯 ";
         line += "e\u{301} ";
     }
@@ -29,7 +27,7 @@ fn main() {
         let mut s = CellScreen::new(Grid::new(80, 0));
         s.set_rows(25);
         s.reserve_lines(10_000);
-        let mut p = vtty::Parser::with_simd();
+        let mut p = vtty::Parser::new();
         p.advance(&mut s, &raw);
         s.flush();
     }

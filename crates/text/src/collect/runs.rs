@@ -3,18 +3,19 @@
 
 //! Per-run metadata.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use glifo::atlas::GlyphCacheKey;
 use glifo::atlas::key::quantize_subpixel;
+use jetfish_primitive::GlyphKind;
 use skrifa::instance::NormalizedCoord;
 use smallvec::SmallVec;
 use vello_cpu::peniko::FontData;
 
 use super::positioned::PositionedGlyph;
-use jetfish_primitive::GlyphKind;
 
-/// Metadata for one glyph run (one contiguous style span).
+/// A glyph run: the font, color, baseline, and its positioned glyphs.
 #[derive(Debug, Clone)]
 pub struct GlyphRunInfo {
     pub(crate) font_id: u64,
@@ -24,19 +25,18 @@ pub struct GlyphRunInfo {
     pub(crate) kind: GlyphKind,
     pub(crate) coords: Vec<NormalizedCoord>,
     pub(crate) brush_color: u32,
-    /// The run's baseline (the ascent offset from the line top).
+    /// The run's baseline.
     pub(crate) baseline: f32,
-    /// The run's positioned glyphs (Arc-shared so a miss enqueue clones the
-    /// handle, not the ~100-glyph Vec).
+    /// The run's positioned glyphs.
     pub(crate) glyphs: Arc<[PositionedGlyph]>,
     pub(crate) font_data: Arc<FontData>,
-    /// The block `█` ascent, the only per-font metric the probe needs beyond
-    /// the cached cell size.
+    /// The block `█` ascent.
     pub(crate) block_ascent: f32,
 }
 
 impl GlyphRunInfo {
     /// Builds a run's info from the font, the resolved kind, and the glyphs.
+    #[must_use]
     pub fn new(
         font: &FontData,
         font_size: f32,
@@ -63,13 +63,14 @@ impl GlyphRunInfo {
         }
     }
 
-    /// The run's positioned glyphs (id, snapped origin, cell width).
+    /// Returns the run's positioned glyphs.
     #[must_use]
     pub fn glyphs(&self) -> &[PositionedGlyph] {
         &self.glyphs
     }
 
-    /// The per-run cache-key constant (glyph id + subpixel vary per glyph).
+    /// Returns the per-run cache-key constant; the glyph id and subpixel vary
+    /// per glyph.
     #[must_use]
     pub fn cache_key(&self) -> GlyphCacheKey {
         let key = GlyphCacheKey {
@@ -79,17 +80,13 @@ impl GlyphRunInfo {
             ..GlyphCacheKey::DEFAULT
         };
         match self.kind {
-            // Color: fixed subpixel discriminator, keeps variation coords.
-            GlyphKind::Color => GlyphCacheKey {
-                var_coords: SmallVec::from_slice(&self.coords),
-                ..key
+            // Colr: fixed subpixel discriminator, keeps variation coords.
+            GlyphKind::Colr => {
+                GlyphCacheKey { var_coords: SmallVec::from_slice(&self.coords), ..key }.to_colr()
             }
-            .to_colr(),
             // Bitmap: fixed subpixel discriminator, no variation coords.
             GlyphKind::Bitmap => key.to_bitmap(),
-            // Outline: subpixel-positioned; the glyph x is frozen (rounded)
-            // at enqueue time during a resize, so reflow doesn't re-raster
-            // every frame.
+            // Outline: subpixel-positioned.
             GlyphKind::Outline => GlyphCacheKey {
                 hinted: true,
                 subpixel_x: 0,
@@ -99,9 +96,8 @@ impl GlyphRunInfo {
         }
     }
 
-    /// The full cache key for one glyph.
-    ///
-    /// Fills the glyph id and, for outline glyphs, the subpixel-x bucket.
+    /// Returns the full cache key for one glyph, filling the glyph id and, for
+    /// outline glyphs, the subpixel-x bucket.
     pub(crate) fn glyph_key(
         &self,
         template: &GlyphCacheKey,
@@ -115,13 +111,14 @@ impl GlyphRunInfo {
         key
     }
 
-    /// True for outline glyphs (subpixel-positioned), false for color/bitmap.
+    /// Returns `true` for outline glyphs, `false` for color and bitmap.
+    #[must_use]
     #[inline]
     pub const fn is_outline(&self) -> bool {
         matches!(self.kind, GlyphKind::Outline)
     }
 
-    /// The glyph kind this run rasterizes as.
+    /// Returns the glyph kind this run rasterizes as.
     #[must_use]
     pub const fn glyph_kind(&self) -> GlyphKind {
         self.kind

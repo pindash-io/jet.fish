@@ -3,9 +3,7 @@
 
 //! Small runtime helpers, paste encoding, engine ids.
 
-/// Builds the PTY paste bytes, bracketed pastes wrap in `ESC[200~...201~`,
-/// unbracketed ones normalize `\r\n` and `\n` to `\r`, and unsafe control
-/// bytes become spaces.
+/// Builds the PTY paste bytes.
 #[must_use]
 pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len() + if bracketed { 12 } else { 0 });
@@ -14,7 +12,6 @@ pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     }
     let mut prev_cr = false;
     for b in text.bytes() {
-        let is_cr = b == b'\r';
         match b {
             // Unsafe control bytes: space.
             0x00 | 0x03 | 0x04 | 0x05 | 0x08 | 0x0f | 0x11 | 0x12 | 0x13 | 0x15 | 0x16 | 0x17
@@ -27,7 +24,7 @@ pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
             }
             b => out.push(b),
         }
-        prev_cr = is_cr;
+        prev_cr = b == b'\r';
     }
     if bracketed {
         out.extend_from_slice(b"\x1b[201~");

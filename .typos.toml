@@ -1,0 +1,17 @@
+[files]
+# Fixture byte streams are data, not prose (app names, latin corpus,
+# escape sequences).
+extend-exclude = ["assets/fixtures/"]
+
+[default.extend-words]
+# DECID (CSI c) is the DEC ID query, an alias of DA1.
+DECID = "DECID"
+# "mis-mapped" splits into the mis- prefix + "mapped".
+mis = "mis"
+# Truncated words in the cell-screen test fixtures.
+hthe = "hthe"
+worl = "worl"
+PN = "PN"
+# Replay test byte strings: SGR `4:1m` + `one`, and a visible-text probe.
+mone = "mone"
+BA = "BA"

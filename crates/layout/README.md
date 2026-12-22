@@ -2,10 +2,23 @@
 
 <!-- cargo-rdme start -->
 
-Text layout integration: parley layout builders and cell render passes.
+Parley layout builders, run collection, raster orchestration.
 
-Builds the per-line parley layouts and produces the cell backgrounds, glyph
-colors, and SGR decorations.
+Builds the per-line parley layouts, collects their cell-aware runs, and
+orchestrates glyph rasterization.
+
+# Examples
+
+[`ligature_pair`](https://docs.rs/jetfish_layout/latest/jetfish_layout/ligature/fn.ligature_pair.html) reports whether two adjacent cells form a programming
+ligature:
+
+```rust
+use jetfish_layout::ligature_pair;
+
+assert!(ligature_pair('=', '>'));
+assert!(!ligature_pair('a', 'b'));
+```
+
 <!-- cargo-rdme end -->
 
 ## License

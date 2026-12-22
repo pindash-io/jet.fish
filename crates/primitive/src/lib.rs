@@ -54,8 +54,6 @@ pub enum Primitive {
 
 impl Primitive {
     /// A solid rectangle.
-    ///
-    /// For a cursor block or bar, a cell background, or a split divider.
     #[must_use]
     pub const fn solid(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
         Self::shape(x, y, w, h, color, PathShape::Solid)
@@ -68,16 +66,13 @@ impl Primitive {
     }
 
     /// A curly-underline wave.
-    ///
-    /// The path shader computes its SDF over this box.
     #[must_use]
     pub const fn curly(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
         Self::shape(x, y, w, h, color, PathShape::Curly)
     }
 
-    /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`.
-    ///
-    /// Drawn as `shape`.
+    /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`, drawn as
+    /// `shape`.
     #[must_use]
     pub const fn shape(x: f32, y: f32, w: f32, h: f32, color: u32, shape: PathShape) -> Self {
         Self::Path(PathPrimitive::new(Vec2::new(x, y), Vec2::new(w, h), color, shape))
@@ -131,7 +126,7 @@ impl Primitive {
         }
     }
 
-    /// Moves this primitive to `page`, the UI overlay gets the last page.
+    /// Moves this primitive to `page`.
     pub fn set_page(&mut self, page: u32) {
         match self {
             Self::Glyph(g) => g.page_index = page,
@@ -184,10 +179,7 @@ mod tests {
 
     use super::*;
 
-    /// `shaders/glyph.wesl` branches on `kind`.
-    ///
-    /// 0 samples the atlas alpha, any other value passes `RGBA` through. The
-    /// enum is `repr(u32)` because the value rides in a vertex field.
+    /// `shaders/glyph.wesl` branches on `kind`: 0 samples alpha, else `RGBA`.
     #[test]
     fn glyph_kind_matches_the_shader() {
         assert_eq!(GlyphKind::Outline as u32, 0);
@@ -202,9 +194,7 @@ mod tests {
         assert_eq!(GlyphKind::Bitmap.kind(), 1);
     }
 
-    /// `shaders/path.wesl` has one branch per shape.
-    ///
-    /// The discriminants are the `kind` it matches on.
+    /// `shaders/path.wesl` branches on `kind`.
     #[test]
     fn path_shape_matches_the_shader() {
         assert_eq!(PathShape::Solid.kind(), 0);

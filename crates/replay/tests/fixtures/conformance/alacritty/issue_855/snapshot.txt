@@ -1,0 +1,30 @@
+cursor 28 28
+r0 "jet@fish ➜  ~/code/jetfish            ll          "  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B 38:fg=5 39:fg=5]
+r1 "total 90M"
+r2 "-rw-rw-r-- 1 jet jet  40K May  5  2017 ]"
+r3 "-rw-rw-r-- 1 jet jet  128 May  4  2017 TODO.md"
+r4 "-rw-rw-r-- 1 jet jet  12K Apr 19  2017 typescript"
+r5 "-rw-rw-r-- 1 jet jet 3.0K Mar  7  2017 wego.example"
+r6 "jet@fish ➜  ~/code/jetfish            tput cup 10 "  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B 38:fg=5 39:fg=5 40:fg=5 41:fg=5]
+r7 ""
+r8 "                                                                                                         "
+r9 "                                                                                                         "
+r10 "jet@fish ➜  ~/code/jetfish  ll"  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B 28:fg=5 29:fg=5]
+r11 "total 90M"
+r12 "-rw-rw-r-- 1 jet jet  40K May  5  2017 ]"
+r13 "-rw-rw-r-- 1 jet jet  35K May  8  2017 0001-wip.patch"
+r14 "-rwxrwxr-x 1 jet jet  328 Oct 22 11:43 Alacritty.desktop"  [39:fg=2,B 40:fg=2,B 41:fg=2,B 42:fg=2,B 43:fg=2,B 44:fg=2,B 45:fg=2,B 46:fg=2,B 47:fg=2,B 48:fg=2,B 49:fg=2,B 50:fg=2,B 51:fg=2,B 52:fg=2,B 53:fg=2,B 54:fg=2,B 55:fg=2,B]
+r15 "-rw-rw-r-- 1 jet jet  139 Oct 22 11:43 alacritty.info"
+r16 "-rw-rw-r-- 1 jet jet  14K Nov  2 08:25 alacritty_macos.yml"
+r17 "-rwxrwxr-x 1 jet jet  16M Jan 25  2017 alacritty-pre-gco"  [39:fg=2,B 40:fg=2,B 41:fg=2,B 42:fg=2,B 43:fg=2,B 44:fg=2,B 45:fg=2,B 46:fg=2,B 47:fg=2,B 48:fg=2,B 49:fg=2,B 50:fg=2,B 51:fg=2,B 52:fg=2,B 53:fg=2,B 54:fg=2,B 55:fg=2,B]
+r18 "-rw-rw-r-- 1 jet jet  71K May 10  2017 alacritty.profile"
+r19 "-rw-rw-r-- 1 jet jet 5.6K Nov 11 08:50 alacritty.recording"
+r20 "-rwxrwxr-x 1 jet jet  15M Oct 28  2016 alacritty_shader_color"  [39:fg=2,B 40:fg=2,B 41:fg=2,B 42:fg=2,B 43:fg=2,B 44:fg=2,B 45:fg=2,B 46:fg=2,B 47:fg=2,B 48:fg=2,B 49:fg=2,B 50:fg=2,B 51:fg=2,B 52:fg=2,B 53:fg=2,B 54:fg=2,B 55:fg=2,B 56:fg=2,B 57:fg=2,B 58:fg=2,B 59:fg=2,B 60:fg=2,B]
+r21 "-rw-rw-r-- 1 jet jet 272K May  9  2017 alacritty.svg"
+r22 "-rw-rw-r-- 1 jet jet 1019 Jan  1  2017 alacritty.txt"
+r23 "-rwxrwxr-x 1 jet jet  15M Sep 24  2016 alacritty_with_corrupt_bug"  [39:fg=2,B 40:fg=2,B 41:fg=2,B 42:fg=2,B 43:fg=2,B 44:fg=2,B 45:fg=2,B 46:fg=2,B 47:fg=2,B 48:fg=2,B 49:fg=2,B 50:fg=2,B 51:fg=2,B 52:fg=2,B 53:fg=2,B 54:fg=2,B 55:fg=2,B 56:fg=2,B 57:fg=2,B 58:fg=2,B 59:fg=2,B 60:fg=2,B 61:fg=2,B 62:fg=2,B 63:fg=2,B 64:fg=2,B]
+r24 "-rw-rw-r-- 1 jet jet  15K Nov  2 08:25 alacritty.yml"
+r25 "drwxrwxr-x 3 jet jet 4.0K Oct 22 11:43 assets"  [39:fg=4,B 40:fg=4,B 41:fg=4,B 42:fg=4,B 43:fg=4,B 44:fg=4,B]
+r26 "-rw-rw-r-- 1 jet jet 1.1K Jun 29  2016 build.rs"
+r27 "-rw-rw-r-- 1 jet jet 2.1M May  8  2017 build.txt"
+r28 "jet@fish ➜  ~/code/jetfish  "  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B]

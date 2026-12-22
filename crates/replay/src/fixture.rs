@@ -11,20 +11,38 @@ use jetfish_geometry::Grid;
 use crate::dump::dump;
 use crate::onlcr;
 
-/// The workspace `assets/fixtures` root.
+/// Returns the replays fixtures root, `crates/replay/tests/fixtures`.
 #[must_use]
 pub fn fixtures_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-/// A fixture directory: `assets/fixtures/{group}/{name}`.
+/// Returns the app session directory, `tests/fixtures/apps/{name}`.
 #[must_use]
-pub fn fixture_dir(group: &str, name: &str) -> PathBuf {
-    fixtures_root().join(group).join(name)
+pub fn app_dir(name: &str) -> PathBuf {
+    fixtures_root().join("apps").join(name)
 }
 
-/// Replay every `*.{ext}` fixture in `dir` through a fresh cell screen and
-/// compare against the committed snapshots. Returns the diverging fixtures.
+/// Returns the conformance corpus directory,
+/// `tests/fixtures/conformance/{name}`.
+#[must_use]
+pub fn conformance_dir(name: &str) -> PathBuf {
+    fixtures_root().join("conformance").join(name)
+}
+
+/// Returns the language/codepoint rendering directory,
+/// `tests/fixtures/langs/{name}`.
+#[must_use]
+pub fn langs_dir(name: &str) -> PathBuf {
+    fixtures_root().join("langs").join(name)
+}
+
+/// Replays every `*.{ext}` fixture in `dir` through a fresh cell screen
+/// and compares against the committed snapshots. Returns the diverging fixtures.
+///
+/// # Panics
+///
+/// Panics if `dir` cannot be listed.
 #[must_use]
 pub fn snapshot_suite(
     dir: &Path,
@@ -35,7 +53,7 @@ pub fn snapshot_suite(
 ) -> Vec<String> {
     let update = std::env::var("UPDATE_SNAPSHOTS").is_ok();
     let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
+        .expect("read fixture dir")
         .filter_map(|e| e.ok())
         .filter(|e| {
             e.path().extension().is_some_and(|x| x == ext)
@@ -49,7 +67,7 @@ pub fn snapshot_suite(
     let mut failures = Vec::new();
     for name in &names {
         let path = dir.join(name);
-        let mut bytes = std::fs::read(&path).unwrap();
+        let mut bytes = std::fs::read(&path).expect("read fixture");
         if apply_onlcr {
             bytes = onlcr(&bytes);
         }
@@ -62,14 +80,12 @@ pub fn snapshot_suite(
         let got = dump(&screen, rows);
         let snapshot_path = path.with_extension("snapshot");
         if update || !snapshot_path.exists() {
-            std::fs::write(&snapshot_path, &got).unwrap();
+            std::fs::write(&snapshot_path, &got).expect("write snapshot");
             continue;
         }
-        let expected = std::fs::read_to_string(&snapshot_path).unwrap();
+        let expected = std::fs::read_to_string(&snapshot_path).expect("read snapshot");
         if got != expected {
-            failures.push(format!(
-                "{name}:\n--- expected ---\n{expected}--- got ---\n{got}"
-            ));
+            failures.push(format!("{name}:\n--- expected ---\n{expected}--- got ---\n{got}"));
         }
     }
     failures

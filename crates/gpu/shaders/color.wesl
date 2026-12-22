@@ -1,60 +1,41 @@
-// Gamma-corrected and contrast-enhanced alpha for subpixel text.
-// `render_mode` 0 uses luminance-corrected alpha; any other mode uses the
-// contrast/enhancement curve.
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
 
-const REC601: vec3f = vec3f(0.30, 0.59, 0.11);
-const REC709: vec3f = vec3f(0.2126, 0.7152, 0.0722);
+// Text coverage compensation for `Rgba8Unorm | Bgra8Unorm` with
+// `wgpu::BlendState::ALPHA_BLENDING` and straight sRGB inputs. Light-on-dark
+// glyphs (`denom > 0.0`) mirror Ghostty's linear-blending coverage;
+// dark-on-light is unchanged.
+//
+// Upstream luminance-matched coverage adapted from Ghostty's
+// `src/renderer/shaders/glsl/cell_text.f.glsl`:
+//   Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors.
+//   Licensed under the MIT License (SPDX: MIT).
 
-// sRGB ↔ linear transfer.
-fn linearize(v: f32) -> f32 {
-    return select(
-        pow((v + 0.055) / 1.055, 2.4),
-        v / 12.92,
-        v <= 0.04045,
-    );
+const LUMA_W: vec3f = vec3f(0.2126, 0.7152, 0.0722);
+public const COMPENSATION_STRENGTH: f32 = 0.25;
+
+fn srgb_to_linear(c: vec3f) -> vec3f {
+    let lo = c / 12.92;
+    let hi = pow(max((c + vec3f(0.055)) / 1.055, vec3f(0.0)), vec3f(2.4));
+    return select(hi, lo, c <= vec3f(0.04045));
 }
 
-fn unlinearize(v: f32) -> f32 {
-    return select(
-        pow(v, 1.0 / 2.4) * 1.055 - 0.055,
-        v * 12.92,
-        v <= 0.0031308,
-    );
-}
-
-fn linearize_rgb(v: vec3f) -> vec3f {
-    return vec3f(linearize(v.x), linearize(v.y), linearize(v.z));
-}
-
-public fn correct_alpha(a: f32, fg: vec3f, bg: vec3f) -> f32 {
-    // Blend in linear luminance, then map back to the encoded alpha.
-    let fg_l = dot(linearize_rgb(fg), REC709);
-    let bg_l = dot(linearize_rgb(bg), REC709);
-    if abs(fg_l - bg_l) < 0.001 {
+public fn corrected_mask(raw_mask: f32, fg_srgb: vec3f, bg_srgb: vec3f, strength: f32) -> f32 {
+    let a = clamp(raw_mask, 0.0, 1.0);
+    if (a <= 0.0 || a >= 1.0 || strength <= 0.0) {
         return a;
     }
-    let blend_l = linearize(
-        unlinearize(fg_l) * a + unlinearize(bg_l) * (1.0 - a),
-    );
-    return clamp((blend_l - bg_l) / (fg_l - bg_l), 0.0, 1.0);
-}
 
-fn brightness(c: vec3f) -> f32 {
-    return dot(c, REC601);
-}
+    let fg_l = dot(srgb_to_linear(fg_srgb), LUMA_W);
+    let bg_l = dot(srgb_to_linear(bg_srgb), LUMA_W);
+    let denom = fg_l - bg_l;
+    if (abs(denom) <= 1e-4) {
+        return a;
+    }
 
-fn contrast(ec: f32, c: vec3f) -> f32 {
-    return ec * saturate(4.0 * (0.75 - brightness(c)));
-}
-
-fn enhance(a: f32, k: f32) -> f32 {
-    return a * (k + 1.0) / (a * k + 1.0);
-}
-
-public fn enhance_alpha(sample: f32, color: vec3f, ec_factor: f32, g: vec4f) -> f32 {
-    let ec = contrast(ec_factor, color);
-    let a = enhance(sample, ec);
-    let b = brightness(color);
-    let adj = g.x * b + g.y;
-    return a + a * (1.0 - a) * (adj * a + (g.z * b + g.w));
+    let target_l = dot(srgb_to_linear(mix(bg_srgb, fg_srgb, a)), LUMA_W);
+    let corrected = clamp((target_l - bg_l) / denom, 0.0, 1.0);
+    let srgb_compensated = clamp(2.0 * a - corrected, 0.0, 1.0);
+    let weight = select(0.0, strength, denom > 0.0);
+    return mix(a, srgb_compensated, weight);
 }

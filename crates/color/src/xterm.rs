@@ -86,8 +86,6 @@ mod tests {
     use super::*;
 
     /// Locks the standard xterm extension to its known cube/grayscale values.
-    ///
-    /// Independent of `indexed_rgb`, so the two can never silently drift.
     #[test]
     fn extended_palette_is_standard_xterm() {
         let ext = standard_xterm_extended();

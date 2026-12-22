@@ -52,7 +52,8 @@ fn capability_query_acks_in_kitty_format() {
         panic!("a=q capability probe must produce a reply");
     };
     assert_eq!(
-        ok_reply, b"\x1b_Gi=278941603;OK\x1b\\",
+        ok_reply.as_bytes(),
+        b"\x1b_Gi=278941603;OK\x1b\\",
         "the OK ack must be `Gi=<id>;OK` (yazi matches status == OK)"
     );
 
@@ -64,7 +65,8 @@ fn capability_query_acks_in_kitty_format() {
         panic!("a=q shm probe must produce a reply");
     };
     assert_eq!(
-        shm_reply, b"\x1b_Gi=916472805;ENOENT:no such image\x1b\\",
+        shm_reply.as_bytes(),
+        b"\x1b_Gi=916472805;ENOENT:no such image\x1b\\",
         "the unsupported-medium ack must not be `;OK`"
     );
 }

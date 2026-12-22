@@ -6,7 +6,9 @@
 use alloc::vec::Vec;
 
 use compact_str::CompactString;
-use jetfish_protocol::{Progress, percent_decode};
+use jetfish_protocol::Progress;
+#[cfg(feature = "std")]
+use jetfish_protocol::percent_decode;
 use smallvec::SmallVec;
 use vtty::Event;
 
@@ -60,9 +62,6 @@ pub struct Osc<'a> {
 
 impl<'a> Osc<'a> {
     /// Dispatches raw `OSC` with the default clipboard policy.
-    ///
-    /// For re-encoding and other call sites where the policy is not part of
-    /// the wire sequence.
     #[must_use]
     pub fn new(params: &'a [&'a [u8]]) -> Self {
         Self { params, osc52: Osc52::default() }
@@ -286,8 +285,7 @@ impl OscCommand {
 impl Command {
     /// Decodes `OSC 52`, clipboard copy/query, gated by the access policy.
     fn parse_osc52(body: &[&[u8]], osc52: Osc52) -> Option<Self> {
-        // tmux, and other TUIs send an empty clipboard selector for the default
-        // clipboard, `OSC 52 ;; <base64>`; xterm treats an empty Pc as `c`.
+        // tmux sends an empty clipboard selector for the default clipboard.
         let selector = match body.first().and_then(|v| v.first()) {
             Some(&sel) => sel,
             None => b'c',

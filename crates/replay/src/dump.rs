@@ -6,24 +6,19 @@
 use std::fmt::Write as _;
 
 use compact_str::CompactString;
-
 use jetfish_cell::CellScreen;
 use vtty::{DEFAULT_BG_ID, DEFAULT_FG_ID};
 
-/// Append the queued host reply (or `<none>`) to `out` as a `replies:` block.
+/// Appends the queued host reply, or `<none>`, to `out` as a `replies:` block.
 pub fn dump_reply(out: &mut String, screen: &mut CellScreen) {
     let _ = writeln!(out, "replies:");
-    match screen.take_pending_reply() {
-        Some(reply) => {
-            let _ = writeln!(out, "  {reply:?}");
-        }
-        None => {
-            let _ = writeln!(out, "  <none>");
-        }
-    }
+    let _ = match screen.take_pending_reply() {
+        Some(reply) => writeln!(out, "  {reply:?}"),
+        None => writeln!(out, "  <none>"),
+    };
 }
 
-/// Dump the decoded image (if any) and the non-blank cell rows.
+/// Dumps the decoded image, if any, and the non-blank cell rows.
 #[must_use]
 pub fn dump_image(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
@@ -40,11 +35,8 @@ pub fn dump_image(screen: &CellScreen, rows: usize) -> String {
     let lines = &screen.lines;
     let start = lines.len().saturating_sub(rows);
     for (r, line) in lines.iter().skip(start).enumerate() {
-        let text: String = line
-            .visible_cells(&screen.text, screen.offset)
-            .iter()
-            .map(|c| c.ch())
-            .collect();
+        let text: String =
+            line.visible_cells(&screen.text, screen.offset).iter().map(|c| c.ch()).collect();
         if !text.trim().is_empty() {
             let _ = writeln!(out, "r{r} {text:?}");
         }
@@ -52,7 +44,7 @@ pub fn dump_image(screen: &CellScreen, rows: usize) -> String {
     out
 }
 
-/// Dump the viewport into a stable, diff-friendly string.
+/// Dumps the viewport into a stable, diff-friendly string.
 #[must_use]
 pub fn dump(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
@@ -65,7 +57,7 @@ pub fn dump(screen: &CellScreen, rows: usize) -> String {
         let m = line.visible_cells(&screen.text, screen.offset);
         for (i, cell) in m.cells.iter().enumerate() {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');
@@ -117,9 +109,8 @@ pub fn dump(screen: &CellScreen, rows: usize) -> String {
     out
 }
 
-/// Draw the screen as a plain-text snapshot.
-///
-/// A cursor header, a summary, then one `rN "text"` line per row.
+/// Draws the screen as a plain-text snapshot, a cursor header, a summary, then
+/// one `rN "text"` line per row.
 #[must_use]
 pub fn draw(screen: &CellScreen) -> CompactString {
     let mut out = String::new();
@@ -131,37 +122,28 @@ pub fn draw(screen: &CellScreen) -> CompactString {
         screen.cursor_visible(),
         screen.cursor_shape(),
     );
-    let _ = writeln!(
-        out,
-        "lines={} bytes={}",
-        screen.line_count(),
-        screen.text_bytes(),
-    );
+    let _ = writeln!(out, "lines={} bytes={}", screen.line_count(), screen.text_bytes());
     for (r, line) in screen.lines.iter().enumerate() {
-        let _ = writeln!(
-            out,
-            "r{r} {:?}",
-            line.text(&screen.text, screen.offset).trim_end()
-        );
+        let _ = writeln!(out, "r{r} {:?}", line.text(&screen.text, screen.offset).trim_end());
     }
     out.into()
 }
 
-/// Draw the screen with ANSI SGR colors, resolving each cell through the
-/// palette.
+/// Draws the screen with ANSI `SGR` colors, resolving each
+/// cell through the palette.
 #[must_use]
 pub fn draw_colored(screen: &CellScreen, default_fg: u32, default_bg: u32) -> CompactString {
     let mut out = String::new();
     for line in &screen.lines {
         let cells = line.visible_cells(&screen.text, screen.offset);
         for cell in &cells {
-            let fg = screen.resolve_fg(&cell.attrs(screen.styles.slice()), default_fg, default_bg);
-            let bg = screen.resolve_bg(&cell.attrs(screen.styles.slice()), default_fg, default_bg);
-            let [fr, fg_, fb] = vtty::u32_to_array(fg);
-            let [br, bg_, bb] = vtty::u32_to_array(bg);
+            let fg = screen.resolve_fg(&cell.attrs(&screen.styles), default_fg, default_bg);
+            let bg = screen.resolve_bg(&cell.attrs(&screen.styles), default_fg, default_bg);
+            let [fg_r, fg_g, fg_b] = vtty::u32_to_array(fg);
+            let [bg_r, bg_g, bg_b] = vtty::u32_to_array(bg);
             let _ = write!(
                 out,
-                "\x1b[38;2;{fr};{fg_};{fb};48;2;{br};{bg_};{bb}m{}",
+                "\x1b[38;2;{fg_r};{fg_g};{fg_b};48;2;{bg_r};{bg_g};{bg_b}m{}",
                 cell.ch()
             );
         }

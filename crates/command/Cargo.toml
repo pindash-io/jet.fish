@@ -28,9 +28,10 @@ jetfish_protocol.workspace = true
 jetfish_style.workspace = true
 vtty.workspace = true
 
+glam.workspace = true
+
 bases.workspace = true
 compact_str.workspace = true
-glam.workspace = true
 smallvec.workspace = true
 
 [lints]

@@ -1,32 +1,34 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The parley brush.
+//! Parley brush.
 
-/// A packed sRGB color brush (`0xRRGGBBAA`, straight alpha).
-///
-/// The screen's native form, so a span carries the value it was given.
+/// The packed sRGB color brush, `0xRRGGBBAA`, straight alpha, the screen's
+/// native form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColorBrush(u32);
 
 impl ColorBrush {
-    /// White ink: the layout default where no color is applied.
-    pub const WHITE: Self = Self(0xFFFF_FFFF);
+    /// The white ink, the default when no color is applied.
+    pub const WHITE: Self = Self(0xffff_ffff);
 
     /// Builds a brush from a packed `0xRRGGBBAA` color.
+    #[must_use]
     pub const fn new(packed: u32) -> Self {
         Self(packed)
     }
 
-    /// The packed `0xRRGGBBAA` color.
+    /// Returns the packed `0xRRGGBBAA` color.
+    #[must_use]
     pub const fn packed(self) -> u32 {
         self.0
     }
 }
 
 impl Default for ColorBrush {
+    #[inline]
     fn default() -> Self {
-        // Opaque black, the span color before any SGR.
-        Self(0x0000_00FF)
+        // Opaque black, the color before any `SGR`.
+        Self(0x0000_00ff)
     }
 }

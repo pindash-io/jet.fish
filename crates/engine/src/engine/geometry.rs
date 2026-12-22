@@ -21,16 +21,11 @@ pub trait Geometry: Rendering {
     }
 
     /// Returns the raw buffer height.
-    ///
-    /// Every line, including trailing blanks, for the bottom-anchor
-    /// `content_overflows` flag.
     fn raw_full_height(&self) -> f32 {
         self.full_height()
     }
 
     /// Returns the cursor's absolute row across the full scrollback.
-    ///
-    /// Archived + in-buffer, in cell units.
     fn cursor_abs_row(&self) -> f32 {
         0.0
     }
@@ -67,9 +62,6 @@ pub trait Geometry: Rendering {
     }
 
     /// Returns the absolute line at the viewport top.
-    ///
-    /// Anchors a drag selection to content so the highlight follows the text
-    /// on scroll.
     fn viewport_start_line(&self, _scroll_px: f32) -> usize {
         0
     }

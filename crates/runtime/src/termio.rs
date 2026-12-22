@@ -27,11 +27,10 @@ struct Register {
     id: Option<u64>,
 }
 
-/// The read chunk size, which captures a full kernel buffer in one `read`.
+/// The read chunk size.
 const PTY_READ_CHUNK: usize = 16 * 1024;
 
-/// The read chunk budget per callback, at most this many chunks, so one busy
-/// PTY, `yes`, cannot starve the others' read sources.
+/// The read chunk budget per callback.
 const DRAIN_CHUNK_BUDGET: usize = 16; // 16 x 16 KiB = 256 KiB per window per turn
 
 /// The sender into the shared io thread, created lazily on first registration.
@@ -55,10 +54,8 @@ fn sender() -> Sender<Register> {
         .clone()
 }
 
-/// The IO thread's event loop.
-///
-/// Turns registration requests into `Generic` read sources for
-/// each PTY master.
+/// Runs the IO thread's event loop, turning registration requests into
+/// `Generic` read sources for each PTY master.
 fn run(rx: Channel<Register>) -> calloop::Result<()> {
     let _span = jetfish_log::TraceFrame::new("termio");
     let mut event_loop: EventLoop<'_, ()> = EventLoop::try_new()?;

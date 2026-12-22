@@ -1,16 +1,15 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Compare parley `build_into` (itemize + `HarfBuzz`) across OpenType feature
+//! Compares parley `build_into`, itemize + `HarfBuzz`, across OpenType feature
 //! sets, to see how much the per-glyph feature lookups cost for terminal text.
 //!
 //! Run: `cargo run --release -p jetfish_cell --example shape_features`
 
 use std::time::Instant;
 
-use parley::{FontFamily, LayoutContext, StyleProperty};
-
 use jetfish_text::Raster;
+use parley::{FontFamily, LayoutContext, StyleProperty};
 
 fn shape(features: Option<&str>, n: usize) -> f64 {
     let mut font_context = jetfish_text::FontManager::shared().context();
@@ -30,9 +29,7 @@ fn shape(features: Option<&str>, n: usize) -> f64 {
         }
         b.push_default(StyleProperty::FontWeight(parley::FontWeight::new(400.0)));
         b.push_default(StyleProperty::FontSize(14.0));
-        b.push_default(StyleProperty::LineHeight(parley::LineHeight::Absolute(
-            16.0,
-        )));
+        b.push_default(StyleProperty::LineHeight(parley::LineHeight::Absolute(16.0)));
         b.push_default(StyleProperty::Brush(jetfish_text::ColorBrush::WHITE));
         let mut layout = parley::Layout::default();
         b.build_into(&mut layout, text);

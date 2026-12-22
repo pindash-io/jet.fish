@@ -7,9 +7,9 @@
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
-use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU64, Ordering};
 
+use compact_str::CompactString;
 use glam::{USizeVec2, UVec2, Vec2};
 
 /// Returns the next decoded-image version, a monotonic stamp the host uses as
@@ -51,16 +51,15 @@ pub trait ImageParser: 'static {
 /// A decoded terminal image, Sixel / kitty / iTerm2.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
-    /// The protocol that produced the image. The host
-    /// scales Sixel pixels
-    /// at 6-per-cell but renders kitty/iTerm2 pixels `1:1` in device pixels.
+    /// The protocol that produced the image. The host scales Sixel pixels at
+    /// 6-per-cell but renders kitty/iTerm2 pixels `1:1` in device pixels.
     pub kind: ImageKind,
     /// The kitty image id, the `i=` key. Sixel/iTerm2 use 0.
     pub id: u32,
     /// The monotonic version, bumped per decode.
     pub version: u64,
     /// The anchor position, `.x` = 0-based cell column, `.y` = full-text line.
-    /// the viewport row is `anchor.y - screen_start()` at render time.
+    /// The viewport row is `anchor.y - screen_start()` at render time.
     pub anchor: USizeVec2,
     /// The display size in cells, the `c=`/`r=` keys, 0 means the pixel size.
     pub cell_size: UVec2,
@@ -72,8 +71,8 @@ pub struct Image {
     pub z_index: i32,
     /// The pixel aspect ratio, `Pan:Pad`. Sixel default `2:1`, kitty `1:1`.
     pub aspect: UVec2,
-    /// The rGBA pixels, `width x height x 4` bytes. Sixel is opaque, alpha 255.
-    /// kitty/iTerm2 carry their source alpha for transparent backgrounds.
+    /// The `RGBA` pixels, `width x height x 4` bytes. Sixel is opaque, alpha
+    /// 255; kitty/iTerm2 carry their source alpha for transparent backgrounds.
     pub pixels: Arc<[u8]>,
 }
 
@@ -236,17 +235,14 @@ pub struct ParsedImage {
     /// The image to place, cropped and positioned, if any.
     pub image: Option<Image>,
     /// The protocol reply to write to the PTY, e.g. a kitty acknowledgement.
-    pub reply: Option<Vec<u8>>,
-    /// The advance-cursor flag, which advances the cursor past the placed
-    /// image, kitty `C=0` default.
+    pub reply: Option<CompactString>,
+    /// The advance-cursor flag, kitty `C=0` default.
     pub advance_cursor: bool,
-    /// The clear-image flag, which clears every displayed image, kitty `a=d` with
-    /// `d=a`/`d=A`.
+    /// The clear-image flag, kitty `a=d` with `d=a`/`d=A`.
     pub clear_image: bool,
     /// The id of the image to delete, kitty `a=d` with `d=i`/`d=I`.
     pub delete_id: Option<u32>,
-    /// The id of the stored image data to delete, kitty `a=d` with `d=I`, freeing
-    /// the upload cache so a later re-place fails.
+    /// The id of the stored image data to delete, kitty `a=d` with `d=I`.
     pub delete_image_id: Option<u32>,
 }
 

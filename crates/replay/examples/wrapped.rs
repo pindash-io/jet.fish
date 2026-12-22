@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! Probe: wrapped-line behavior across the two screens.
+//!
+//! Run: `cargo run -p jetfish_replay --example wrapped`
 
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
 fn flat(s: &CellScreen) -> String {
-    s.lines
-        .iter()
-        .map(|l| l.text(&s.text, s.offset))
-        .collect::<Vec<_>>()
-        .join("")
+    s.lines.iter().map(|l| l.text(&s.text, s.offset)).collect::<Vec<_>>().join("")
 }
 
 fn main() {

@@ -4,34 +4,24 @@
 //! Feed a kitty image into the cell screen's ALT buffer and dump `images()`.
 //!
 //! Run: `cargo run -p jetfish_cell --example image`
-#![allow(
-    clippy::cast_possible_truncation,
-    reason = "grid sizes fit the cell types"
-)]
+#![allow(clippy::cast_possible_truncation, reason = "grid sizes fit the cell types")]
 
 use glam::U16Vec2;
-
 use jetfish_cell::CellScreen;
 use jetfish_engine::{Rendering, SpawnConfig};
 use jetfish_geometry::Grid;
-use jetfish_term::{CellConfig, CellTerm};
+use jetfish_term::{CellConfig, CellTerm, TerminalInfo};
 use vtty::CursorStyle;
 
 fn main() {
-    let mut term = CellTerm::new(
-        &CellConfig {
-            grid: U16Vec2::new(40, 10),
-            font: jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 1.0,
-                ..Default::default()
-            },
-            cursor_style: CursorStyle::Block,
-        },
-        &SpawnConfig {
-            cwd: None,
-            command: None,
-        },
+    let mut term = CellTerm::try_new(
+        &CellConfig::new(
+            U16Vec2::new(40, 10),
+            jetfish_geometry::Font { size: 14.0, scale_factor: 1.0, ..Default::default() },
+            CursorStyle::Block,
+            TerminalInfo::default(),
+        ),
+        &SpawnConfig::new(None, None),
     )
     .unwrap();
     let cols = term.0.grid().x as usize;
@@ -39,11 +29,9 @@ fn main() {
     let cell_size = term.0.cell_size();
     term.0.state = CellScreen::new(Grid::new(cols, 0));
     term.0.state.set_rows(rows);
-    term.0
-        .state
-        .set_cell_size(cell_size.x as usize, cell_size.y as usize);
+    term.0.state.set_cell_size(cell_size.x as usize, cell_size.y as usize);
 
-    // Switch to the alternate screen (nvim-style fullscreen).
+    // Switch to the alternate screen, nvim-style fullscreen.
     let mut parser = vtty::Parser::new();
     parser.advance(&mut term.0.state, b"\x1b[?1049h");
     println!("alt_active = {}", term.0.state.is_alt());

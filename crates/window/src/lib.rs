@@ -1,15 +1,13 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The window shell, which owns windows, tabs, splits and the overlay
-//! scrollbar; rendering is in `jetfish_gpu`. Hosts implement
-//! `jetfish_engine::TextEngine` to turn a layout into
-//! `jetfish_primitive::Primitive` quads, and the shared glyph atlas is drained
-//! through `jetfish_text::Raster::drain`.
+//! Window, tab and split shell with the overlay scrollbar.
+//!
+//! Rendering is in `jetfish_gpu`: hosts implement `jetfish_engine::TextEngine`
+//! to turn a layout into `jetfish_primitive::Primitive` quads, and the shared
+//! glyph atlas is drained through `jetfish_text::Raster::drain`.
 //!
 //! # Features
-//!
-//! The following crate [feature flags](https://doc.rust-lang.org/cargo/reference/features.html#dependency-features) are available:
 //!
 //! - `hotpath`: per-call hotpath instrumentation.
 
@@ -22,28 +20,32 @@
     clippy::cast_possible_wrap,
     reason = "Fixed-size coordinate and index casts are bounded by the grid or buffer they address"
 )]
-
+#![cfg_attr(not(test), warn(clippy::print_stdout, clippy::print_stderr))]
+#![cfg_attr(not(test), warn(unused_crate_dependencies))]
+#![cfg_attr(target_pointer_width = "64", warn(clippy::trivially_copy_pass_by_ref))]
+#![warn(rustdoc::unescaped_backticks)]
 use vtty::MouseButton;
 
+mod app;
 mod ipc;
 mod keyboard;
-mod menu;
+mod notify;
 mod platform;
 pub(crate) mod surface;
 pub mod utils;
 mod window;
 
+pub use app::App;
 pub use ipc::{Ipc, NewWindowRequest};
-pub(crate) use surface::{SharedConfig, TerminalSurface};
-pub use window::{App, RenderConfig, SpawnRequest};
-
-mod notify;
 pub use notify::notify;
+pub(crate) use platform::menu;
+pub(crate) use surface::{SharedConfig, TerminalSurface};
+pub use window::{RenderConfig, SpawnRequest};
 
 /// The shared test-engine stub.
 ///
 /// An empty layout and a fixed font size. Every test mock implements
-/// `Rendering` this way; the recording mocks add one facet on top.
+/// `Rendering` this way. The recording mocks add one facet on top.
 #[cfg(test)]
 macro_rules! stub_rendering {
     ($t:ty, $size:expr) => {
@@ -53,11 +55,8 @@ macro_rules! stub_rendering {
                 _w: f32,
                 _t: f32,
                 _b: f32,
-            ) -> jetfish_protocol::Result<(
-                std::sync::Arc<Vec<jetfish_primitive::Primitive>>,
-                Vec<std::sync::Arc<vello_cpu::Pixmap>>,
-            )> {
-                Ok((std::sync::Arc::new(Vec::new()), Vec::new()))
+            ) -> jetfish_protocol::Result<jetfish_engine::GlyphBatch> {
+                Ok(jetfish_engine::GlyphBatch::new(std::sync::Arc::new(Vec::new()), Vec::new()))
             }
             fn set_font_size(&mut self, _size: f32) {}
             fn font_size(&self) -> f32 {
@@ -66,9 +65,21 @@ macro_rules! stub_rendering {
         }
     };
 }
+
 #[cfg(test)]
 pub(crate) use stub_rendering;
 
+/// The empty facets.
+///
+/// `Display`, `Theme` and `Host` have fully-defaulted methods.
 #[cfg(test)]
-#[path = "../tests/lib/mod.rs"]
-mod tests;
+macro_rules! stub_facets {
+    ($t:ty) => {
+        impl jetfish_engine::Display for $t {}
+        impl jetfish_engine::Theme for $t {}
+        impl jetfish_engine::Host for $t {}
+    };
+}
+
+#[cfg(test)]
+pub(crate) use stub_facets;

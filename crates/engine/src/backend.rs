@@ -23,6 +23,14 @@ pub struct SpawnConfig<'a> {
     pub command: Option<&'a [CompactString]>,
 }
 
+impl<'a> SpawnConfig<'a> {
+    /// Creates a spawn config from its parts.
+    #[must_use]
+    pub const fn new(cwd: Option<&'a Path>, command: Option<&'a [CompactString]>) -> Self {
+        Self { cwd, command }
+    }
+}
+
 /// A runtime-pluggable screen backend factory.
 ///
 /// Builds an engine from the shared spawn config.

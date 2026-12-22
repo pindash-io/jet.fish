@@ -17,10 +17,12 @@ default = ["serde"]
 serde = ["dep:serde", "compact_str/serde"]
 
 [dependencies]
-compact_str = { workspace = true }
-glam = { workspace = true }
-serde = { workspace = true, features = ["derive"], optional = true }
+glam.workspace = true
+
+compact_str.workspace = true
 smallvec.workspace = true
+
+serde = { workspace = true, features = ["derive"], optional = true }
 
 [lints]
 workspace = true

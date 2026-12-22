@@ -3,43 +3,43 @@
 
 //! Shared raster state.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
-
-use parley::LayoutContext;
-use vello_cpu::{RenderContext, Resources};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use jetfish_protocol::Result;
+use parley::LayoutContext;
+use vello_cpu::{AtlasConfig, MemorySettings, RenderContext, Resources};
 
 use crate::collect::{ColorBrush, GlyphRunInfo};
 use crate::config::ATLAS_SIZE;
 
 /// The process-wide glyph raster state.
-///
-/// One instance shared by every engine.
-#[allow(missing_debug_implementations, reason = "LayoutContext is not Debug")]
+#[expect(missing_debug_implementations, reason = "LayoutContext is not Debug")]
 pub struct Raster {
     resources: Arc<Mutex<Resources>>,
     layout_context: Arc<Mutex<LayoutContext<ColorBrush>>>,
-    /// Bumped on every drain; the window re-uploads when it changes.
+    /// The generation, bumped on every drain.
     generation: AtomicU64,
-    /// Atlas pages dirtied by the last drain; the window uploads just these.
+    /// The atlas pages dirtied by the last drain.
     dirty_pages: Mutex<Vec<u32>>,
-    /// Runs the atlas probe enqueued; one coordinator drains them, keeping
-    /// the atlas LRU serial monotonic across surfaces.
+    /// The runs the atlas probe enqueued, drained by one coordinator.
     pending: Mutex<Vec<GlyphRunInfo>>,
 }
 
 impl Raster {
-    /// The shared raster, initialized once on first use.
+    /// Returns the shared raster, initialized once on first use.
     #[must_use]
     pub fn shared() -> &'static Self {
         static RASTER: OnceLock<Raster> = OnceLock::new();
         RASTER.get_or_init(|| Self {
-            resources: Arc::new(Mutex::new(Resources::new_with_atlas_config(
-                glifo::AtlasConfig {
-                    atlas_size: (ATLAS_SIZE, ATLAS_SIZE),
-                    ..glifo::AtlasConfig::default()
+            resources: Arc::new(Mutex::new(Resources::default().with_memory_settings(
+                MemorySettings {
+                    glyph_atlas_config: AtlasConfig {
+                        atlas_size: (ATLAS_SIZE, ATLAS_SIZE),
+                        ..AtlasConfig::default()
+                    },
                 },
             ))),
             layout_context: Arc::new(Mutex::new(LayoutContext::new())),
@@ -49,85 +49,73 @@ impl Raster {
         })
     }
 
-    /// The shared glyph atlas resources.
+    /// Returns the shared glyph atlas resources.
     #[must_use]
     pub fn resources(&self) -> Arc<Mutex<Resources>> {
         self.resources.clone()
     }
 
-    /// The shared parley layout context.
+    /// Returns the shared parley layout context.
     #[must_use]
     pub fn layout_context(&self) -> Arc<Mutex<LayoutContext<ColorBrush>>> {
         self.layout_context.clone()
     }
 
-    /// The current atlas generation (bumps every drain).
+    /// Returns the current atlas generation, bumps every drain.
     #[must_use]
     #[inline]
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::Relaxed)
     }
 
-    /// Take and clear the dirty pages from the last drain.
-    pub fn take_dirty_pages(&self) -> Result<Vec<u32>> {
-        let mut pages = self.dirty_pages.lock()?;
-        Ok(core::mem::take(&mut *pages))
+    /// Takes and clears the dirty pages from the last drain.
+    pub fn take_dirty_pages(&self) -> Vec<u32> {
+        let mut pages = jetfish_globals::lock(&self.dirty_pages);
+        core::mem::take(&mut *pages)
     }
 
-    /// True when rasterization runs are pending.
-    pub fn pending(&self) -> Result<bool> {
-        Ok(!self.pending.lock()?.is_empty())
+    /// Returns `true` if rasterization runs are pending.
+    pub fn pending(&self) -> bool {
+        !jetfish_globals::lock(&self.pending).is_empty()
     }
 
-    /// Drain pending runs; true when anything was rasterized. One
-    /// coordinator drains, keeping the atlas LRU serial across surfaces.
-    pub fn drain(&self) -> Result<bool> {
-        super::queue::drain()
+    /// Drains the pending runs.
+    ///
+    /// Returns `true` if anything rasterized. The caller supplies the thread
+    /// count.
+    pub fn drain(&self, num_threads: u16) -> Result<bool> {
+        super::queue::drain(num_threads)
     }
 
-    pub(crate) fn enqueue(&self, runs: Vec<GlyphRunInfo>) -> Result<()> {
+    pub(crate) fn enqueue(&self, runs: Vec<GlyphRunInfo>) {
         if runs.is_empty() {
-            return Ok(());
+            return;
         }
-        self.pending.lock()?.extend(runs);
-        Ok(())
+        jetfish_globals::lock(&self.pending).extend(runs);
     }
 
-    pub(crate) fn take_pending(&self) -> Result<Vec<GlyphRunInfo>> {
-        let mut pending = self.pending.lock()?;
-        Ok(core::mem::take(&mut *pending))
+    pub(crate) fn take_pending(&self) -> Vec<GlyphRunInfo> {
+        let mut pending = jetfish_globals::lock(&self.pending);
+        core::mem::take(&mut *pending)
     }
 
     pub(crate) fn bump_generation(&self) {
         self.generation.fetch_add(1, Ordering::Relaxed);
     }
 
-    pub(crate) fn set_dirty_pages(&self, pages: Vec<u32>) -> Result<()> {
-        *self.dirty_pages.lock()? = pages;
-        Ok(())
+    pub(crate) fn set_dirty_pages(&self, pages: Vec<u32>) {
+        *jetfish_globals::lock(&self.dirty_pages) = pages;
     }
 }
 
-/// The scratch `RenderContext` the drain rasterizes into.
-pub(crate) fn shared_render_context() -> &'static Mutex<RenderContext> {
+/// Returns the scratch `RenderContext`.
+pub(crate) fn shared_render_context(num_threads: u16) -> &'static Mutex<RenderContext> {
     static RC: OnceLock<Mutex<RenderContext>> = OnceLock::new();
     RC.get_or_init(|| {
-        // Leave one core for the UI and cap at 4: every rasterizer thread
-        // barrier-syncs, so extra E-cores only slow each barrier.
-        let num_threads = jetfish_protocol::env_usize("JETFISH_RASTER_THREADS").map_or_else(
-            || {
-                std::thread::available_parallelism()
-                    .map_or(1, |n| n.get().saturating_sub(1).clamp(1, 4) as u16)
-            },
-            |n| n.min(jetfish_protocol::MAX_THREAD_OVERRIDE) as u16,
-        );
         Mutex::new(RenderContext::new_with(
             ATLAS_SIZE,
             ATLAS_SIZE,
-            vello_cpu::RenderSettings {
-                level: vello_cpu::Level::new(),
-                num_threads,
-            },
+            vello_cpu::RenderSettings { level: vello_cpu::Level::new(), num_threads },
         ))
     })
 }

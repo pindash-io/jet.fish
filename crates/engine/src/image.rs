@@ -6,8 +6,7 @@
 use alloc::sync::Arc;
 use core::hash::{Hash, Hasher};
 
-/// A decoded image in screen coordinates.  Lives in its own texture, not the
-/// glyph atlas, cleared on font-size switches.
+/// A decoded image in screen coordinates.
 #[derive(Clone, Debug)]
 pub struct ImageQuad {
     /// The image id, kitty `i=`. Sixel/iTerm2 use 0.
@@ -34,9 +33,6 @@ pub struct ImageQuad {
 
 impl ImageQuad {
     /// Hashes a list by identity and position.
-    ///
-    /// The key the upload cache compares. Content is the decode `version`, so
-    /// the pixel bytes are never read.
     #[must_use]
     pub fn hash_all(images: &[Self]) -> u64 {
         let mut hasher = jetfish_protocol::new_hasher();

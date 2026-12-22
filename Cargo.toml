@@ -1,3 +1,52 @@
+[package]
+name = "jetfish"
+description = "A GPU-accelerated terminal emulator."
+repository.workspace = true
+keywords = ["terminal", "emulator", "gpu", "tui"]
+categories = ["command-line-interface", "command-line-utilities"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+jetfish_cell.workspace = true
+jetfish_config.workspace = true
+jetfish_engine.workspace = true
+jetfish_geometry.workspace = true
+jetfish_globals.workspace = true
+jetfish_layout.workspace = true
+jetfish_log.workspace = true
+jetfish_protocol.workspace = true
+jetfish_term.workspace = true
+jetfish_text.workspace = true
+jetfish_window.workspace = true
+vtty.workspace = true
+
+glam.workspace = true
+
+compact_str.workspace = true
+smallvec.workspace = true
+
+snafu.workspace = true
+fastrace.workspace = true
+
+clap.workspace = true
+
+[[bin]]
+name = "jetfish"
+path = "src/bin/main.rs"
+
+[features]
+default = []
+# Dictionary line breaking for CJK/Thai/Khmer/… (+ ~3 MB).
+complex_scripts = ["jetfish_text/complex_scripts"]
+# Collects the fastrace spans (zero-overhead when off).
+profiling = ["fastrace/enable"]
+
+[lints]
+workspace = true
+
 [workspace]
 resolver = "2"
 members = ["crates/*"]
@@ -5,34 +54,125 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.96"
-license = "MIT"
+rust-version = "1.101"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/pindash-io/jet.fish"
 
 [workspace.dependencies]
-# jetfish* — internal workspace crates.
-jetfish_protocol = { path = "crates/jetfish_protocol" }
-jetfish_notify = { path = "crates/jetfish_notify" }
+jetfish_cell = { path = "crates/cell" }
+jetfish_color = { path = "crates/color", default-features = false }
+jetfish_command = { path = "crates/command", default-features = false }
+jetfish_config = { path = "crates/config" }
+jetfish_engine = { path = "crates/engine" }
+jetfish_geometry = { path = "crates/geometry", default-features = false }
+jetfish_globals = { path = "crates/globals" }
+jetfish_gpu = { path = "crates/gpu", default-features = false }
+jetfish_image = { path = "crates/image" }
+jetfish_layout = { path = "crates/layout" }
+jetfish_line = { path = "crates/line", default-features = false }
+jetfish_log = { path = "crates/log" }
+jetfish_primitive = { path = "crates/primitive", default-features = false }
+jetfish_protocol = { path = "crates/protocol" }
+jetfish_runtime = { path = "crates/runtime" }
+jetfish_scrollback = { path = "crates/scrollback" }
+jetfish_shell = { path = "crates/shell", default-features = false }
+jetfish_style = { path = "crates/style", default-features = false }
+jetfish_term = { path = "crates/term", default-features = false }
+jetfish_text = { path = "crates/text" }
+jetfish_window = { path = "crates/window" }
 
-# vtty* — the byte parser and cell-width model (git, pindash-io/vtty).
-vtty = { git = "https://github.com/pindash-io/vtty.git", features = ["simd-transcode"] }
+# VT
+vtty = { version = "0.3.0", features = ["simd_transcode"] }
+vtty_simd = { version = "0.3.1", default-features = false }
+vtty_width = "0.3.0"
+
+# SIMD
+fearless_simd = "1.4.0"
+memchr = "2"
+
+# 2D
+color = "0.3"
+glam = { version = "0.34", default-features = false, features = ["std", "all-types"] }
+glifo = { version = "0.6.0", features = ["png"] }
+parley = "0.14.0"
+skrifa = { version = "0.50" }
+vello_cpu = "0.5.0"
+
+# Image
+bases = { version = "0.1.1", features = ["alloc"] }
+image = { version = "0.25", default-features = false }
+miniz_oxide = { version = "0.9.1" }
+png = "0.18"
+
+bitflags = "2"
+compact_str = { version = "0.10.0", default-features = false }
+smallvec = { version = "2.0.0-rc.2", features = ["std"] }
+foldhash = "0.2"
+hashbrown = { version = "0.17.1", default-features = false, features = ["default-hasher"] }
+
+# Log
+fastrace = { version = "0.7.19" }
+log = "0.4"
+logforth = { version = "0.33.0", features = ["append-fastrace", "context-fastrace", "filter-rustlog", "bridge-log"] }
+
+rayon = "1"
+snafu = "0.9.2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml_edit = { version = "0.22", features = ["serde"] }
+
+calloop = "0.14.5"
+libc = { version = "0.2", default-features = false }
+memmap2 = "0.9"
+rustix = "1"
+
+clap = { version = "4", features = ["derive"] }
+
+# GPU
+bytemuck = "1"
+wesl = "0.6"
+wesl-core = "0.1"
+wgpu = "31"
+
+# Window
+arboard = { version = "3", default-features = false }
+muda = { version = "0.20", default-features = false }
+pollster = "0.4"
+raw-window-handle = "0.6"
+winit = { version = "0.31.0-beta.5", default-features = false }
+winit-appkit = "0.31.0-beta.5"
+
+open = "5"
+url = "2"
+
+# macOS
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-graphics = "0.3"
+objc2-foundation = "0.3"
+objc2-quartz-core = "0.3"
+
+# Testing & Profile
+criterion = "0.5"
+hotpath = { version = "0.30.2", default-features = false, features = [
+    "hotpath",
+    "hotpath-alloc",
+    "hotpath-cpu",
+] }
+vt100 = "0.16"
+
+[patch.crates-io]
+glifo = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
+parley = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux"}
+vello_cpu = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
+vtty = { git = "https://github.com/pindash-io/vtty.git" }
+vtty_simd = { git = "https://github.com/pindash-io/vtty.git" }
 vtty_width = { git = "https://github.com/pindash-io/vtty.git" }
 
-# Required crates
-bitflags = "2"
-color = "0.3"
-compact_str = { version = "0.10.0", default-features = false }
-foldhash = "0.2"
-glam = "0.34"
-hashbrown = { version = "0.17.1", default-features = false, features = ["default-hasher"] }
-memchr = "2"
-rustix = "1"
-serde = { version = "1", features = ["derive"] }
-smallvec = { version = "2.0.0-beta.4", features = ["std"] }
-
-# Optional crates
-hotpath = { version = "0.30.2", default-features = false, features = ["hotpath", "hotpath-alloc", "hotpath-cpu"] }
-
 [workspace.lints]
+# Follow Linebender's set of lints.
+# See https://linebender.org/wiki/canonical-lints/
 rust.keyword_idents_2024 = "forbid"
 rust.non_ascii_idents = "forbid"
 rust.non_local_definitions = "forbid"
@@ -48,16 +188,16 @@ rust.unused_import_braces = "warn"
 rust.unused_lifetimes = "warn"
 rust.unused_macro_rules = "warn"
 rust.unused_qualifications = "warn"
-rust.unexpected_cfgs = { level = "warn", check-cfg = [
-    "cfg(disable_dispatch_sse4_2)",
-    "cfg(disable_dispatch_avx2)",
-    "cfg(disable_dispatch_avx512)",
-] }
+
+cargo.non_snake_case_features = "warn"
+cargo.non_snake_case_packages = "warn"
+cargo.manual_readme = "warn"
 
 clippy.too_many_arguments = "allow"
+clippy.cast_possible_truncation = "allow"
 
 clippy.allow_attributes_without_reason = "warn"
-clippy.cast_possible_truncation = "warn"
+clippy.cast_possible_wrap = "warn"
 clippy.collection_is_never_read = "warn"
 clippy.default_trait_access = "warn"
 clippy.dbg_macro = "warn"
@@ -76,7 +216,7 @@ clippy.todo = "warn"
 clippy.unseparated_literal_suffix = "warn"
 clippy.use_self = "warn"
 
-clippy.cargo_common_metadata = "allow"
+clippy.cargo_common_metadata = "warn"
 clippy.negative_feature_names = "warn"
 clippy.redundant_feature_names = "warn"
 clippy.wildcard_dependencies = "warn"

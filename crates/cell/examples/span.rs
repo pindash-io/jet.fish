@@ -1,22 +1,21 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dump the cell screen's per-cell attrs for a recording, one line per cell.
+//! Dumps the cell screen's per-cell attrs for a recording, one line per cell.
 //!
-//! Run: `cargo run -p jetfish_cell --example span -- [recording]`. The default
-//! is `assets/fixtures/apps/divergence/combining_mark_span.in`.
+//! Run: `cargo run -p jetfish_cell --example span -- [recording]`, defaulting
+//! to the `combining_mark_span` divergence fixture.
 
 use jetfish_cell::CellScreen;
 use jetfish_color::base16::{DEFAULT_BG, DEFAULT_FG};
 use jetfish_geometry::Grid;
 
 fn main() {
-    let bytes = std::fs::read(
-        std::env::args()
-            .nth(1)
-            .unwrap_or_else(|| "assets/fixtures/apps/divergence/combining_mark_span.in".into()),
-    )
-    .unwrap();
+    let default = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../replay/tests/fixtures/apps/divergence/combining_mark_span.in"
+    );
+    let bytes = std::fs::read(std::env::args().nth(1).unwrap_or_else(|| default.into())).unwrap();
 
     let mut cell = CellScreen::new(Grid::new(80, 0));
     cell.set_rows(25);
@@ -30,7 +29,7 @@ fn main() {
         let vcells = cell.visible_cells_at(row);
         let mut col = 0;
         for vc in &vcells {
-            let attrs = vc.attrs(cell.styles.slice());
+            let attrs = vc.attrs(&cell.styles);
             let rf = cell.resolve_fg(&attrs, fg, bg);
             let rb = cell.resolve_bg(&attrs, fg, bg);
             println!(

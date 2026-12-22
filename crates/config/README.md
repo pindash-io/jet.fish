@@ -5,13 +5,15 @@
 Application configuration and its config.toml loading.
 
 Compiled constants and the `~/.config/jetfish/config.toml` format, which
-`$JETFISH_CONFIG` overrides. Every key is optional; absent keys keep the
+`$JETFISH_CONFIG` overrides. Every key is optional. Absent keys keep the
 default.
 
 # Features
 
-- `serde` (enabled by default): `config.toml` loading (`Config::load`) and
+- `serde`, enabled by default, `config.toml` loading, `Config::load` and
   the `Deserialize` impls.
+- `std`, enabled by default, the config path, file loading, and theme
+  resolution. Disable for a `no_std` build of the compiled constants.
 
 # Examples
 

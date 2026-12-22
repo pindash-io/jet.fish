@@ -127,10 +127,7 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
 ) {
     let first = params.first().copied();
 
-    // Direct relative motion, `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr/hpb/vpb
-    // spellings. Takes the 24-byte `Move`, not the whole `Command`. An
-    // intermediate changes the meaning, `CSI 1 sp A` is sr, `CSI 1 sp k` is `SCP`,
-    // so this only covers the bare final byte.
+    // Direct relative motion, `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr spellings.
     if ints.is_empty() {
         let n = csi_param_1(params, 0);
         match final_byte {
@@ -178,13 +175,11 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
 
     match final_byte {
         // Direct `SGR`, plain `m` dominates full-screen TUIs.
-        // And not `>4m` / `?4m` are the only `m` forms that need the full parse.
         b'm' if !(matches!(ints.first(), Some(b'>' | b'?')) && first.unwrap_or(0) == 4) => {
             s.apply_sgr(params, sep);
             return;
         }
-        // Direct `CUP`, `CSI r ; c H` or `f`, skips the `Command::Move`
-        // round-trip, and the `DECOM` normalization matches `Csi::parse`.
+        // Direct `CUP`, `CSI r ; c H` or `f`.
         b'H' | b'f' => {
             let mut pos = CursorPos::new(csi_param_0(params, 1), csi_param_0(params, 0));
             if ctx.decom {

@@ -26,14 +26,14 @@ fn dump(screen: &mut CellScreen) -> String {
         screen.synchronized_output_active(),
         screen.keyboard_flags(),
     );
-    // Host replies herdr's queries produced (escaped, in order)
+    // Host replies herdr's queries produced, escaped, in order
     jetfish_replay::dump_reply(&mut out, screen);
     out
 }
 
 #[test]
 fn herdr_protocol() {
-    let path = jetfish_replay::fixture_dir("apps", "herdr").join("protocol.stdout");
+    let path = jetfish_replay::app_dir("herdr").join("protocol.stdout");
     let bytes = std::fs::read(&path).unwrap();
 
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -43,14 +43,11 @@ fn herdr_protocol() {
     screen.flush();
 
     let got = dump(&mut screen);
-    let snapshot_path = jetfish_replay::fixture_dir("apps", "herdr").join("protocol.snapshot");
+    let snapshot_path = jetfish_replay::app_dir("herdr").join("protocol.snapshot");
     if std::env::var("UPDATE_SNAPSHOTS").is_ok() || !snapshot_path.exists() {
         std::fs::write(&snapshot_path, &got).unwrap();
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "herdr protocol snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "herdr protocol snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }

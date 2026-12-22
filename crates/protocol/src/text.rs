@@ -11,9 +11,6 @@ use core::range::Range;
 use crate::{cell_col_byte, line_cell_width};
 
 /// The double-click word-selection boundary characters.
-///
-/// A word is a maximal run without any of them, and a click on one
-/// selects that single cell.
 pub const WORD_BOUNDARIES: &str = "\0 \t'\"│`|:;,()[]{}<>$";
 
 /// Returns the double-click word bounds for column `col`.
@@ -47,8 +44,7 @@ pub fn semantic_word_bounds(line: &str, col: usize) -> (usize, usize) {
 /// Returns the byte ranges of every line, split on `\n`.
 #[must_use]
 pub fn text_line_ranges(text: &str) -> Vec<Range<usize>> {
-    let newlines = memchr::memchr_iter(b'\n', text.as_bytes()).count();
-    let mut ranges = Vec::with_capacity(newlines + 1);
+    let mut ranges = Vec::new();
     let mut start = 0;
     for i in memchr::memchr_iter(b'\n', text.as_bytes()) {
         ranges.push(Range { start, end: i });

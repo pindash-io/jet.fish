@@ -1,0 +1,30 @@
+cursor 26 28
+r0 "jet@fish ➜  ~/code/jetfish  ll"  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B 28:fg=5 29:fg=5]
+r1 "total 16440"
+r2 "drwxr-xr-x   3 jet  staff   102B Nov  2 10:54 Alacritty.app"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B 50:fg=6,B 51:fg=6,B 52:fg=6,B 53:fg=6,B 54:fg=6,B 55:fg=6,B 56:fg=6,B 57:fg=6,B 58:fg=6,B]
+r3 "-rw-r--r--   1 jet  staff    53K Nov 19 14:27 Cargo.lock"
+r4 "-rw-r--r--   1 jet  staff   746B Nov 19 14:24 Cargo.toml"
+r5 "-rw-r--r--   1 jet  staff    11K Jun 30 10:44 LICENSE-APACHE"
+r6 "-rw-r--r--   1 jet  staff   1.6K Nov  2 10:52 Makefile"
+r7 "-rw-r--r--   1 jet  staff    49B Jun  9 18:56 TASKS.md"
+r8 "-rwxr-xr-x   1 jet  staff   1.7M Sep 26 10:49 alacritty-pre-eloop"  [46:fg=1 47:fg=1 48:fg=1 49:fg=1 50:fg=1 51:fg=1 52:fg=1 53:fg=1 54:fg=1 55:fg=1 56:fg=1 57:fg=1 58:fg=1 59:fg=1 60:fg=1 61:fg=1 62:fg=1 63:fg=1 64:fg=1]
+r9 "-rw-r--r--   1 jet  staff   255B Nov 19 14:31 alacritty.recording"
+r10 "-rw-r--r--   1 jet  staff   6.5K Nov 17 17:18 alacritty.yml"
+r11 "-rw-r--r--   1 jet  staff   1.1K Jun 30 10:44 build.rs"
+r12 "drwxr-xr-x   6 jet  staff   204B Oct 10 10:46 copypasta"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B 50:fg=6,B 51:fg=6,B 52:fg=6,B 53:fg=6,B 54:fg=6,B]
+r13 "drwxr-xr-x   3 jet  staff   102B Jun  9 18:56 docs"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B]
+r14 "-rwxr-xr-x   1 jet  staff   2.2M Nov 11 17:53 exitter"  [46:fg=1 47:fg=1 48:fg=1 49:fg=1 50:fg=1 51:fg=1 52:fg=1]
+r15 "drwxr-xr-x   5 jet  staff   170B Jun 28 14:50 font"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B]
+r16 "-rwxr-xr-x   1 jet  staff   2.2M Nov 14 13:27 hardcoded_bindings_alacritty"  [46:fg=1 47:fg=1 48:fg=1 49:fg=1 50:fg=1 51:fg=1 52:fg=1 53:fg=1 54:fg=1 55:fg=1 56:fg=1 57:fg=1 58:fg=1 59:fg=1 60:fg=1 61:fg=1 62:fg=1 63:fg=1 64:fg=1 65:fg=1 66:fg=1 67:fg=1 68:fg=1 69:fg=1 70:fg=1 71:fg=1 72:fg=1 73:fg=1]
+r17 "drwxr-xr-x   6 jet  staff   204B Nov  2 10:54 macos"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B 50:fg=6,B]
+r18 "drwxr-xr-x   4 jet  staff   136B Oct 27 17:59 res"  [46:fg=6,B 47:fg=6,B 48:fg=6,B]
+r19 "-rw-r--r--   1 jet  staff    19B Nov 11 16:55 rustc-version"
+r20 "drwxr-xr-x   5 jet  staff   170B Oct 10 10:46 scripts"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B 50:fg=6,B 51:fg=6,B 52:fg=6,B]
+r21 "drwxr-xr-x  17 jet  staff   578B Nov 19 14:30 src"  [46:fg=6,B 47:fg=6,B 48:fg=6,B]
+r22 "drwxr-xr-x   5 jet  staff   170B Jun 28 15:49 target"  [46:fg=6,B 47:fg=6,B 48:fg=6,B 49:fg=6,B 50:fg=6,B 51:fg=6,B]
+r23 "-rw-r--r--   1 jet  staff   8.1K Nov 17 11:13 thing.log"
+r24 "-rw-r--r--   1 jet  staff   3.5K Sep  1 11:27 tmux-client-23038.log"
+r25 "-rwxr-xr-x   1 jet  staff   1.8M Sep 22 12:03 with_parallel"  [46:fg=1 47:fg=1 48:fg=1 49:fg=1 50:fg=1 51:fg=1 52:fg=1 53:fg=1 54:fg=1 55:fg=1 56:fg=1 57:fg=1 58:fg=1]
+r26 "jet@fish ➜  ~/code/jetfish  "  [9:fg=2,B 10:fg=2,B 11:fg=2,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=6,B 17:fg=6,B 18:fg=6,B 19:fg=6,B 20:fg=6,B 21:fg=6,B 22:fg=6,B 23:fg=6,B 24:fg=6,B 25:fg=6,B 26:fg=6,B]
+r27 "                                                                                                         "
+r28 "                                                                                                         "

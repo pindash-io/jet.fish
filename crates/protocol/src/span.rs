@@ -37,7 +37,6 @@ impl Span {
     /// Returns the effective foreground.
     ///
     /// `SGR 5` blink paints the background while the blink phase is off.
-    /// `blink` is the caller's phase, so this stays `const` and pure.
     #[must_use]
     #[inline]
     pub const fn effective_fg(&self, blink: bool) -> ColorId {
@@ -74,7 +73,7 @@ impl Spans {
     #[must_use]
     #[inline]
     pub fn span_at(&self, index: usize) -> Option<&Span> {
-        // The covering span, if any is the last one starting at or before
+        // The covering span, if any, is the last one starting at or before
         // `index`.
         let idx = self.partition_point(|sp| sp.range.start <= index);
         let sp = self.get(idx.checked_sub(1)?)?;
@@ -89,8 +88,6 @@ impl Spans {
     }
 
     /// Returns the foreground palette id + decoration flags at `index`.
-    ///
-    /// `blink` is the caller's `SGR`-5 blink phase, kept pure here.
     #[must_use]
     #[inline]
     pub fn style_at(
@@ -133,7 +130,7 @@ impl Spans {
         self[first..].iter().take_while(move |sp| sp.range.start < end)
     }
 
-    /// Hashes the overlapping spans, so a color/style-only change is detected.
+    /// Hashes the overlapping spans.
     #[must_use]
     pub fn hash_for_range(&self, start: usize, end: usize) -> u64 {
         use core::hash::{Hash, Hasher};
@@ -150,8 +147,8 @@ impl Spans {
         h.finish()
     }
 
-    /// Hashes only the shaping-relevant properties, boundaries + bold/italic/ dim,
-    /// so a color-only change reuses the shaped layout.
+    /// Hashes only the shaping-relevant properties, boundaries + bold/italic/
+    /// dim.
     #[must_use]
     pub fn shape_hash_for_range(&self, start: usize, end: usize) -> u64 {
         use core::hash::{Hash, Hasher};

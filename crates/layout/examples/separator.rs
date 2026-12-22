@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Powerline separators (U+E0B0..) against the font's line box.
+//! Powerline separators, U+E0B0.. against the font's line box.
 //!
 //! Drawn for the un-rounded height, so the ink is taller than the cell and is scaled.
 //!

@@ -11,8 +11,6 @@ use glam::{USizeVec2, UVec2, Vec2};
 use crate::{CursorPos, Grid, Margins, ScrollRegion};
 
 /// Converts cell-grid coordinates to physical pixels.
-///
-/// No rounding. The host rounds to the nearest pixel for the window size.
 #[must_use]
 #[inline]
 pub fn cells_to_px(cells: UVec2, cell: Vec2) -> Vec2 {
@@ -20,16 +18,15 @@ pub fn cells_to_px(cells: UVec2, cell: Vec2) -> Vec2 {
 }
 
 /// Rounds physical pixels up to the next whole cell.
-///
-/// A sub-cell viewport is guarded so the grid never divides by zero.
 #[must_use]
 #[inline]
 pub fn px_to_cells(px: Vec2, cell: Vec2) -> UVec2 {
     (px / cell.max(Vec2::splat(1.0))).ceil().as_uvec2()
 }
 
-/// Rounds physical pixels down to the cell containing them.  Clamped to `>= 0`.
-/// The grid-size / hit-test variant, the grid never exceeds the viewport.
+/// Rounds physical pixels down to the cell containing them, clamped to
+/// `>= 0`. The grid-size / hit-test variant, the grid never exceeds the
+/// viewport.
 #[must_use]
 #[inline]
 pub fn px_to_cells_floor(px: Vec2, cell: Vec2) -> UVec2 {
@@ -37,8 +34,6 @@ pub fn px_to_cells_floor(px: Vec2, cell: Vec2) -> UVec2 {
 }
 
 /// Rounds physical pixels to the nearest cell, clamped to `>= 0`.
-///
-/// Cursor hit test, where float jitter should land on the intended cell.
 #[must_use]
 #[inline]
 pub fn px_to_cells_round(px: Vec2, cell: Vec2) -> UVec2 {
@@ -98,8 +93,6 @@ pub const fn low_limit(pos: usize, region: usize, screen: usize) -> usize {
 }
 
 /// Clamps a cursor column to `[0, last_col]`.
-///
-/// Columns are `usize`, so only the upper bound clamps.
 #[must_use]
 #[inline]
 pub fn clamp_col(col: usize, last_col: usize) -> usize {
@@ -114,9 +107,6 @@ pub fn clamp_row(row: usize, last_row: usize) -> usize {
 }
 
 /// Returns `true` if the scroll region covers the whole viewport.
-///
-/// `top == 0 && bottom >= rows - 1`. The streaming scrollback fast path keys
-/// off this.
 #[must_use]
 #[inline]
 pub const fn is_full_viewport(scroll: ScrollRegion, rows: usize) -> bool {
@@ -141,9 +131,6 @@ pub const fn outside_margins(col0: usize, margin: Margins) -> bool {
 }
 
 /// Returns `true` if `LF`/`RI` may proceed given the `DECSLRM` margins.
-///
-/// With `DECLRMM` off a stale `margin` must not gate the motion,
-/// so `margin_active` is required.
 #[must_use]
 #[inline]
 pub const fn inside_margins(margin_active: bool, col0: usize, margin: Margins) -> bool {
@@ -190,7 +177,7 @@ pub const fn origin_home(
     }
 }
 
-/// Clamps a 0-based inclusive `DECRQCRA` rectangle to the page size.
+/// Clamps a `DECRQCRA` rectangle, 1-based, to the page size.
 #[must_use]
 pub fn clamp_rect_to_page(
     top: usize,
@@ -225,9 +212,6 @@ pub enum ScrollAnchor {
 
 impl ScrollAnchor {
     /// The default anchor.
-    ///
-    /// Follows the dragged edge while the content overflows. A fitting buffer
-    /// stays pinned to the top.
     pub const DEFAULT: Self = Self::Auto;
 
     /// Parses an anchor name. Unrecognized names fall back to [`Self::Auto`].

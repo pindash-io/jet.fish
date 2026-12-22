@@ -9,9 +9,7 @@ use alloc::string::String;
 
 pub use jetfish_protocol::{CellPoint, SelectionKind};
 
-/// The active text selection.  `None`, a linear anchor-active range, or a
-/// column-wise, `Alt+drag` block. Making the three shapes one enum keeps the
-/// invalid half-selection, `anchor` set, `active` clear, unrepresentable.
+/// The active text selection: none, a linear range, or a column-wise block.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SelectionState {
     /// No active selection.
@@ -58,9 +56,6 @@ pub trait Selection {
     }
 
     /// `OSC 8` hyperlink at an absolute line and cell column.
-    ///
-    /// The hit test the hover underline uses. Taking the cell from the pointer
-    /// once keeps hover and click on the same cell.
     fn hyperlink_cell_at(&self, _abs_line: usize, _col: usize) -> Option<(String, Option<String>)> {
         None
     }

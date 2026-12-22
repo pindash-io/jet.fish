@@ -11,8 +11,8 @@ use vtty_simd::fearless_simd::{Simd, u8x16, u32x4};
 use vtty_simd::{Scanner, dispatch};
 
 /// Downscales `RGBA` pixels with a box filter to fit `max_w x max_h`,
-/// preserving aspect. Alpha averages premultiplied. `None`
-/// when it already fits.
+/// preserving aspect. Alpha averages premultiplied. `None` when it already
+/// fits.
 #[must_use]
 pub fn scale_down_rgba(
     pixels: &[u8],

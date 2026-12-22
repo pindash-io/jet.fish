@@ -1,38 +1,33 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! DCS/APC dispatch.
+//! `DCS`/APC dispatch.
 //!
-//! Sixel, kitty graphics, DECRQSS, XTGETTCAP, iTerm2 sync.
+//! Sixel, kitty graphics, `DECRQSS`, `XTGETTCAP`, iTerm2 sync.
 
-use jetfish_command::Apply;
-use jetfish_command::Command;
-use jetfish_command::{Handler, apply_dcs_query};
+use jetfish_command::{Apply, Command, Handler, apply_dcs_query};
 use vtty::TermFlags;
 
 use crate::screen::CellScreen;
 
-/// DCS / APC sequences.
+/// A `DCS` / APC sequence.
 pub(crate) struct Dcs;
 
 impl Handler<CellScreen> for Dcs {
     fn dcs_hook(&mut self, s: &mut CellScreen, params: &[i32], ints: &[u8], final_byte: u8) {
         s.flush();
-        // Legacy iTerm2 synchronized updates (`DCS = 1 s` begin, `DCS = 2 s`
-        // end): the pre-2026 form of `CSI ?2026h/l`.
+        // Legacy iTerm2 synchronized updates, `DCS = 1 s` begin, `DCS = 2 s` end: the
+        // pre-2026 form of `CSI ?2026h/l`.
         if ints.contains(&b'=') && final_byte == b's' {
             let Some(n) = params.first() else {
                 return;
             };
             if matches!(n, 1 | 2) {
-                s.apply(Command::SetMode {
-                    mode: TermFlags::SYNC_OUTPUT,
-                    on: *n == 1,
-                });
+                s.apply(Command::SetMode { mode: TermFlags::SYNC_OUTPUT, on: *n == 1 });
             }
             return;
         }
-        // DECRQSS (`DCS $ q <setting> ST`) and XTGETTCAP (`DCS + q <hex> ST`)
+        // `DECRQSS`, `DCS $ q <setting> ST` and `XTGETTCAP`, `DCS + q <hex> ST`
         // are tiny queries, distinct from the image payloads.
         s.shared.image.begin(ints, final_byte);
     }
@@ -42,7 +37,7 @@ impl Handler<CellScreen> for Dcs {
     }
 
     fn dcs_unhook(&mut self, s: &mut CellScreen) {
-        // A buffered DCS query (DECRQSS / XTGETTCAP) is applied first.
+        // A buffered `DCS` query, `DECRQSS` / `XTGETTCAP` is applied first.
         if let Some((hex, payload)) = s.shared.image.take_query() {
             apply_dcs_query(s, payload, hex);
             return;
@@ -84,7 +79,7 @@ impl Handler<CellScreen> for Dcs {
             s.bump_content();
         }
         if let Some(reply) = parsed.reply {
-            s.push_reply(&reply);
+            s.push_reply(reply.as_bytes());
         }
     }
 }

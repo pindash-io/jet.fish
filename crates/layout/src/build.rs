@@ -5,25 +5,25 @@
 
 use core::range::Range;
 
-use parley::setting::Tag;
-use parley::{FontContext, LayoutContext};
-use parley::{FontFamily, FontFeature, FontFeatures, StyleProperty};
-use parley::{FontWeight, LineHeight};
-use parley::{Layout, RangedBuilder};
-
 use jetfish_color::Palette;
-use jetfish_color::resolve_packed;
 use jetfish_geometry::Font;
 use jetfish_protocol::Spans;
 use jetfish_style::Style;
-use jetfish_text::ColorBrush;
+use jetfish_text::{ColorBrush, FontManager};
 use log::info;
+use parley::setting::Tag;
+use parley::{
+    FontContext, FontFamily, FontFeature, FontFeatures, FontWeight, Layout, LayoutContext,
+    LineHeight, RangedBuilder, StyleProperty,
+};
 use vtty::SgrFlags;
 
-/// The OpenType feature the vendored Lilex (and Fira Code) use for all
-/// programming ligatures (`->`, `=>`, `||`, `...`, `..`): contextual
-/// alternates. Neither font ships `liga`/`clig`/`dlig`/`rlig`, so turning off
-/// `calt` alone disables the ligatures the terminal must break.
+use crate::ligature::{
+    extract_ligature_pairs, ligature_pair, ligature_pairs_registered, register_ligature_pairs,
+};
+
+/// The OpenType feature the vendored Lilex and Fira Code use for programming
+/// ligatures, contextual alternates.
 const LIGATURES_OFF: [FontFeature; 1] = [FontFeature::new(Tag::new(b"calt"), 0)];
 
 /// The previous span's trailing state, used to detect same-char boundaries.
@@ -43,19 +43,17 @@ fn push_span_style(
     default_bg: [f32; 4],
     bold_weight: f32,
 ) {
-    // SGR 5 blink: when the phase is off the glyph is invisible: paint it
-    // with the cell background.
-    let fg_id = if style
-        .flags
-        .intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
+    // `SGR 5` blink: while the phase is off the glyph is invisible, so paint
+    // it with the cell background. This is the only per-span brush: the
+    // color pass re-applies the resolved fg per cell, and a brush change
+    // would split the run, re-resolving the font, e.g. a fallback after
+    // a colored emoji.
+    if style.flags.intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
         && !jetfish_globals::Phase::blink_on()
     {
-        style.bg
-    } else {
-        style.fg
-    };
-    let fg = resolve_packed(palette, fg_id, default_fg, default_bg);
-    builder.push(StyleProperty::Brush(ColorBrush::new(fg)), range);
+        let bg = palette.resolve_packed(style.bg, default_fg, default_bg);
+        builder.push(StyleProperty::Brush(ColorBrush::new(bg)), range);
+    }
     if style.flags.contains(SgrFlags::BOLD) {
         info!(target: "font",
             "bold span weight={bold_weight} range={:?} flags={:?}",
@@ -77,7 +75,7 @@ fn push_default_styles(
     default_fg: [f32; 4],
     ligatures: bool,
 ) {
-    let families = jetfish_text::FontManager::font_families(font);
+    let families = FontManager::font_families(font);
     info!(target: "font",
         "default weight={} bold_weight={} size={} family={:?}",
         font.weight,
@@ -87,7 +85,7 @@ fn push_default_styles(
     );
     builder.push_default(FontFamily::from(families.as_slice()));
     // Ligatures and contextual alternates are a deliberate feature, but their
-    // OpenType feature filtering (`SetDigest::may_have` per lookup per glyph)
+    // OpenType feature filtering, `SetDigest::may_have` per lookup per glyph
     // is the dominant shaping cost. `[font] ligatures = false` disables them
     // for high-throughput streaming output.
     if !ligatures {
@@ -95,90 +93,14 @@ fn push_default_styles(
     }
     builder.push_default(FontWeight::new(font.weight));
     builder.push_default(StyleProperty::FontSize(font.size));
-    // A fixed line height (not `LineHeight::normal` / `MetricsRelative`):
-    // `normal` resolves per-run from the font metrics, so a fallback glyph
-    // with a taller ascent/descent (the Kangxi radical `⿏` U+2FCF) inflates
-    // that line's common baseline and shifts the whole row's glyphs (`│`
-    // border included) down past the fixed cell. `Absolute` pins every row
-    // to the grid cell height.
+    // `Absolute`, not `LineHeight::normal`: `normal` resolves per-run, so a
+    // fallback glyph with a taller ascent shifts that row's baseline and pushes
+    // its glyphs past the fixed cell. `Absolute` pins every row to the cell.
     builder.push_default(LineHeight::Absolute(cell_h / font.scale_factor));
-    builder.push_default(StyleProperty::Brush(ColorBrush::new(vtty::rgba_to_u32(
-        default_fg,
-    ))));
+    builder.push_default(StyleProperty::Brush(ColorBrush::new(vtty::rgba_to_u32(default_fg))));
 }
 
-/// Whether two adjacent cells can form a multi-cell programming ligature.
-/// Derived from Lilex's `calt` arrow/hyphen/number-sign/underscore and
-/// period ligatures (the font the terminal actually shapes with), plus the
-/// common FiraCode-style arrow pairs Lilex inherits.
-pub fn ligature_pair(a: char, b: char) -> bool {
-    matches!(
-        (a, b),
-        ('=', '=')
-            | ('=', '<')
-            | ('=', '>')
-            | ('=', '|')
-            | ('=', '/')
-            | ('=', ':')
-            | ('=', '!')
-            | ('<', '=')
-            | ('>', '=')
-            | ('|', '=')
-            | ('/', '=')
-            | (':', '=')
-            | ('!', '=')
-            | ('<', '<')
-            | ('>', '>')
-            | ('|', '|')
-            | ('/', '/')
-            | ('-', '-')
-            | ('-', '<')
-            | ('-', '>')
-            | ('-', '|')
-            | ('<', '-')
-            | ('>', '-')
-            | ('|', '-')
-            | ('#', '#')
-            | ('_', '_')
-            | ('_', '|')
-            | ('|', '_')
-            | ('.', '.')
-            | ('.', '=')
-            | ('.', '<')
-            | ('.', '?')
-            | ('?', '.')
-            | ('?', '?')
-            | ('?', '=')
-            | ('!', '!')
-            | ('!', '.')
-            | ('!', '-')
-            | ('#', '!')
-            | ('#', '?')
-            | ('<', '!')
-            | ('<', '|')
-            | ('<', '+')
-            | ('<', '*')
-            | ('<', '$')
-            | ('<', '/')
-            | ('|', '>')
-            | ('+', '+')
-            | ('+', '>')
-            | ('*', '*')
-            | ('*', '>')
-            | ('*', '/')
-            | ('/', '>')
-            | ('$', '>')
-            | ('\\', '/')
-            | ('/', '\\')
-            | ('^', '=')
-            | ('~', '~')
-            | ('~', '>')
-            | ('~', '@')
-            | ('~', '-')
-    )
-}
-
-/// Applies the line's in-memory SGR spans onto `b`, returning the byte ranges
+/// Applies the line's in-memory `SGR` spans onto `b`, returning the byte ranges
 /// where a same-char style boundary must break a ligature.
 fn push_line_spans(
     builder: &mut RangedBuilder<'_, ColorBrush>,
@@ -213,7 +135,7 @@ fn push_line_spans(
         }
         // Clamp to the layout text length: spans may cover the trailing
         // newline byte that the fetch strips. parley panics on empty style
-        // ranges (analysis/mod.rs asserts start < end), so never push one.
+        // ranges, analysis/mod.rs asserts start < end, so never push one.
         let ls = layout_text.floor_char_boundary(start - mem_base_byte);
         let le = layout_text.ceil_char_boundary(end - mem_base_byte);
         if ls >= le {
@@ -236,9 +158,9 @@ fn push_line_spans(
                     shaping_splits.push(ls);
                 }
             } else if ligature_pair(pc, fc) {
-                // Different-char ligature boundary (`-`|`>`, `!`|`=`): a
+                // Different-char ligature boundary, `-`|`>`, `!`|`=`: a
                 // run split keeps `calt` on both sides while breaking the
-                // cross-boundary ligature (Pi's SGR selection highlight).
+                // cross-boundary ligature, Pi's `SGR` selection highlight.
                 shaping_splits.push(ls);
             }
         }
@@ -248,15 +170,7 @@ fn push_line_spans(
             style: s.style,
             last_char: layout_text[ls..le].chars().next_back(),
         });
-        push_span_style(
-            builder,
-            s.style,
-            range,
-            palette,
-            default_fg,
-            default_bg,
-            bold_weight,
-        );
+        push_span_style(builder, s.style, range, palette, default_fg, default_bg, bold_weight);
     }
     (disable_ligatures, shaping_splits)
 }
@@ -266,7 +180,7 @@ fn push_ligatures_off(builder: &mut RangedBuilder<'_, ColorBrush>, range: Range<
     builder.push(FontFeatures::from(&LIGATURES_OFF), range);
 }
 
-/// Break ligatures at same-char style boundaries and around the cursor cell.
+/// Breaks ligatures at same-char style boundaries and around the cursor cell.
 fn push_ligature_breaks(
     builder: &mut RangedBuilder<'_, ColorBrush>,
     layout_text: &str,
@@ -274,16 +188,19 @@ fn push_ligature_breaks(
     cursor_range: Option<Range<usize>>,
     shaping_splits: &[usize],
 ) {
-    // `calt` off on the whole span so even the within-span ligature breaks
-    // (htop's `||`).
+    // `calt` off on the whole span so even the within-span ligature breaks,
+    // htop's `||`.
     for r in disable_ligatures {
         push_ligatures_off(builder, *r);
     }
-    // Isolate the cursor cell so a ligature cannot form across it.
+    // Isolate the cursor cell so a ligature cannot form across it. Only the
+    // ASCII programming-ligature chars, `, ->`, `==`, `||`, `..` need this:
+    // turning `calt` off on a Thai/Tibetan cluster would split its required
+    // mark/base shaping and shift the following columns.
     if let Some(cr) = cursor_range {
         let cs = layout_text.floor_char_boundary(cr.start.min(layout_text.len()));
         let ce = layout_text.ceil_char_boundary(cr.end.min(layout_text.len()));
-        if cs < ce {
+        if cs < ce && layout_text[cs..ce].is_ascii() {
             push_ligatures_off(builder, Range { start: cs, end: ce });
         }
     }
@@ -297,8 +214,8 @@ fn push_ligature_breaks(
     }
 }
 
-/// Builds the parley layout for a single line, applying SGR spans for the
-/// line's in-memory portion (bold / italic / foreground color).
+/// Builds the parley layout for a single line, applying `SGR` spans for
+/// the line's in-memory portion, bold / italic / foreground color.
 pub fn build_line_layout(
     layout: &mut Layout<ColorBrush>,
     font_context: &mut FontContext,
@@ -315,11 +232,26 @@ pub fn build_line_layout(
     selection_splits: &[usize],
     ligatures: bool,
 ) {
-    // Empty lines get a placeholder space so parley gives them a row height
-    // (an empty string produces no lines and the row would collapse).
+    // Register the mono font's ligature pairs once, so selection and `SGR` edge
+    // splitting matches the font actually being shaped, not the built-in pair
+    // table. `font` names the primary family, so a configured font is honoured
+    // too.
+    if !ligature_pairs_registered() {
+        let pairs = FontManager::mono_font(font.family.as_deref())
+            .map(|f| extract_ligature_pairs(f.blob.as_ref()))
+            .unwrap_or_default();
+        register_ligature_pairs(pairs);
+    }
+    // Empty lines get a placeholder space so parley gives them a row height,
+    // an empty string produces no lines and the row would collapse.
     let layout_text = if line.is_empty() { " " } else { line };
 
     let mut builder = layout_cx.ranged_builder(font_context, layout_text, font.scale_factor, true);
+    // The terminal's line is always LTR: the cell grid runs left-to-right,
+    // and RTL text is shaped, and reversed within that grid. `Auto` would
+    // infer RTL from a leading RTL char and right-align the whole line to
+    // the unconstrained shaping width, 1e9, producing garbage offsets.
+    builder.set_base_direction(parley::BaseDirection::Ltr);
     push_default_styles(&mut builder, &font, cell_h, default_fg, ligatures);
     let (disable_ligatures, mut shaping_splits) = push_line_spans(
         &mut builder,
@@ -339,14 +271,13 @@ pub fn build_line_layout(
         cursor_range,
         &shaping_splits,
     );
-    // Shape only: the caller re-breaks at the current wrap width (cheap)
+    // Shape only: the caller re-breaks at the current wrap width, cheap
     // so a resize re-flows without re-shaping. `build_into` reuses the
-    // caller's `Layout` buffer (the cached per-line layout), avoiding a
+    // caller's `Layout` buffer, the cached per-line layout, avoiding a
     // fresh `Layout` + its internal `Vec` allocations on every re-shape.
     let _shape_span = fastrace::local::LocalSpan::enter_with_local_parent("build_into_parley");
     builder.build_into(layout, layout_text);
 }
 
 #[cfg(test)]
-#[path = "../tests/build/mod.rs"]
 mod tests;

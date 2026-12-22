@@ -3,16 +3,13 @@
 
 //! Rasterization configuration.
 
-/// Emoji cell inset (fraction of the cell width) so emoji don't touch their
-/// neighbours.
+/// The emoji cell inset, a fraction of the cell width.
 pub(crate) const EMOJI_CELL_INSET: f32 = 0.95;
 
-/// Default atlas texture edge (square, power-of-two). One 512 page is 1 MiB,
-/// so the terminal's glyph set needs only a few pages.
+/// The default atlas texture edge, square, power-of-two; one page is 1 MiB.
 pub(crate) const ATLAS_SIZE: u16 = 512;
 
-/// `pack_uv` gives an atlas origin 14 bits per coordinate, so a wider page
-/// would spill into the next field.
+/// `pack_uv` packs the atlas origin into 14 bits.
 const _: () = assert!(
     (1_u32 << 14) >= ATLAS_SIZE as u32,
     "the vertex build packs an atlas origin into 14 bits"

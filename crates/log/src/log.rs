@@ -11,9 +11,6 @@ use fastrace::collector::{Config, ConsoleReporter};
 use logforth::bridge::log::LogBridge;
 
 /// Installs the logger and the span reporter.
-///
-/// A second call is a no-op (the global logger and the span reporter are
-/// already installed).
 pub fn init() {
     fastrace::set_reporter(ConsoleReporter, Config::default());
 
@@ -34,8 +31,6 @@ pub fn init() {
 }
 
 /// Reports every collected span before the process exits.
-///
-/// Without it, the last report cycle of spans never reaches the reporter.
 pub fn flush() {
     fastrace::flush();
 }
@@ -54,8 +49,7 @@ impl TraceFrame {
         let root = fastrace::Span::root(name, fastrace::prelude::SpanContext::random());
         let guard = root.set_local_parent();
         Self {
-            // `_guard` is declared first so it drops before `_root` (struct
-            // fields drop in declaration order), popping the local parent
+            // Field order: `_guard` drops first, popping the local parent
             // before the root span finishes.
             _guard: guard,
             _root: root,
@@ -115,7 +109,7 @@ mod tests {
 
     #[test]
     fn multibyte_text_escapes_per_byte() {
-        // "é" is two UTF-8 bytes; the escape is per byte, so the log stays
+        // "`é`" is two UTF-8 bytes; the escape is per byte, so the log stays
         // ASCII and a reader can still see the raw payload.
         assert_eq!(escape_bytes("é".as_bytes()).as_str(), "\\xc3\\xa9");
     }

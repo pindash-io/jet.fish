@@ -1,0 +1,44 @@
+# cargo-packager configuration for Jetfish.
+# Run from the repo root: `cargo packager --release`
+
+productName = "Jetfish"
+name = "jetfish"
+version = "0.1.0"
+identifier = "fish.jet"
+description = "A GPU-accelerated terminal emulator."
+longDescription = "The terminal for the long way home. A live session on the Bebop."
+category = "Utility"
+
+beforePackagingCommand = "cargo build --release -p jetfish"
+
+# The release binary built by beforePackagingCommand.
+binaries = [
+  { path = "target/release/jetfish", main = true },
+]
+
+# Icons: .icns (macOS), .png (Linux AppImage/deb/pacman), .ico (Windows).
+icons = [
+  "assets/AppIcon.icns",
+  "assets/appIcon.png",
+  "assets/appIcon.ico",
+]
+
+# macOS: bundle (.app) + DMG.
+[macos]
+minimumSystemVersion = "13.0"
+infoPlistPath = "assets/Info.plist"
+
+# Debian package.
+[deb]
+depends = ["libc6", "libxkbcommon0", "libwayland-client0", "libvulkan1"]
+section = "utils"
+# Also used by the pacman packager (it reuses deb's data generation): a
+# terminal emulator belongs in System;TerminalEmulator.
+desktopTemplate = "assets/jetfish.desktop.hbs"
+
+# Arch / Omarchy package (PKGBUILD + .tar.gz).
+[pacman]
+depends = ["libxkbcommon", "wayland", "vulkan-icd-loader"]
+
+# AppImage (distro-agnostic Linux).
+[appimage]

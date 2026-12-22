@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Profile target: herdr-style alt screen + `SCP` progress updates
-//! (`\r<progress>\x1b[K`), measuring the full parse + flush + layout loop.
+//! Profile target: herdr-style alt screen + `SCP` progress updates,
+//! `\r<progress>\x1b[K`, measuring the full parse + flush + layout loop.
 //!
 //! Run: `samply record ./target/release/examples/profile_scp`
 

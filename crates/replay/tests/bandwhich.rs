@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn bandwhich_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "bandwhich"),
+        &jetfish_replay::app_dir("bandwhich"),
         "stdout",
         COLS,
         ROWS,

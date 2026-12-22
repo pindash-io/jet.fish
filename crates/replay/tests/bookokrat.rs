@@ -12,18 +12,17 @@ const COLS: usize = 40;
 const ROWS: usize = 10;
 
 fn fixture_names() -> Vec<String> {
-    let mut names: Vec<String> =
-        std::fs::read_dir(jetfish_replay::fixture_dir("apps", "bookokrat"))
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.path().extension().is_some_and(|x| x == "stdout"))
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
+    let mut names: Vec<String> = std::fs::read_dir(jetfish_replay::app_dir("bookokrat"))
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().extension().is_some_and(|x| x == "stdout"))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
 
-/// Dump the decoded image (if the protocol produced one) and the cell content.
+/// Dump the decoded image, if the protocol produced one and the cell content.
 fn dump(screen: &mut CellScreen) -> String {
     let mut out = String::new();
     if let Some(img) = screen.image() {
@@ -36,18 +35,15 @@ fn dump(screen: &mut CellScreen) -> String {
             img.pixels.len()
         );
     }
-    // Host replies (e.g. the kitty `a=q` capability query → ok/enoent).
+    // Host replies, e.g. the kitty `a=q` capability query: ok/enoent.
     if let Some(reply) = screen.take_pending_reply() {
         let _ = writeln!(out, "reply={:?}", reply);
     }
     let lines = &screen.lines;
     let start = lines.len().saturating_sub(ROWS);
     for (r, line) in lines.iter().skip(start).enumerate() {
-        let text: String = line
-            .visible_cells(&screen.text, screen.offset)
-            .iter()
-            .map(|c| c.ch())
-            .collect();
+        let text: String =
+            line.visible_cells(&screen.text, screen.offset).iter().map(|c| c.ch()).collect();
         if !text.trim().is_empty() {
             let _ = writeln!(out, "r{r} {text:?}");
         }
@@ -63,7 +59,7 @@ fn bookokrat_image() {
 
     let mut failures = Vec::new();
     for name in &names {
-        let path = jetfish_replay::fixture_dir("apps", "bookokrat").join(name);
+        let path = jetfish_replay::app_dir("bookokrat").join(name);
         let bytes = std::fs::read(&path).unwrap();
 
         let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -80,9 +76,7 @@ fn bookokrat_image() {
         }
         let expected = std::fs::read_to_string(&snapshot_path).unwrap();
         if got != expected {
-            failures.push(format!(
-                "{name}:\n--- expected ---\n{expected}--- got ---\n{got}"
-            ));
+            failures.push(format!("{name}:\n--- expected ---\n{expected}--- got ---\n{got}"));
         }
     }
 

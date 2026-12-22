@@ -7,8 +7,7 @@ use std::sync::OnceLock;
 
 static LINE_HEIGHT_OVERRIDE: OnceLock<f32> = OnceLock::new();
 
-/// Overrides the cell-grid line height. Call once at startup, before engines
-/// spawn.
+/// Overrides the cell-grid line height.
 pub fn set_line_height(v: f32) {
     let _ = LINE_HEIGHT_OVERRIDE.set(v);
 }
