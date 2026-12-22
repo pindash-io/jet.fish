@@ -20,6 +20,13 @@ pub enum Error {
         #[snafu(source(from(Box<dyn core::error::Error + Sync + Send>, Some)))]
         source: Option<Box<dyn core::error::Error + Sync + Send>>,
     },
+    /// I/O error, e.g. opening a PTY or registering its reader.
+    #[cfg(feature = "std")]
+    #[snafu(transparent)]
+    IoError {
+        /// The underlying `std::io` error.
+        source: std::io::Error,
+    },
 }
 
 /// The protocol crate's `Result` alias.
