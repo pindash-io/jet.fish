@@ -236,9 +236,17 @@ fn foreground_job_receives_sigwinch() {
 fn fish_foreground_job_receives_sigwinch() {
     // The user's `$SHELL` is fish. Verify fish also runs a foreground job,
     // nvim in its own process group and delivers master-side SIGWINCH to it.
+    // `fish` isn't installed everywhere, so locate it and skip when absent.
+    let Some(fish) = ["/opt/homebrew/bin/fish", "/usr/local/bin/fish", "/usr/bin/fish"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).is_file())
+    else {
+        println!("fish not installed; skipping");
+        return;
+    };
     let child_cmd =
         "bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
-    let mut cmd = std::process::Command::new("/opt/homebrew/bin/fish");
+    let mut cmd = std::process::Command::new(fish);
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;

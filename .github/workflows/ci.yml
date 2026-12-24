@@ -75,9 +75,13 @@ jobs:
         with:
           tool: cargo-nextest,just
 
-      - name: install fontconfig-dev
+      - name: install fish and fontconfig-dev
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
+        run: sudo apt-get update && sudo apt-get install -y fish libfontconfig-dev
+
+      - name: install fish
+        if: runner.os == 'macOS'
+        run: brew install fish
 
       - name: restore cache
         uses: Swatinem/rust-cache@v2
