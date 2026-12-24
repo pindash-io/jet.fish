@@ -100,7 +100,13 @@ impl Selection for CellTerm {
             return Some((h.uri.to_string(), h.id.as_deref().map(str::to_string)));
         }
         // Fall back to plain-text URL detection; the logical line is joined
-        // across the hard-wrap.
+        // across the hard-wrap. A blank cell past the line's text must not
+        // report the trailing URL (`url_at` clamps to the last char).
+        let cells = self.line_cells_at(abs_line);
+        let grid_width: usize = cells.cells.iter().map(|c| c.width() as usize).sum();
+        if col >= grid_width {
+            return None;
+        }
         let (_, text, offsets) = self.logical_cells_text(abs_line);
         let line_start = offsets.iter().find(|(a, _, _)| *a == abs_line).map_or(0, |(_, s, _)| *s);
         // `url_at` wants the char index in the joined logical line.

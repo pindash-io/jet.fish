@@ -87,6 +87,19 @@ impl CellTerm {
     }
 }
 
+/// Maps a grid column to the visible-cell index; wide glyphs occupy one
+/// visible cell but `width()` grid columns.
+fn visible_cell_index(cells: &[Cell], col: usize) -> usize {
+    let mut grid = 0;
+    for (ci, cell) in cells.iter().enumerate() {
+        grid += cell.width() as usize;
+        if col < grid {
+            return ci;
+        }
+    }
+    cells.len().saturating_sub(1)
+}
+
 impl CellTerm {
     /// Returns the starting cell offset of physical line `abs` in the joined
     /// logical line.
@@ -112,8 +125,9 @@ impl CellTerm {
         let (hover_line, hover_line_start, _) =
             line_offsets.iter().copied().find(|(a, _, _)| *a == self.0.ext.pointer.abs_line)?;
         let hover_cells = self.line_cells_at(hover_line);
-        // `col` is the cell column the pointer hit, so it is the index.
-        let hover_cell_idx = self.0.ext.pointer.col;
+        // `pointer.col` is a grid column; map it to the visible-cell index,
+        // which is what `line_cell_offset` and the underline loop count.
+        let hover_cell_idx = visible_cell_index(&hover_cells.cells, self.0.ext.pointer.col);
         // Cell offsets count cells; `url_at` counts chars of the joined text.
         let hover_cell = self.line_cell_offset(line_offsets, hover_line) + hover_cell_idx;
         let hover_char = hover_line_start + hover_cell_idx;

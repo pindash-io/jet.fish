@@ -125,11 +125,11 @@ impl CellTerm {
                     fg,
                     geom.default_bg,
                 );
-                // The spell-check wave under the block follows the inverted
-                // text (default bg) and lifts over the block so it stays
-                // visible. Bar/underline/inactive cursors don't invert the
-                // text, so their waves keep the spell color.
-                recolor_curly_under_cursor(decorations, row, geom.cell_h, cx, cw, geom.default_bg);
+                // Underlines under the block follow the inverted text
+                // (default bg) and lift over the block so they stay visible.
+                // Bar/underline/inactive cursors don't invert the text, so
+                // their underlines keep their color.
+                recolor_underline_under_cursor(decorations, row, geom.cell_h, cx, cw, geom.default_bg);
             }
             (CursorStyle::Bar, true) => {
                 let mut bar =
@@ -155,13 +155,14 @@ impl CellTerm {
     }
 }
 
-/// Recolors the curly underline in the cursor's row and column to the cursor's
+/// Recolors the underline in the cursor's row and column to the cursor's
 /// text color and lifts it onto the cursor page, over the block cursor.
 ///
-/// The match uses the wave's own row, not its quad: the wave overhangs the
-/// cell bottom by a few pixels, so a plain y-overlap would also catch the
-/// previous row's wave and recolor it as the cursor moves down a line.
-fn recolor_curly_under_cursor(
+/// Underlines carry [`PathShape::Underline`], so the match is by shape only.
+/// It uses the decoration's own row, not its quad: the curly wave overhangs
+/// the cell bottom by a few pixels, so a plain y-overlap would also catch the
+/// previous row's wave as the cursor moves down a line.
+fn recolor_underline_under_cursor(
     decorations: &mut [Primitive],
     row: usize,
     cell_h: f32,
@@ -173,7 +174,7 @@ fn recolor_curly_under_cursor(
         let Primitive::Path(p) = prim else {
             continue;
         };
-        if p.shape != PathShape::Curly {
+        if !matches!(p.shape, PathShape::Underline(_)) {
             continue;
         }
         let same_row = (p.pos.y / cell_h).floor() as usize == row;

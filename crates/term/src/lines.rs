@@ -87,6 +87,17 @@ impl CellTerm {
     pub(crate) fn wrapped_before(&self, abs: usize) -> bool {
         abs.checked_sub(1).and_then(|prev| self.line_at(prev)).is_some_and(|l| l.wrapped())
     }
+
+    /// Returns `true` when `a` and `b` belong to the same soft-wrapped
+    /// logical line.
+    pub(crate) fn same_logical_line(&self, a: usize, b: usize) -> bool {
+        let (lo, hi) = (a.min(b), a.max(b));
+        let mut line = hi;
+        while line > lo && self.wrapped_before(line) {
+            line -= 1;
+        }
+        line == lo
+    }
 }
 
 #[cfg(test)]
