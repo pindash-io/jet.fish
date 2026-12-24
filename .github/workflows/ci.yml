@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt, clippy
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-rdme
+
+      - name: Install cargo-rdme intralink toolchain
+        run: cargo rdme install-rust-toolchain-for-intralinks
+
+      - name: README sync check
+        run: |
+          cargo rdme -w jetfish_cell --check
+          cargo rdme -w jetfish_color --check
+          cargo rdme -w jetfish_command --check
+          cargo rdme -w jetfish_config --check
+          cargo rdme -w jetfish_engine --check
+          cargo rdme -w jetfish_geometry --check
+          cargo rdme -w jetfish_globals --check
+          cargo rdme -w jetfish_gpu --check
+          cargo rdme -w jetfish_image --check
+          cargo rdme -w jetfish_layout --check
+          cargo rdme -w jetfish_line --check
+          cargo rdme -w jetfish_log --check
+          cargo rdme -w jetfish_primitive --check
+          cargo rdme -w jetfish_protocol --check
+          cargo rdme -w jetfish_replay --check
+          cargo rdme -w jetfish_runtime --check
+          cargo rdme -w jetfish_scrollback --check
+          cargo rdme -w jetfish_shell --check
+          cargo rdme -w jetfish_style --check
+          cargo rdme -w jetfish_term --check
+          cargo rdme -w jetfish_text --check
+          cargo rdme -w jetfish_window --check
+
+      - name: Rust format check
+        run: cargo fmt --check --all
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@nightly
+
+      - name: Tests
+        run: cargo test --workspace
