@@ -67,11 +67,11 @@ pub(crate) const fn copy_output_key() -> KeyCode {
 
 /// Returns the text sent to the engine for a key press.
 pub(crate) fn event_text<'a>(
-    event: &'a winit::event::KeyEvent,
+    _event: &'a winit::event::KeyEvent,
     text: Option<&'a str>,
 ) -> Option<&'a str> {
     cfg_select! {
-        target_os = "macos" => event.text_with_all_modifiers.as_deref().or(text),
+        target_os = "macos" => _event.text_with_all_modifiers.as_deref().or(text),
         _ => text,
     }
 }
