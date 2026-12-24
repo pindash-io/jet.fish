@@ -31,9 +31,6 @@ impl ColorSpace for Cielab {
     const LAYOUT: ColorSpaceLayout = ColorSpaceLayout::Rectangular;
 
     /// CIELAB is referenced against D65, like sRGB.
-    ///
-    /// Explicit rather than the trait default, so `_absolute` conversions
-    /// stay consistent.
     const WHITE_POINT: Chromaticity = Chromaticity::D65;
 
     /// The Lab white point, `L = 100`, `a = b = 0`.
@@ -74,7 +71,7 @@ pub(crate) fn rgb_to_lab(rgb: u32) -> [f32; 3] {
 /// Converts CIELAB D65 `[L, a, b]` to sRGB `0xRRGGBBAA`.
 #[inline]
 pub(crate) fn lab_to_rgb(lab: [f32; 3]) -> u32 {
-    let [r, g, b] = OpaqueColor::<Cielab>::new(lab).convert::<Srgb>().components;
+    let [r, g, b] = Srgb::clip(OpaqueColor::<Cielab>::new(lab).convert::<Srgb>().components);
     rgba_to_u32([r, g, b, 1.0])
 }
 
@@ -84,10 +81,7 @@ pub(crate) fn lerp_lab(t: f32, a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     OpaqueColor::<Cielab>::new(a).lerp_rect(OpaqueColor::<Cielab>::new(b), t).components
 }
 
-/// Applies forward companding.
-///
-/// `t^(1/3)` above the knee and linear below it. Not `const`, because
-/// [`f32::cbrt`] is not const-stable.
+/// Applies forward companding, `t^(1/3)` above the knee and linear below.
 #[inline]
 fn lab_f(t: f32) -> f32 {
     if t > DELTA3 { t.cbrt() } else { t / THREE_DELTA2 + LINEAR_OFFSET }

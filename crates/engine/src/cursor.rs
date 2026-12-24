@@ -5,10 +5,7 @@
 
 use jetfish_primitive::Primitive;
 
-/// Inverts the text glyphs in the cursor cell: the text becomes `bg`, and its
-/// background becomes `fg`. Both are packed `0xRRGGBBAA`.
-///
-/// Solid rects and color/bitmap glyphs such as emoji are skipped.
+/// Inverts the text glyphs in the cursor cell, both packed `0xRRGGBBAA`.
 pub fn invert_cursor_cell(
     glyphs: &mut [Primitive],
     row: usize,
@@ -24,6 +21,11 @@ pub fn invert_cursor_cell(
     let cell_h_recip = cell_h.max(1.0).recip();
     let (row, col) = (row as isize, col as isize);
 
+    // Glyphs are emitted base-first, then their marks, so the most recent
+    // base's row is the row of the marks that follow it. A mark that overhangs
+    // the row, a Khmer below-vowel, has its ink center in the next row, so its
+    // row must come from its base, not its own ink.
+    let mut current_base: Option<(u32, isize)> = None;
     for primitive in glyphs {
         let Some(glyph) = primitive.glyph_mut().filter(|g| g.is_outline()) else {
             continue;
@@ -36,7 +38,15 @@ pub fn invert_cursor_cell(
         }
         // The glyph's vertical center, not its ink top. Box-drawing glyphs
         // overhang the row top.
-        let glyph_row = ((glyph.pos.y + glyph.size.y * 0.5) * cell_h_recip).floor() as isize;
+        let center_row = ((glyph.pos.y + glyph.size.y * 0.5) * cell_h_recip).floor() as isize;
+        if glyph.cells > 0 {
+            current_base = Some((glyph.cell_col, center_row));
+        }
+        let glyph_row = if glyph.cells == 0 {
+            current_base.filter(|&(c, _)| c == glyph.cell_col).map_or(center_row, |(_, r)| r)
+        } else {
+            center_row
+        };
         if glyph_row != row {
             continue;
         }
@@ -216,5 +226,31 @@ mod tests {
             "⠸ at cell 0 must not be inverted by the cell-1 cursor"
         );
         assert_eq!(glyphs[0].glyph().unwrap().bg_color, 0);
+    }
+
+    /// A mark that overhangs the bottom of its row, a Khmer below-vowel, is
+    /// still inverted with its base: its ink center sits in the next row, but
+    /// its row comes from the base.
+    #[test]
+    fn bottom_overhanging_mark_is_inverted_with_its_base() {
+        let mut base = glyph_at_pos(Vec2::new(5.0, 5.0), Vec2::new(13.0, 18.0));
+        if let Some(g) = base.glyph_mut() {
+            g.cells = 1;
+        }
+        let mut mark = glyph_at_pos(Vec2::new(12.0, 34.0), Vec2::new(4.0, 7.0));
+        if let Some(g) = mark.glyph_mut() {
+            g.cells = 0;
+            g.cell_col = 0;
+        }
+
+        let mut glyphs = [base, mark];
+        invert_cursor_cell(&mut glyphs, 0, 0, 17.0, 34.0, 17.0, 0, 0xffff_ffff);
+        // The mark's center is at 37.5, row 1, but it must invert with its base.
+        assert_eq!(
+            glyphs[1].glyph().unwrap().color,
+            0xffff_ffff,
+            "below-vowel must invert with its base"
+        );
+        assert_eq!(glyphs[1].glyph().unwrap().bg_color, 0, "below-vowel bg is behind color");
     }
 }

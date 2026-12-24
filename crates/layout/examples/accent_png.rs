@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Crop the rasterized accent from the atlas to a PNG.
+//! Crops the rasterized accent from the atlas to a PNG.
 //!
 //! An attached mark shares its base's slot, an unattached one gets its own.
 //!
@@ -16,10 +16,7 @@ fn main() {
     let res = Raster::shared().resources();
     for (label, text) in [("lone", " \u{301}"), ("heart", "❤\u{301}")] {
         let primitives = common::render(text, &common::Line::DEFAULT);
-        let Some(glyph) = primitives
-            .iter()
-            .filter_map(|p| p.glyph())
-            .find(|g| g.is_outline())
+        let Some(glyph) = primitives.iter().filter_map(|p| p.glyph()).find(|g| g.is_outline())
         else {
             println!("{label}: no outline glyph, nothing to crop");
             continue;

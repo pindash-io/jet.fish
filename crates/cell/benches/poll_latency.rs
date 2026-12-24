@@ -7,7 +7,6 @@
 use std::time::Duration;
 
 use criterion::{BatchSize, Criterion, black_box, criterion_group, criterion_main};
-
 use jetfish_engine::Lifecycle;
 use jetfish_term::{CellTerm, bench_term};
 
@@ -22,12 +21,12 @@ fn poll_until_bump(ct: &mut CellTerm, step: Duration) {
     }
 }
 
-/// Benchmark the poll-loop latency: data arrival → `layout_gen` bump.
+/// Benchmark the poll-loop latency: data arrival: `layout_gen` bump.
 fn bench_poll(c: &mut Criterion) {
     let mut group = c.benchmark_group("poll_latency");
     group.sample_size(30);
 
-    // The `?2026 l` edge must bump the layout immediately (no settle).
+    // The `?2026 l` edge must bump the layout immediately, no settle.
     group.bench_function("sync_end", |b| {
         b.iter_batched(
             || {

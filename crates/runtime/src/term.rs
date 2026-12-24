@@ -24,9 +24,6 @@ use vtty::{
 use crate::{WakeSlot, write_fd_all};
 
 /// The engine extension slot.
-///
-/// Screen-specific per-engine state the generic [`Term`] shell carries
-/// without knowing its shape.
 pub trait TermExt {}
 
 /// The default engine extension, no per-screen state.
@@ -61,7 +58,7 @@ impl Cadence {
 pub struct Term<SCREEN: TermInput, E: TermExt = ()> {
     /// The unique engine id, for log correlation across surfaces/windows.
     pub id: u64,
-    /// The screen this engine drives, `Screen<CellState, CellExtend>`.
+    /// The screen this engine drives, `Screen<CellState, CellExt>`.
     pub state: SCREEN,
     /// The VT parser, SIMD fast paths.
     pub parser: Parser,
@@ -107,6 +104,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         let wake: WakeSlot = Arc::new(Mutex::new(None));
         let id = crate::utils::next_engine_id();
         let (rx, exited) = crate::register(&pty, wake.clone(), Some(id))?;
+        let now = Instant::now();
         Ok(Self {
             id,
             state,
@@ -115,9 +113,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
             pty,
             child,
             debounce: Cadence::Idle,
-            last_data: Instant::now()
-                .checked_sub(Duration::from_secs(1))
-                .unwrap_or_else(Instant::now),
+            last_data: now.checked_sub(Duration::from_secs(1)).unwrap_or(now),
             wake,
             exited,
             ext,
@@ -178,7 +174,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
     }
 
     /// Returns the exact window size for the current grid, rounded to the
-    /// nearest pixel, so the grid fills the viewport edge-to-edge.
+    /// nearest pixel.
     #[must_use]
     #[inline]
     pub fn preferred_size(&self) -> UVec2 {
@@ -315,8 +311,6 @@ fn hup_pgid(pgid: i32) {
 
 /// Returns the PTY slave's foreground process group via `TIOCGPGRP`, `0` on
 /// failure.
-///
-/// `rustix`'s `tcgetpgrp` errors on a `0` pgrp, hence the raw `ioctl`.
 pub(crate) fn foreground_pgrp(fd: &OwnedFd) -> i32 {
     use rustix::fd::AsFd;
     use rustix::ioctl::{Getter, Opcode, ioctl, opcode};

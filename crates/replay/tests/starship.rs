@@ -12,7 +12,7 @@ const COLS: usize = 80;
 const ROWS: usize = 25;
 
 /// Dump the visible viewport into a stable, diff-friendly string. Wide chars
-/// are annotated `{col}:w=2`; non-default attributes are annotated per cell.
+/// are annotated `{col}:w=2`. Non-default attributes are annotated per cell.
 fn dump(screen: &CellScreen) -> String {
     let mut out = String::new();
     let lines = &screen.lines;
@@ -24,7 +24,7 @@ fn dump(screen: &CellScreen) -> String {
         let cells = line.visible_cells(&screen.text, screen.offset);
         for cell in &cells {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');
@@ -76,9 +76,9 @@ fn dump(screen: &CellScreen) -> String {
     out
 }
 
-/// Replay a captured fixture and compare against its snapshot.
+/// Replays a captured fixture and compare against its snapshot.
 fn replay(fixture: &str) {
-    let dir = jetfish_replay::fixture_dir("apps", "starship");
+    let dir = jetfish_replay::app_dir("starship");
     let bytes = std::fs::read(dir.join(fixture)).unwrap();
 
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -95,10 +95,7 @@ fn replay(fixture: &str) {
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "starship fixture {fixture} diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "starship fixture {fixture} diverged (run UPDATE_SNAPSHOTS=1)");
 }
 
 #[test]

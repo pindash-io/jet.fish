@@ -36,7 +36,7 @@ pub struct PathPrimitive {
     pub color: u32,
     /// The shape to draw.
     pub shape: PathShape,
-    /// The draw-order page. The UI overlay gets the last page.
+    /// The draw-order page.
     pub page_index: u32,
 }
 

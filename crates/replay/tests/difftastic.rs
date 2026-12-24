@@ -9,7 +9,7 @@ const ROWS: usize = 40;
 #[test]
 fn difftastic_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "difftastic"),
+        &jetfish_replay::app_dir("difftastic"),
         "stdout",
         COLS,
         ROWS,

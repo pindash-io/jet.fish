@@ -15,6 +15,7 @@ all-features = true
 [dependencies]
 jetfish_color.workspace = true
 vtty.workspace = true
+
 smallvec.workspace = true
 
 [lints]

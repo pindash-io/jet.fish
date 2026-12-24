@@ -4,13 +4,13 @@
 //! Kitty image storage, placement, and the `m=` chunk-reassembly buffer.
 
 use alloc::collections::VecDeque;
-use alloc::format;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt::Write as _;
 
+use compact_str::CompactString;
 use glam::{USizeVec2, UVec2};
 use hashbrown::HashMap;
+use vtty::{format_seq, push_seq};
 
 use super::decode::crop_rgba;
 use super::meta::{KittyImage, KittyMeta};
@@ -57,10 +57,7 @@ impl KittyParser {
 
     /// Returns the handled outcome carrying only an acknowledgement reply.
     fn ack_handled(&self, meta: &KittyMeta, ok: bool) -> ParseOutcome {
-        ParseOutcome::Handled(ParsedImage {
-            reply: Some(self.ack(meta, ok)),
-            ..ParsedImage::default()
-        })
+        ParseOutcome::Handled(ParsedImage { reply: self.ack(meta, ok), ..ParsedImage::default() })
     }
 
     /// Returns the handled outcome placing one image, cursor advance is the kitty
@@ -68,7 +65,7 @@ impl KittyParser {
     fn image_handled(&self, meta: &KittyMeta, image: Image) -> ParseOutcome {
         ParseOutcome::Handled(ParsedImage {
             image: Some(image),
-            reply: Some(self.ack(meta, true)),
+            reply: self.ack(meta, true),
             advance_cursor: meta.cursor_move && (meta.cell_size.x > 0 || meta.cell_size.y > 0),
             ..ParsedImage::default()
         })
@@ -148,7 +145,7 @@ impl KittyParser {
                     }
                 };
                 ParseOutcome::Handled(ParsedImage {
-                    reply: Some(self.ack(&meta, true)),
+                    reply: self.ack(&meta, true),
                     clear_image: clear_all,
                     delete_id,
                     delete_image_id,
@@ -200,22 +197,29 @@ impl KittyParser {
         ))
     }
 
-    /// Builds the kitty acknowledgement, `Gi=<id>[,p=<pid>];ok|enoent`
-    /// `q` gates it. 0 = noisy, 1 = errors only, 2 = silent. Id 0 never acks.
-    fn ack(&self, meta: &KittyMeta, ok: bool) -> Vec<u8> {
+    /// Builds the kitty acknowledgement, `Gi=<id>[,p=<pid>];ok|enoent`.
+    ///
+    /// `q` gates it.
+    ///
+    /// - `0` = noisy.
+    /// - `1` = errors only.
+    /// - `2` = silent.
+    ///
+    /// Id `0` never acks.
+    fn ack(&self, meta: &KittyMeta, ok: bool) -> Option<CompactString> {
         if meta.id == 0 || meta.quiet == 2 || (ok && meta.quiet == 1) {
-            return Vec::new();
+            return None;
         }
-        let mut reply = format!("\x1b_Gi={}", meta.id);
+        let mut reply = format_seq!("\x1b_Gi=", meta.id);
         if meta.placement_id != 0 {
-            let _ = write!(reply, ",p={}", meta.placement_id);
+            push_seq!(&mut reply, ",p=", meta.placement_id);
         }
         if ok {
             reply.push_str(";OK\x1b\\");
         } else {
             reply.push_str(";ENOENT:no such image\x1b\\");
         }
-        reply.into_bytes()
+        Some(reply)
     }
 }
 

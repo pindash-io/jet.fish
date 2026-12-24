@@ -23,14 +23,17 @@ vtty.workspace = true
 vtty_width.workspace = true
 
 glam.workspace = true
+
 bitflags.workspace = true
 compact_str = { workspace = true, features = ["serde"] }
 foldhash.workspace = true
 hashbrown.workspace = true
-memchr.workspace = true
-serde.workspace = true
 smallvec.workspace = true
+
 snafu.workspace = true
+
+serde.workspace = true
+memchr.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

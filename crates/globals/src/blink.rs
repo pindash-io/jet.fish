@@ -9,13 +9,10 @@ use core::sync::atomic::{AtomicU8, Ordering};
 const TEXT_BLINK: u8 = 1 << 0;
 /// Bit 1, `DEC 12` cursor-blink on/off.
 const CURSOR_BLINK: u8 = 1 << 1;
-/// Bit 2, a live resize forces the cursor visible, no blink jump.
+/// Bit 2, a live resize forces the cursor visible.
 const RESIZING: u8 = 1 << 2;
 
 /// The packed blink-phase state.
-///
-/// One `AtomicU8`, so a frame reads a consistent snapshot. Three atomics
-/// could be seen torn.
 static PHASE: AtomicU8 = AtomicU8::new(TEXT_BLINK | CURSOR_BLINK);
 
 /// The blink and resize phases, as one packed flag set.
@@ -59,8 +56,7 @@ impl Phase {
     #[must_use]
     #[inline]
     pub fn cursor_blink_on() -> bool {
-        // A live resize keeps the cursor steady. One load reads both the
-        // resize and cursor flags together instead of two torn-able loads.
+        // A live resize keeps the cursor steady.
         let phase = PHASE.load(Ordering::Relaxed);
         phase & RESIZING != 0 || phase & CURSOR_BLINK != 0
     }
@@ -71,10 +67,7 @@ impl Phase {
         (PHASE.fetch_xor(CURSOR_BLINK, Ordering::Relaxed) & CURSOR_BLINK) == 0
     }
 
-    /// Resets the cursor-blink phase to on, the cursor is shown.
-    ///
-    /// Called on key input so typing cancels the blink and the cursor stays
-    /// visible.
+    /// Resets the cursor-blink phase to on.
     #[inline]
     pub fn reset_cursor_blink() {
         PHASE.fetch_or(CURSOR_BLINK, Ordering::Relaxed);
@@ -87,7 +80,7 @@ mod tests {
 
     use super::*;
 
-    /// The phases live in one process-wide atomic, so the tests serialize.
+    /// The phases live in one process-wide atomic.
     static LOCK: Mutex<()> = Mutex::new(());
 
     fn lock() -> std::sync::MutexGuard<'static, ()> {

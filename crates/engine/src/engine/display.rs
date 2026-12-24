@@ -18,8 +18,6 @@ pub trait Display {
     }
 
     /// Returns `true` if a TUI just exited and the anchor is held.
-    ///
-    /// The shell's prompt redraw then doesn't re-anchor the content down.
     fn post_tui(&self) -> bool {
         false
     }
@@ -30,9 +28,6 @@ pub trait Display {
     }
 
     /// Returns `true` if output is framed.
-    ///
-    /// Either by explicit `DEC 2026` sync or by the alt screen's implicit
-    /// post-resize frame, the old-format TUI redraw.
     fn framed_output_active(&self) -> bool {
         self.synchronized_output_active()
     }

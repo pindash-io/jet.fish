@@ -22,32 +22,21 @@ pub(crate) struct GlyphGeom {
 }
 
 impl GlyphGeom {
-    /// The scaled ink's origin (top-left) in the line's local space.
+    /// Returns the scaled ink's origin, top-left in the line's local space.
     #[must_use]
     #[inline]
     pub(crate) const fn origin(self, mode: GlyphMode) -> Vec2 {
         self.place(mode.h, mode.v)
     }
 
-    /// The origin for one axis rule each.
-    ///
-    /// Horizontal, then vertical. The tests drive the axes apart, the mode
-    /// picks both.
+    /// Returns the origin, applying one rule per axis, horizontal then
+    /// vertical.
     pub(crate) const fn place(self, h: HAlign, v: VAlign) -> Vec2 {
-        let Self {
-            pos,
-            baseline,
-            bearing,
-            scale,
-            slot,
-            cell,
-            fill,
-            last_base_top,
-        } = self;
+        let Self { pos, baseline, bearing, scale, slot, cell, fill, last_base_top } = self;
         let x = match h {
             HAlign::Center { cells, snap } => {
-                let cx = pos.x
-                    + (((cells as f32).max(1.0) * cell.x) - slot.x as f32 * scale).max(0.0) / 2.0;
+                // `max(1.0)` centers a wide mark symmetrically.
+                let cx = pos.x + ((cells as f32).max(1.0) * cell.x - slot.x as f32 * scale) / 2.0;
                 if snap { cx.round() } else { cx }
             }
             HAlign::Bearing => pos.x + bearing.x as f32,
@@ -65,16 +54,13 @@ impl GlyphGeom {
                 None => pos.y - baseline,
             },
             VAlign::Mark => {
-                // Snap the thin stroke to the pixel grid. An above mark is
-                // lifted to the base's ink top; an overlay mark (U+0334..=U+0338)
-                // centers over it.
+                // Snap the thin stroke to the grid: above marks lift to the
+                // base's ink top, overlays center over it.
                 let mark_top = pos.y + bearing.y as f32;
                 let is_overlay = slot.y as f32 * scale > cell.y * 0.4;
                 if bearing.y < 0 && !is_overlay {
                     let mark_bottom = mark_top + slot.y as f32;
-                    (mark_top - (mark_bottom - last_base_top).max(0.0))
-                        .round()
-                        .max(0.0)
+                    (mark_top - (mark_bottom - last_base_top).max(0.0)).round().max(0.0)
                 } else {
                     mark_top.round().max(0.0)
                 }

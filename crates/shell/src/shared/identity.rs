@@ -13,3 +13,11 @@ pub struct TerminalInfo {
     /// The OS name, the `termcap` reply.
     pub os: &'static str,
 }
+
+impl TerminalInfo {
+    /// Creates a terminal identity from its parts.
+    #[must_use]
+    pub const fn new(name: &'static str, version: &'static str, os: &'static str) -> Self {
+        Self { name, version, os }
+    }
+}

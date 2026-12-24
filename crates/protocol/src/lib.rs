@@ -85,4 +85,4 @@ pub use input::{AltScreenSwitch, alt_screen_action, encode_mouse_report, select_
 pub use uri::percent_decode;
 
 mod hash;
-pub use hash::{FixedState, HashMap, HashSet, new_hasher};
+pub use hash::{Entry, FixedState, HashMap, HashSet, new_hasher};

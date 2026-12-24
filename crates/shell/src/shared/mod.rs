@@ -45,15 +45,13 @@ pub struct ScreenShared<T = ()> {
     pub mouse_cursor: Option<CompactString>,
     /// The queued `OSC 9` / `OSC 777` desktop notification, consumed once.
     pub notification: Option<CompactString>,
-    /// The `BEL`, `0x07` seen since the last consume, for the host
-    /// to flash or beep.
+    /// The `BEL`, `0x07`, seen since the last consume.
     pub bell_pending: bool,
     /// The latest `OSC 7501` program-status report, if any.
     pub program_status: Option<ProgramStatus>,
     /// The pending `CSI 8;rows;cols t` resize request for the host.
     pub pending_resize: Option<Grid>,
-    /// The host reply queued for the PTY, flushed by the engine after `advance`
-    /// so query bursts answer in order.
+    /// The host reply queued for the PTY.
     pub pending_reply: Option<Vec<u8>>,
     /// The terminal image infrastructure, decode buffers, cell size, parsers.
     #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]

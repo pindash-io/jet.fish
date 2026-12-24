@@ -5,14 +5,14 @@
 //!
 //! Write deterministic random vt streams to disk, read them back, and replay
 //! them through the cell screen: asserting no panic and deterministic
-//! snapshots (same seed → same draw). Exercises the file round-trip in
+//! snapshots, same seed: same draw. Exercises the file round-trip in
 //! addition to the in-memory fuzz suite.
 
 use jetfish_replay::{Chunk, draw, generate, replay};
 
-/// Unique-per-call suffix so concurrent tests (which run on parallel threads
-/// and reuse the same `(seed, len)` pairs) never write/read the same temp
-/// file: a shared path races and makes the round-trip non-deterministic.
+/// Unique-per-call suffix so concurrent tests, which run on parallel threads
+/// and reuse the same `(seed, len)` pairs, never write/read the same temp file:
+/// a shared path races and makes the round-trip non-deterministic.
 static FILE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Writes `seed`/`len` random bytes to a temp file, read them back, and replay

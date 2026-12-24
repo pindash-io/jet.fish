@@ -5,13 +5,14 @@
 
 use alloc::string::String;
 
-use compact_str::{CompactString, format_compact};
+use compact_str::CompactString;
 use glam::USizeVec2;
 use jetfish_color::{Defaults, Palette};
 use jetfish_geometry::Grid;
 use jetfish_style::Style;
 use vtty::{
     ColorId, CursorStyle, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrFlags, TermFlags, UnderlineStyle,
+    format_seq, push_seq,
 };
 
 use crate::command::{DefaultColor, Query};
@@ -105,50 +106,49 @@ impl QueryContext {
 #[must_use]
 #[inline]
 fn cursor_position_report(row: usize, col: usize) -> CompactString {
-    format_compact!("\x1b[{row};{col}R")
+    format_seq!("\x1b[", row, ';', col, 'R')
 }
 
 /// Formats an extended cursor-position report, `DECXCPR`, `CSI ? r;c R`.
 #[must_use]
 #[inline]
 fn extended_cursor_position_report(row: usize, col: usize) -> CompactString {
-    format_compact!("\x1b[?{row};{col}R")
+    format_seq!("\x1b[?", row, ';', col, 'R')
 }
 
-/// Formats the modify-other-keys report.
-///
-/// `CSI ? 4 m` is answered with the `>` lead, `CSI >4;mode m`, as xterm 377+
-/// and vim expect, since the `?` lead would be misparsed as input by vim.
+/// Formats the modify-other-keys report, `CSI >4;mode m`.
 #[must_use]
 #[inline]
 fn modify_other_keys_report(mode: u8) -> CompactString {
-    format_compact!("\x1b[>4;{mode}m")
+    format_seq!("\x1b[>4;", mode, 'm')
 }
 
 /// Formats the kitty keyboard flags report, `CSI ?flags u`.
 #[must_use]
 #[inline]
 fn kitty_keyboard_report(flags: u8) -> CompactString {
-    format_compact!("\x1b[?{flags}u")
+    format_seq!("\x1b[?", flags, 'u')
 }
 
 /// Formats the `XTCOLORMOD` color-scheme report, `CSI ?997;scheme n`.
 #[must_use]
 #[inline]
 pub fn color_scheme_report(scheme: u8) -> CompactString {
-    format_compact!("\x1b[?997;{scheme}n")
+    format_seq!("\x1b[?997;", scheme, 'n')
 }
 
 /// Formats the `XTREPORTCOLORS` reply, `CSI #R` with the color-stack depth.
 #[must_use]
 #[inline]
 pub fn color_stack_report(depth: usize) -> CompactString {
-    format_compact!("\x1b[{depth}#R")
+    format_seq!("\x1b[", depth, "#R")
 }
 
 /// `DECRQM` status value.
 ///
-/// 0 = not recognized, 1 = set, 2 = reset.
+/// - `0` = not recognized.
+/// - `1` = set.
+/// - `2` = reset.
 #[must_use]
 #[inline]
 pub const fn decrqm_status(mode: TermFlags, set: bool) -> u8 {
@@ -186,10 +186,6 @@ pub const fn is_permanently_reset(code: i32, private: bool) -> bool {
 }
 
 /// The active `SGR` as a canonical sequence, `DECRQSS` `m` reply.
-///
-/// Underline style is emitted first, without a `0;` reset prefix, so
-/// a probe that sets `4:3` and prefix-matches the reply
-/// against `4:3m` succeeds.
 #[must_use]
 #[inline]
 pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
@@ -203,9 +199,7 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
         UnderlineStyle::Dashed => reply.push_str("4:5"),
         _ => {}
     }
-    // The remaining flags, underline is already covered by the style, in
-    // `SGR`-code order. Every stored attribute is reported. An application
-    // that saves the pen this way plays the reply back as an `SGR` sequence.
+    // The remaining flags, in `SGR`-code order.
     for (flag, code) in [
         (SgrFlags::BOLD, ";1"),
         (SgrFlags::FAINT, ";2"),
@@ -228,13 +222,16 @@ pub fn decrqss_sgr(style: Style, palette: &[u32]) -> CompactString {
     }
     if reply.is_empty() {
         reply.push('0');
+    } else if reply.starts_with(';') {
+        // The underline style is the opener, no separator; without it the
+        // first flag's `;` must not lead.
+        reply = CompactString::from(&reply[1..]);
     }
     reply.push('m');
     reply
 }
 
-/// Appends one `SGR` color code. Skips the default color entirely, a minimal
-/// reply, not the always-`39`/`49` form.
+/// Appends one `SGR` color code, skipping the default.
 fn push_sgr_color(
     s: &mut CompactString,
     code: u8,
@@ -252,15 +249,13 @@ fn push_sgr_color(
 ///
 /// `{base}8;5;n` or `{base}8;2;r;g;b`.
 fn push_color_code(s: &mut CompactString, code: u8, id: ColorId, palette: &[u32]) {
-    use core::fmt::Write as _;
-
     if id.0 <= 255 {
-        let _ = write!(s, ";{code};5;{}", id.0);
+        push_seq!(s, ';', code, ";5;", id.0);
         return;
     }
     if let Some(rgb) = palette.get(id.0 as usize).copied() {
         let [r, g, b] = vtty::u32_to_array(rgb);
-        let _ = write!(s, ";{code};2;{r};{g};{b}");
+        push_seq!(s, ';', code, ";2;", r, ';', g, ';', b);
     }
 }
 
@@ -268,7 +263,7 @@ fn push_color_code(s: &mut CompactString, code: u8, id: ColorId, palette: &[u32]
 #[must_use]
 #[inline]
 pub fn decrqss_cursor_style(style: CursorStyle, blink: bool) -> CompactString {
-    format_compact!("{} q", style.to_decscusr(blink))
+    format_seq!("", style.to_decscusr(blink), " q")
 }
 
 /// Formats the `DECRQSS` `t` reply.
@@ -277,14 +272,12 @@ pub fn decrqss_cursor_style(style: CursorStyle, blink: bool) -> CompactString {
 #[must_use]
 #[inline]
 pub fn decrqss_tab_stops(mut stops: impl Iterator<Item = usize>) -> CompactString {
-    use core::fmt::Write as _;
-
     let mut out = CompactString::default();
     if let Some(c) = stops.next() {
-        let _ = write!(out, "{}", c + 1);
+        push_seq!(&mut out, c + 1);
     }
     for c in stops {
-        let _ = write!(out, ";{}", c + 1);
+        push_seq!(&mut out, ';', c + 1);
     }
     out.push('t');
     out
@@ -294,7 +287,7 @@ pub fn decrqss_tab_stops(mut stops: impl Iterator<Item = usize>) -> CompactStrin
 #[must_use]
 #[inline]
 fn window_size_report(code: u8, rows: usize, cols: usize) -> CompactString {
-    format_compact!("\x1b[{code};{rows};{cols}t")
+    format_seq!("\x1b[", code, ';', rows, ';', cols, 't')
 }
 
 /// Formats a `DEC 2048` in-band resize report.
@@ -303,14 +296,20 @@ fn window_size_report(code: u8, rows: usize, cols: usize) -> CompactString {
 #[must_use]
 #[inline]
 pub fn in_band_resize_report(rows: u32, cols: u32, pixel_h: u32, pixel_w: u32) -> CompactString {
-    format_compact!("\x1b[48;{rows};{cols};{pixel_h};{pixel_w}t")
+    format_seq!("\x1b[48;", rows, ';', cols, ';', pixel_h, ';', pixel_w, 't')
 }
 
 /// Formats a `DECRQCRA` checksum report, `DCS {id}!~{checksum} st`.
 #[must_use]
 #[inline]
 fn decrcra_reply(id: i32, checksum: u32) -> CompactString {
-    format_compact!("\x1bP{id}!~{checksum:04X}\x1b\\")
+    format_seq!(
+        "\x1bP",
+        id,
+        "!~",
+        vtty::const_hex::encode_upper((checksum as u16).to_be_bytes()),
+        "\x1b\\",
+    )
 }
 
 /// Computes and formats a `DECRQCRA` report.
@@ -338,9 +337,6 @@ pub fn decrcra_reply_for(
 }
 
 /// Formats an `XTGETTCAP` reply for a queried capability.
-///
-/// Shared terminfo table. Multi-cap `Tc;RGB;setrgbf;setrgbb` supported. The
-/// caller supplies the terminal name and OS name.
 #[must_use]
 #[inline]
 pub fn termcap_reply(

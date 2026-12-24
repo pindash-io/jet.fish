@@ -6,8 +6,7 @@
 #[cfg(any(feature = "kitty", feature = "iterm2"))]
 use alloc::vec::Vec;
 
-/// The maximum kitty-graphics/Sixel payload, 64 MiB, bounding an
-/// unbounded image payload.
+/// The maximum kitty-graphics/Sixel payload, 64 MiB.
 pub const MAX_IMAGE_PAYLOAD: usize = 64 * 1024 * 1024;
 
 /// Returns the aspect-preserving downscale for a `width x height` image to

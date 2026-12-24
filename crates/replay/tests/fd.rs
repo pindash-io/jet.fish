@@ -8,13 +8,8 @@ const ROWS: usize = 30;
 
 #[test]
 fn fd_output() {
-    let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "fd"),
-        "stdout",
-        COLS,
-        ROWS,
-        true,
-    );
+    let failures =
+        jetfish_replay::snapshot_suite(&jetfish_replay::app_dir("fd"), "stdout", COLS, ROWS, true);
     assert!(
         failures.is_empty(),
         "{} fixture(s) diverged:\n{}",

@@ -7,7 +7,7 @@
 ///
 /// A [`Span`](crate::Span) is measured in bytes.
 ///
-/// `line` is absolute, indexing the scrollback, so it may exceed the viewport.
+/// `line` is absolute, indexing the scrollback.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellPoint {
     /// The 0-based cell column.
@@ -24,9 +24,6 @@ impl PartialOrd for CellPoint {
 }
 
 /// Orders cells by line, then column, row-major.
-///
-/// A cell is "before" another when it is on an earlier line, or the same
-/// line at an earlier column.
 impl Ord for CellPoint {
     #[inline]
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {

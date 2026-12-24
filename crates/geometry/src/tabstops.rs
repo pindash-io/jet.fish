@@ -94,8 +94,7 @@ impl TabStops {
 
     /// Returns the next stop after `pos`, clamped to `limit`.
     ///
-    /// `None` at
-    /// or right of `limit`, `CHT` stops there.
+    /// `None` at or right of `limit`, `CHT` stops there.
     #[must_use]
     #[inline]
     pub fn next_clamped(&self, pos: usize, limit: usize) -> Option<usize> {
@@ -104,8 +103,7 @@ impl TabStops {
 
     /// Returns the last stop before `pos`, clamped to `limit`.
     ///
-    /// `None` at
-    /// or left of `limit`, `CBT` stops there.
+    /// `None` at or left of `limit`, `CBT` stops there.
     #[must_use]
     #[inline]
     pub fn prev_clamped(&self, pos: usize, limit: usize) -> Option<usize> {

@@ -8,13 +8,8 @@ const ROWS: usize = 25;
 
 #[test]
 fn eza_output() {
-    let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "eza"),
-        "stdout",
-        COLS,
-        ROWS,
-        true,
-    );
+    let failures =
+        jetfish_replay::snapshot_suite(&jetfish_replay::app_dir("eza"), "stdout", COLS, ROWS, true);
     assert!(
         failures.is_empty(),
         "{} fixture(s) diverged:\n{}",

@@ -1,22 +1,19 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Diagnostic: a fish-style `.` typed three times, then the red autosuggestion
-//! `...` over it. Lilex shapes `...` as one ligature glyph plus two zero-width
-//! spacers, so the shaping run must break at the cursor cell, or the block
-//! cursor inverts no dot.
+//! Diagnoses the cursor over fish's red `...` autosuggestion. Lilex shapes the
+//! dots as one ligature plus two zero-width spacers, so the shaping run must
+//! break at the cursor cell, or the dot under the cursor does not invert.
 //!
 //! Run: `cargo run -p jetfish_cell --example cell_cursor_dots`
 #![allow(clippy::cast_possible_truncation, reason = "probe: pixel math casts")]
 
 use glam::U16Vec2;
-
 use jetfish_cell::CellScreen;
 use jetfish_engine::{Rendering, SpawnConfig};
 use jetfish_geometry::Grid;
-use jetfish_primitive::PathShape;
-use jetfish_primitive::Primitive;
-use jetfish_term::{CellConfig, CellTerm};
+use jetfish_primitive::{PathShape, Primitive};
+use jetfish_term::{CellConfig, CellTerm, TerminalInfo};
 use jetfish_text::Raster;
 use vtty::CursorStyle;
 
@@ -83,20 +80,14 @@ fn dump(term: &CellTerm, glyphs: &[Primitive], label: &str) {
 }
 
 fn main() {
-    let mut term = CellTerm::new(
-        &CellConfig {
-            grid: U16Vec2::new(80, 6),
-            font: jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 1.0,
-                ..Default::default()
-            },
-            cursor_style: CursorStyle::Block,
-        },
-        &SpawnConfig {
-            cwd: None,
-            command: None,
-        },
+    let mut term = CellTerm::try_new(
+        &CellConfig::new(
+            U16Vec2::new(80, 6),
+            jetfish_geometry::Font { size: 14.0, scale_factor: 1.0, ..Default::default() },
+            CursorStyle::Block,
+            TerminalInfo::default(),
+        ),
+        &SpawnConfig::new(None, None),
     )
     .unwrap();
 
@@ -106,26 +97,21 @@ fn main() {
     let cell_size = term.0.cell_size();
     term.0.state = CellScreen::new(Grid::new(cols, 0));
     term.0.state.set_rows(rows);
-    term.0
-        .state
-        .set_cell_size(cell_size.x as usize, cell_size.y as usize);
+    term.0.state.set_cell_size(cell_size.x as usize, cell_size.y as usize);
 
     let mut parser = vtty::Parser::new();
     let width = 80.0 * term.0.cell_size().x;
     let layout = |term: &mut CellTerm| -> std::sync::Arc<Vec<Primitive>> {
         let _ = term.layout(width, 0.0, 1000.0).unwrap();
-        let _ = Raster::shared().drain();
-        term.layout(width, 0.0, 1000.0).unwrap().0
+        let _ = Raster::shared().drain(1);
+        term.layout(width, 0.0, 1000.0).unwrap().glyphs
     };
 
-    // Feed the exact pty.out stream the real fish session emitted (see the
-    // log: ts=1512/1980/2798/2799).
+    // Feed the exact pty.out stream the real fish session emitted, see the log:
+    // `ts=1512`/1980/2798/2799.
     parser.advance(&mut term.0.state, "starship prompt\n".as_bytes());
     parser.advance(&mut term.0.state, "λ ".as_bytes());
-    parser.advance(
-        &mut term.0.state,
-        b".\r\x1b[3C\x08\x1b[34m.\x1b[39m\r\x1b[3C",
-    );
+    parser.advance(&mut term.0.state, b".\r\x1b[3C\x08\x1b[34m.\x1b[39m\r\x1b[3C");
     parser.advance(&mut term.0.state, b"\x1b[34m.\x1b[39m\x1b[K\r\x1b[4C");
     parser.advance(&mut term.0.state, b"\x1b[2D\x1b[34m..\x1b[39m\r\x1b[4C");
     parser.advance(&mut term.0.state, b"\x1b[34m.\x1b[39m\r\x1b[5C");

@@ -8,7 +8,7 @@ use compact_str::CompactString;
 /// An `OSC 8` link target.
 ///
 /// Holds the URI and the optional `id=` parameter that groups nested links.
-/// The strings are inline [`CompactString`]s, since a URI is short.
+/// The strings are inline [`CompactString`]s.
 ///
 /// # Examples
 ///

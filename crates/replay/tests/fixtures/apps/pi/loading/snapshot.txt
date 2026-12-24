@@ -1,0 +1,25 @@
+cursor 20 0
+r0 "⠋ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r1 "⠙ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r2 "⠹ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r3 "⠸ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r4 "⠼ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r5 "⠴ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r6 "⠦ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r7 "⠧ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r8 "⠇ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r9 "⠏ Working"  [0:fg=258 2:fg=259 3:fg=259 4:fg=259 5:fg=259 6:fg=259 7:fg=259 8:fg=259]
+r10 "⠋ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r11 "⠙ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r12 "⠹ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r13 "⠸ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r14 "⠼ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r15 "⠴ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r16 "⠦ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r17 "⠧ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r18 "⠇ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r19 "⠏ Working"  [0:fg=258 2:D 3:D 4:D 5:D 6:D 7:D 8:D]
+r20 ""
+r21 ""
+r22 ""
+r23 ""

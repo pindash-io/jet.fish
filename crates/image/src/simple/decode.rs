@@ -36,8 +36,8 @@ fn rgb_to_rgba_simd<S: Simd>(simd: S, rgb: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Expands packed grayscale, 1 byte per pixel, into `RGBA`, 4
-/// bytes/px) with `alpha = 255`.
+/// Expands packed grayscale, 1 byte per pixel, into `RGBA`, 4 bytes/px, with
+/// `alpha = 255`.
 #[inline]
 pub(crate) fn gray_to_rgba(gray: &[u8], rgba: &mut [u8]) {
     debug_assert_eq!(gray.len() * 4, rgba.len(), "rgba must be 4 bytes per gray byte");
@@ -91,8 +91,8 @@ fn gray_alpha_to_rgba_simd<S: Simd>(simd: S, ga: &[u8], rgba: &mut [u8]) {
     }
 }
 
-/// Decodes a `PNG` byte stream to `(width, height, RGBA8)` using the `png` crate
-/// kitten `icat` and iTerm2 inline images transmit `PNG`.
+/// Decodes a `PNG` byte stream to `(width, height, RGBA8)` using the `png`
+/// crate. kitten `icat` and iTerm2 inline images transmit `PNG`.
 #[must_use]
 pub(crate) fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));

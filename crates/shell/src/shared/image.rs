@@ -50,7 +50,7 @@ impl ImageState {
     }
 
     /// Bulk-appends into the active `DCS` payload, query or image, capped
-    /// at [`MAX_IMAGE_PAYLOAD`], in one extend rather than a per-byte `put`.
+    /// at [`MAX_IMAGE_PAYLOAD`], in one extend rather than a per-byte `push`.
     pub fn push_slice(&mut self, bytes: &[u8]) {
         let buf = self
             .dcs_query

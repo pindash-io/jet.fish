@@ -19,8 +19,7 @@
 //!   features, and `decode_kitty_file`.
 //!
 //! A decode backend is required (`simple` or one of the
-//! `png`/`jpeg`/`gif`/`webp` features) since the kitty and iTerm2 parsers
-//! decode `PNG` payloads through it.
+//! `png`/`jpeg`/`gif`/`webp` features).
 //!
 //! # Examples
 //!
@@ -57,10 +56,7 @@ mod iterm2;
 #[cfg(feature = "kitty")]
 mod kitty;
 mod parser;
-#[cfg(all(
-    not(feature = "simple"),
-    any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")
-))]
+#[cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))]
 mod resize;
 #[cfg(feature = "simple")]
 mod simple;
@@ -88,20 +84,23 @@ pub use parser::{
     Image, ImageCtx, ImageKind, ImageParser, ImageParsers, ParseOutcome, ParsedImage,
     VirtualPlacement,
 };
+#[cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))]
+#[cfg_attr(
+    docsrs,
+    doc(cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")))
+)]
+pub use resize::scale_down_rgba;
 #[cfg(all(
-    not(feature = "simple"),
-    any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")
+    feature = "simple",
+    not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))
 ))]
 #[cfg_attr(
     docsrs,
     doc(cfg(all(
-        not(feature = "simple"),
-        any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")
+        feature = "simple",
+        not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))
     )))
 )]
-pub use resize::scale_down_rgba;
-#[cfg(feature = "simple")]
-#[cfg_attr(docsrs, doc(cfg(feature = "simple")))]
 pub use simple::scale_down_rgba;
 #[cfg(feature = "sixel")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sixel")))]

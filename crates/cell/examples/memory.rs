@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Report the cell screen's memory for the real `assets/fixtures/cell/lorem.txt`
+//! Report the cell screen's memory for the real `tests/fixtures/cell/lorem.txt`
 //! stream, with and without scrollback trimming.
 //!
 //! Run: `cargo run -p jetfish_cell --example memory`
@@ -24,11 +24,8 @@ fn feed(s: &mut CellScreen, bytes: &[u8], trim: Option<usize>) {
 }
 
 fn main() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/fixtures/cell/lorem.txt"
-    );
-    let bytes = std::fs::read(path).expect("read assets/fixtures/cell/lorem.txt");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/cell/lorem.txt");
+    let bytes = std::fs::read(path).expect("read tests/fixtures/cell/lorem.txt");
 
     let mut s = CellScreen::new(Grid::new(80, 24));
     s.set_rows(24);

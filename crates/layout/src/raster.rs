@@ -1,22 +1,19 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Collect + rasterize.
+//! Layout collection and glyph rasterization.
 //!
 //! A parley layout to GPU glyph primitives.
 
 use std::sync::Mutex;
 
 use glam::Vec2;
-use parley::{Alignment, AlignmentOptions, FontWeight, Layout, LineHeight, StyleProperty};
-use rayon::prelude::*;
-use vello_cpu::Resources;
-
 use jetfish_geometry::Font;
 use jetfish_primitive::Primitive;
 use jetfish_protocol::Result;
-
 use jetfish_text::{ColorBrush, FontManager, Raster, build_runs_into};
+use parley::{Alignment, AlignmentOptions, FontWeight, Layout, LineHeight, StyleProperty};
+use vello_cpu::Resources;
 
 /// Rasterizes a layout into GPU glyph primitives.
 pub fn rasterize_and_build_gpu_glyphs(
@@ -42,8 +39,7 @@ pub fn rasterize_and_build_gpu_glyphs(
     Ok((out, had_missing))
 }
 
-/// Append `layout`'s glyphs to `out`, which the caller reuses per line. The
-/// return is whether a run missed the atlas and was enqueued.
+/// Appends `layout`'s glyphs to `out`.
 #[fastrace::trace]
 pub fn rasterize_and_build_gpu_glyphs_into(
     out: &mut Vec<Primitive>,
@@ -58,22 +54,18 @@ pub fn rasterize_and_build_gpu_glyphs_into(
     let runs =
         crate::collect::collect_glyph_runs(layout, viewport_top, viewport_bottom, cjk_cell_w, text)
             .collect::<Result<Vec<_>>>()?;
-    // The resolved line height (physical px): parley's natural line height,
+    // The resolved line height, physical px: parley's natural line height,
     // not a hardcoded 1.2×. It sizes the cell the glyphs fit into.
-    let line_height = layout
-        .lines()
-        .next()
-        .map_or(cjk_cell_w * 1.2, |l| l.metrics().line_height);
-    build_runs_into(
-        out,
-        res,
-        &runs,
-        maintain_cache,
-        Vec2::new(cjk_cell_w, line_height),
-    )
+    let line_height = layout.lines().next().map_or(cjk_cell_w * 1.2, |l| l.metrics().line_height);
+    build_runs_into(out, res, &runs, maintain_cache, Vec2::new(cjk_cell_w, line_height))
 }
 
-/// Enqueue the printable ASCII glyphs so the first layout is not cold-atlas.
+/// Enqueues the printable ASCII glyphs.
+///
+/// # Errors
+///
+/// Returns an error if the layout lock is poisoned or a glyph
+/// run cannot be collected.
 pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     const PRINTABLE: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
     let fs = font.size * font.scale_factor;
@@ -86,7 +78,7 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     let mut font_context = FontManager::shared().context();
 
     let layout_cx = Raster::shared().layout_context();
-    let mut layout_cx = layout_cx.lock()?;
+    let mut layout_cx = jetfish_globals::lock(&layout_cx);
     let families = FontManager::font_families(&font);
     let font_family = parley::FontFamily::from(families.as_slice());
     let mut builder =
@@ -104,5 +96,9 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     let mut out = Vec::new();
     let res = Raster::shared().resources();
     build_runs_into(&mut out, &res, &runs, false, Vec2::new(cell_w, cell_h))?;
+    // Rasterize now, on this background thread, so the first render's drain
+    // finds the ASCII glyphs warm. `enqueue` alone would leave them pending
+    // until the main thread's first drain, defeating the prewarm.
+    Raster::shared().drain(1)?;
     Ok(())
 }

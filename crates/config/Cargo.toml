@@ -13,7 +13,9 @@ repository.workspace = true
 all-features = true
 
 [features]
-default = ["serde"]
+default = ["serde", "std"]
+std = []
+
 serde = [
     "dep:serde",
     "compact_str/serde",
@@ -23,12 +25,13 @@ serde = [
 ]
 
 [dependencies]
-jetfish_protocol.workspace = true
 jetfish_color.workspace = true
 jetfish_geometry.workspace = true
+jetfish_protocol.workspace = true
 vtty.workspace = true
 
-compact_str = { workspace = true }
+compact_str.workspace = true
+
 serde = { workspace = true, features = ["derive"], optional = true }
 toml_edit = { workspace = true, optional = true }
 

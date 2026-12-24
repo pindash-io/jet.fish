@@ -1,25 +1,28 @@
 [package]
 name = "jetfish_replay"
-description = "Replay JETFISH_LOG files and drive synthetic PTY streams + conformance corpora."
+description = "VT conformance and replay."
 keywords = ["terminal", "replay"]
 categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 jetfish_cell.workspace = true
-jetfish_log.workspace = true
-jetfish_protocol.workspace = true
-jetfish_style.workspace = true
 jetfish_geometry.workspace = true
 jetfish_runtime.workspace = true
 jetfish_shell.workspace = true
+jetfish_style.workspace = true
 vtty.workspace = true
 
-compact_str.workspace = true
 glam.workspace = true
+
+compact_str.workspace = true
 
 rustix = { workspace = true, features = ["pty", "fs", "termios", "event"] }
 

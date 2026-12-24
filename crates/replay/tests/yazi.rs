@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn yazi_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "yazi"),
+        &jetfish_replay::app_dir("yazi"),
         "stdout",
         COLS,
         ROWS,

@@ -1,0 +1,37 @@
+[36mtests/[38;2;30;102;245mitest[0m
+[1;90m├── [0ma
+[1;90m├── [0mb
+[1;90m├── [0mc
+[1;90m├── [0md
+[1;90m├── [0m[38;2;234;118;203mdir-symlink[0m [1;90m->[0m [36mvagrant/[38;2;30;102;245mdebug[0m
+[1;90m├── [0me
+[1;90m├── [0m[38;2;30;102;245mexa[0m
+[1;90m│   ├── [0m[38;2;234;118;203mfile.c[0m [48;2;210;15;57;38;2;220;224;232m->[0m [4;48;2;210;15;57;38;2;220;224;232mdjihisudjuhfius[0m
+[1;90m│   └── [0m[38;2;30;102;245msssssssssssssssssssssssssggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss[0m
+[1;90m│       └── [0m[38;2;23;146;153mMakefile[0m
+[1;90m├── [0mf
+[1;90m├── [0mg
+[1;90m├── [0mh
+[1;90m├── [0mi
+[1;90m├── [0m[38;2;221;120;120mimage.jpg.img.c.rs.log.png[0m
+[1;90m├── [0m[38;2;221;120;120mindex.svg[0m
+[1;90m├── [0mj
+[1;90m├── [0mk
+[1;90m├── [0ml
+[1;90m├── [0mm
+[1;90m├── [0mn
+[1;90m├── [0mo
+[1;90m├── [0mp
+[1;90m├── [0mq
+[1;90m└── [0m[38;2;30;102;245mvagrant[0m
+[1;90m    ├── [0m[38;2;30;102;245mdebug[0m
+[1;90m    │   ├── [0ma
+[1;90m    │   ├── [0m[38;2;234;118;203msymlink[0m [1;90m->[0m a
+[1;90m    │   └── [0m[38;2;234;118;203msymlink-broken[0m [48;2;210;15;57;38;2;220;224;232m->[0m [4;48;2;210;15;57;38;2;220;224;232m./b[0m
+[1;90m    ├── [0m[38;2;30;102;245mdev[0m
+[1;90m    │   └── [0mmain.bf
+[1;90m    └── [0m[38;2;30;102;245mlog[0m
+[1;90m        ├── [0m[38;2;221;120;120mfile.png[0m
+[1;90m        └── [0m[38;2;30;102;245mrun[0m
+[1;90m            ├── [0mrun.log.text
+[1;90m            └── [0msps.log.text

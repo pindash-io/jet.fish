@@ -13,18 +13,18 @@ repository.workspace = true
 all-features = true
 
 [dependencies]
+jetfish_geometry.workspace = true
 jetfish_log.workspace = true
 jetfish_protocol = { workspace = true, features = ["std"] }
-jetfish_geometry.workspace = true
 jetfish_shell.workspace = true
 vtty.workspace = true
 
 glam.workspace = true
 
-log.workspace = true
-
 compact_str.workspace = true
+
 snafu.workspace = true
+log.workspace = true
 
 calloop.workspace = true
 libc.workspace = true

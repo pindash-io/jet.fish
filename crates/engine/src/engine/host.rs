@@ -37,9 +37,6 @@ pub trait Host {
     }
 
     /// Returns the reported working directory, `OSC 7`.
-    ///
-    /// Resolved from its `file://` URI. Not validated. The spawn layer falls
-    /// back to `$HOME` if it is gone.
     #[cfg(feature = "std")]
     fn cwd(&self) -> Option<std::path::PathBuf> {
         None

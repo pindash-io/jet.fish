@@ -79,9 +79,6 @@ impl Default for BufferState {
 
 impl BufferState {
     /// Returns a fresh `cols`-wide buffer with full-width margins.
-    ///
-    /// `Default` alone leaves the right margin at `0`, so constructors route
-    /// through here.
     #[must_use]
     #[inline]
     pub fn new(cols: usize) -> Self {

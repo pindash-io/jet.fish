@@ -6,10 +6,6 @@
 use glam::{Vec2, Vec4, Vec4Swizzles};
 
 /// Extension trait naming the position and size of a `Vec4` rectangle.
-///
-/// `Vec4(x, y, w, h)` has no meaning per component. This exposes the two
-/// semantic halves, `pos`/`size` and their reassembly, on top of glam's raw
-/// swizzles.
 pub trait RectExt {
     /// The position, `x`, `y`.
     fn pos(self) -> Vec2;

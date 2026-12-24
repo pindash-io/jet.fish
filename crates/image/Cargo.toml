@@ -15,8 +15,8 @@ all-features = true
 [features]
 default = ["std", "kitty", "iterm2", "sixel", "simple"]
 std = []
-kitty = ["dep:bases", "dep:compact_str", "dep:hashbrown", "dep:miniz_oxide"]
-iterm2 = ["dep:bases", "dep:compact_str"]
+kitty = ["dep:bases", "dep:hashbrown", "dep:miniz_oxide", "dep:vtty"]
+iterm2 = ["dep:bases"]
 sixel = ["dep:vtty_simd", "dep:color", "vtty_simd/simd"]
 simple = ["std", "dep:png", "dep:vtty_simd", "vtty_simd/simd"]
 png = ["std", "dep:image", "image/png"]
@@ -25,16 +25,19 @@ gif = ["std", "dep:image", "image/gif"]
 webp = ["std", "dep:image", "image/webp"]
 
 [dependencies]
+vtty = { workspace = true, default-features = false, optional = true }
 vtty_simd = { workspace = true, optional = true }
 
-glam.workspace = true
-hashbrown = { workspace = true, optional = true }
-bases = { workspace = true, optional = true }
 color = { workspace = true, optional = true }
-compact_str = { workspace = true, optional = true }
-miniz_oxide = { workspace = true, optional = true }
+glam.workspace = true
+
 image = { workspace = true, optional = true }
+miniz_oxide = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
+
+bases = { workspace = true, optional = true }
+compact_str.workspace = true
+hashbrown = { workspace = true, optional = true }
 
 [lints]
 workspace = true

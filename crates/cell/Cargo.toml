@@ -1,12 +1,16 @@
 [package]
 name = "jetfish_cell"
-description = "The vt grid: CellScreen + the vt application."
+description = "Terminal grid and VT application."
 keywords = ["terminal", "grid"]
 categories = ["command-line-interface"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = ["kitty", "iterm2", "sixel", "simd"]
@@ -18,42 +22,58 @@ simd = ["jetfish_shell/simd"]
 hotpath = ["dep:hotpath"]
 
 [dependencies]
-log.workspace = true
+jetfish_color.workspace = true
 jetfish_command.workspace = true
-jetfish_engine.workspace = true
+jetfish_geometry.workspace = true
 jetfish_globals.workspace = true
-jetfish_image = { workspace = true, features = ["simple"] }
+jetfish_image.workspace = true
 jetfish_line.workspace = true
 jetfish_log.workspace = true
 jetfish_protocol.workspace = true
-jetfish_style.workspace = true
-jetfish_color.workspace = true
-jetfish_geometry.workspace = true
 jetfish_shell.workspace = true
+jetfish_style.workspace = true
 vtty.workspace = true
 vtty_width.workspace = true
 
 glam.workspace = true
-vello_cpu.workspace = true
 
 bitflags.workspace = true
 compact_str.workspace = true
-fastrace.workspace = true
-rayon.workspace = true
 smallvec.workspace = true
 snafu.workspace = true
 
-rustix = { workspace = true, features = [
-    "termios",
-    "process",
-    "pty",
-    "fs",
-    "stdio",
-    "event",
-    "pipe",
-] }
+fastrace.workspace = true
+log.workspace = true
 
 hotpath = { workspace = true, optional = true }
+
+[dev-dependencies]
+jetfish_engine.workspace = true
+jetfish_gpu.workspace = true
+jetfish_layout.workspace = true
+jetfish_primitive.workspace = true
+jetfish_runtime.workspace = true
+jetfish_scrollback.workspace = true
+jetfish_term.workspace = true
+jetfish_text.workspace = true
+
+fearless_simd.workspace = true
+parley.workspace = true
+skrifa.workspace = true
+vello_cpu.workspace = true
+
+bytemuck.workspace = true
+wgpu.workspace = true
+
+fastrace = { workspace = true, features = ["enable"] }
+libc.workspace = true
+rustix = { workspace = true, features = [
+    "termios", "process", "pty", "fs", "stdio", "event", "pipe",
+] }
+
+rayon.workspace = true
+
+criterion.workspace = true
 
 [[example]]
 name = "prof_cell"
@@ -66,20 +86,6 @@ required-features = ["hotpath"]
 [[example]]
 name = "prof_case"
 required-features = ["hotpath"]
-
-[dev-dependencies]
-jetfish_layout.workspace = true
-parley.workspace = true
-jetfish_text.workspace = true
-jetfish_primitive.workspace = true
-jetfish_runtime.workspace = true
-jetfish_scrollback.workspace = true
-jetfish_term.workspace = true
-
-# The `shape_split` example installs its own reporter.
-fastrace = { workspace = true, features = ["enable"] }
-criterion.workspace = true
-libc.workspace = true
 
 [[bench]]
 name = "poll_latency"

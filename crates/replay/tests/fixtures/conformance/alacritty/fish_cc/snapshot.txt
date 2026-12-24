@@ -1,0 +1,30 @@
+cursor 6 0
+r0 "Welcome to fish, the friendly interactive shell"
+r1 "Type help for instructions on how to use fish"  [5:fg=2 6:fg=2 7:fg=2 8:fg=2]
+r2 "[I] ➜  alacritty git:(master) ✗ a^C"  [0:fg=7,bg=2,B 1:fg=7,bg=2,B 2:fg=7,bg=2,B 4:fg=2,B 5:fg=2,B 6:fg=2,B 7:fg=6,B 8:fg=6,B 9:fg=6,B 10:fg=6,B 11:fg=6,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=4,B 17:fg=4,B 18:fg=4,B 19:fg=4,B 20:fg=4,B 21:fg=4,B 22:fg=1,B 23:fg=1,B 24:fg=1,B 25:fg=1,B 26:fg=1,B 27:fg=1,B 28:fg=4,B 29:fg=3,B 30:fg=3,B 32:fg=1,B 33:V 34:V]
+r3 "[I] ➜  alacritty git:(master) ✗ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa^C"  [0:fg=7,bg=2,B 1:fg=7,bg=2,B 2:fg=7,bg=2,B 4:fg=2,B 5:fg=2,B 6:fg=2,B 7:fg=6,B 8:fg=6,B 9:fg=6,B 10:fg=6,B 11:fg=6,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=4,B 17:fg=4,B 18:fg=4,B 19:fg=4,B 20:fg=4,B 21:fg=4,B 22:fg=1,B 23:fg=1,B 24:fg=1,B 25:fg=1,B 26:fg=1,B 27:fg=1,B 28:fg=4,B 29:fg=3,B 30:fg=3,B 32:fg=1,B 33:fg=1,B 34:fg=1,B 35:fg=1,B 36:fg=1,B 37:fg=1,B 38:fg=1,B 39:fg=1,B 40:fg=1,B 41:fg=1,B 42:fg=1,B 43:fg=1,B 44:fg=1,B 45:fg=1,B 46:fg=1,B 47:fg=1,B 48:fg=1,B 49:fg=1,B 50:fg=1,B 51:fg=1,B 52:fg=1,B 53:fg=1,B 54:fg=1,B 55:fg=1,B 56:fg=1,B 57:fg=1,B 58:fg=1,B 59:fg=1,B 60:fg=1,B 61:fg=1,B 62:fg=1,B 63:fg=1,B 64:fg=1,B 65:fg=1,B 66:fg=1,B 67:fg=1,B 68:fg=1,B 69:fg=1,B 70:fg=1,B 71:fg=1,B 72:fg=1,B 73:fg=1,B 74:V 75:V]
+r4 "[I] ➜  alacritty git:(master) ✗ aaaaaaaaaaaaaaaaaaaaaaaaaaa^C"  [0:fg=7,bg=2,B 1:fg=7,bg=2,B 2:fg=7,bg=2,B 4:fg=2,B 5:fg=2,B 6:fg=2,B 7:fg=6,B 8:fg=6,B 9:fg=6,B 10:fg=6,B 11:fg=6,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=4,B 17:fg=4,B 18:fg=4,B 19:fg=4,B 20:fg=4,B 21:fg=4,B 22:fg=1,B 23:fg=1,B 24:fg=1,B 25:fg=1,B 26:fg=1,B 27:fg=1,B 28:fg=4,B 29:fg=3,B 30:fg=3,B 32:fg=1,B 33:fg=1,B 34:fg=1,B 35:fg=1,B 36:fg=1,B 37:fg=1,B 38:fg=1,B 39:fg=1,B 40:fg=1,B 41:fg=1,B 42:fg=1,B 43:fg=1,B 44:fg=1,B 45:fg=1,B 46:fg=1,B 47:fg=1,B 48:fg=1,B 49:fg=1,B 50:fg=1,B 51:fg=1,B 52:fg=1,B 53:fg=1,B 54:fg=1,B 55:fg=1,B 56:fg=1,B 57:fg=1,B 58:fg=1,B 59:V 60:V]
+r5 "[I] ➜  alacritty git:(master) ✗ "  [0:fg=7,bg=2,B 1:fg=7,bg=2,B 2:fg=7,bg=2,B 4:fg=2,B 5:fg=2,B 6:fg=2,B 7:fg=6,B 8:fg=6,B 9:fg=6,B 10:fg=6,B 11:fg=6,B 12:fg=6,B 13:fg=6,B 14:fg=6,B 15:fg=6,B 16:fg=4,B 17:fg=4,B 18:fg=4,B 19:fg=4,B 20:fg=4,B 21:fg=4,B 22:fg=1,B 23:fg=1,B 24:fg=1,B 25:fg=1,B 26:fg=1,B 27:fg=1,B 28:fg=4,B 29:fg=3,B 30:fg=3,B]
+r6 ""
+r7 ""
+r8 ""
+r9 ""
+r10 ""
+r11 ""
+r12 ""
+r13 ""
+r14 ""
+r15 ""
+r16 ""
+r17 ""
+r18 ""
+r19 ""
+r20 ""
+r21 ""
+r22 ""
+r23 ""
+r24 ""
+r25 ""
+r26 ""
+r27 ""
+r28 ""

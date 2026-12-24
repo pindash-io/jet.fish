@@ -3,9 +3,8 @@
 
 //! Single-instance IPC over a Unix domain socket.
 //!
-//! With `--single-instance`, the first `jetfish` process binds a per-user socket;
-//! later invocations send a `new-window` request with their CLI args and exit,
-//! and the running instance opens a window instead of spawning again.
+//! With `--single-instance`, the first process binds a per-user socket. Later
+//! invocations send a `new-window` request with their CLI args and exit.
 
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -14,23 +13,24 @@ use std::path::{Path, PathBuf};
 use compact_str::CompactString;
 use smallvec::SmallVec;
 
+use crate::platform::activation_token;
+
 /// The `new-window` request header sent by later invocations.
 const NEW_WINDOW: &[u8] = b"new-window";
 
-/// The data forwarded to a running instance when a later invocation asks it
-/// to open a new window (e.g. `jetfish --single-instance -e htop` while an
-/// instance runs, or the desktop `new-window` action).
+/// The data forwarded to a running instance when a later invocation asks it to
+/// open a new window.
 #[derive(Debug, Clone, Default)]
 pub struct NewWindowRequest {
-    /// Command to run in the new window (program + args).
+    /// The command to run in the new window, program + args.
     pub command: Option<SmallVec<CompactString, 4>>,
-    /// Initial window title.
+    /// The initial window title.
     pub title: Option<CompactString>,
-    /// Initial window class/app-id.
+    /// The initial window class/app-id.
     pub class: Option<CompactString>,
-    /// Initial working directory.
+    /// The initial working directory.
     pub cwd: Option<PathBuf>,
-    /// Startup-notification token (populated on the receiving side).
+    /// The startup-notification token, populated on the receiving side.
     pub activation_token: Option<CompactString>,
 }
 
@@ -41,26 +41,23 @@ pub struct Ipc {
 }
 
 impl Ipc {
-    /// A disabled channel.
-    ///
-    /// Single-instance is off, so nothing is forwarded and nothing is served.
+    /// Returns a disabled channel.
+    #[must_use]
     pub fn disabled() -> Self {
         Self { listener: None }
     }
 
-    /// Resolve single-instance for `request`.
+    /// Resolves single-instance for `request`.
     ///
-    /// Returns `None` when the request was forwarded to a running instance.
-    ///
-    /// The caller should exit without building an app.
-    pub fn acquire(request: &NewWindowRequest) -> Option<Self> {
-        let Some(path) = socket_path() else {
+    /// Returns `None` when forwarded to a running instance; the caller should
+    /// exit.
+    #[must_use]
+    pub fn acquire(app: &str, request: &NewWindowRequest) -> Option<Self> {
+        let Some(path) = socket_path(app) else {
             return Some(Self { listener: None });
         };
         match acquire_socket(&path) {
-            SocketState::Server(listener) => Some(Self {
-                listener: Some(listener),
-            }),
+            SocketState::Server(listener) => Some(Self { listener: Some(listener) }),
             SocketState::Taken => {
                 let _ = send(&path, request);
                 None
@@ -68,9 +65,9 @@ impl Ipc {
         }
     }
 
-    /// Serve forwarded requests on a background thread, invoking
-    /// `on_new_window` for each decoded request. A no-op when single-instance
-    /// is unavailable.
+    /// Serves forwarded requests on a background thread, invoking
+    /// `on_new_window` for each decoded request. A no-op when
+    /// single-instance is unavailable.
     pub fn serve(self, on_new_window: impl FnMut(NewWindowRequest) + Send + 'static) {
         let Some(listener) = self.listener else {
             return;
@@ -87,25 +84,15 @@ enum SocketState {
     Taken,
 }
 
-/// Encode a [`NewWindowRequest`] as a nul-delimited payload after the
-/// `new-window` header. `argv` can't contain nul, so nul is unambiguous.
-///
-/// The startup-notification token is read from the forwarding invocation's
-/// env here, so the sender needs no plumbing.
+/// Encodes a [`NewWindowRequest`] as a nul-delimited payload after
+/// the `new-window` header: `argv` cannot contain nul.
 fn encode_request(req: &NewWindowRequest) -> Vec<u8> {
-    let token = std::env::var("XDG_ACTIVATION_TOKEN")
-        .or_else(|_| std::env::var("DESKTOP_STARTUP_ID"))
-        .ok()
-        .unwrap_or_default();
+    let token = activation_token().unwrap_or_default();
     let mut msg = NEW_WINDOW.to_vec();
     for field in [
-        req.title.as_deref().unwrap_or(""),
-        req.class.as_deref().unwrap_or(""),
-        req.cwd
-            .as_ref()
-            .map(|p| p.to_string_lossy())
-            .as_deref()
-            .unwrap_or(""),
+        req.title.as_deref().unwrap_or_default(),
+        req.class.as_deref().unwrap_or_default(),
+        req.cwd.as_ref().map(|p| p.to_string_lossy()).as_deref().unwrap_or_default(),
         token.as_str(),
     ] {
         msg.push(0);
@@ -120,8 +107,8 @@ fn encode_request(req: &NewWindowRequest) -> Vec<u8> {
     msg
 }
 
-/// Decode a payload produced by [`encode_request`]. A bare `new-window`
-/// message decodes to a default (no-op) request.
+/// Decodes a payload produced by [`encode_request`]. A bare `new-window`
+/// message decodes to a default, no-op request.
 fn decode_request(bytes: &[u8]) -> Option<NewWindowRequest> {
     let mut fields = bytes.split(|&b| b == 0);
     if fields.next()? != NEW_WINDOW {
@@ -136,66 +123,46 @@ fn decode_request(bytes: &[u8]) -> Option<NewWindowRequest> {
     let activation_token = opt();
     let command: SmallVec<CompactString, 4> = fields.map(compact).collect();
     let command = (!command.is_empty()).then_some(command);
-    Some(NewWindowRequest {
-        command,
-        title,
-        class,
-        cwd,
-        activation_token,
-    })
+    Some(NewWindowRequest { command, title, class, cwd, activation_token })
 }
 
-/// The active Hyprland workspace id, if Hyprland is reachable. The socket is
-/// keyed by workspace so a forwarded `new-window` opens on the workspace it
-/// was launched from: Hyprland ties new surfaces created by an existing
-/// process to that process's workspace, not the active one.
+/// Returns the active Hyprland workspace id, if reachable.
 fn active_workspace() -> Option<u32> {
-    let out = std::process::Command::new("hyprctl")
-        .args(["activeworkspace", "-j"])
-        .output()
-        .ok()?;
+    let out =
+        std::process::Command::new("hyprctl").args(["activeworkspace", "-j"]).output().ok()?;
     if !out.status.success() {
         return None;
     }
     let json = std::str::from_utf8(&out.stdout).ok()?;
-    json.split("\"id\":")
-        .nth(1)?
-        .split(',')
-        .next()?
-        .trim()
-        .parse()
-        .ok()
+    json.split("\"id\":").nth(1)?.split(',').next()?.trim().parse().ok()
 }
 
-/// The per-workspace socket path.
-///
-/// `$XDG_RUNTIME_DIR/jetfish-{ws}.sock` on Hyprland (falling back to the
-/// unkeyed `jetfish.sock` elsewhere), or `~/.local/state/jetfish/...` when
-/// `XDG_RUNTIME_DIR` is absent.
-fn socket_path() -> Option<PathBuf> {
+/// Returns the per-workspace socket path, `$XDG_RUNTIME_DIR/{app}-{ws}.sock`,
+/// the unkeyed `{app}.sock` elsewhere, or under `~/.local/state` if unset.
+fn socket_path(app: &str) -> Option<PathBuf> {
     let dir = if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") {
         PathBuf::from(dir)
     } else {
         let home = std::env::home_dir()?;
-        let dir = home.join(".local/state/jetfish");
+        let dir = home.join(".local/state").join(app);
         std::fs::create_dir_all(&dir).ok()?;
         dir
     };
     let name = match active_workspace() {
-        Some(ws) => format!("jetfish-{ws}.sock"),
-        None => "jetfish.sock".to_owned(),
+        Some(ws) => format!("{app}-{ws}.sock"),
+        None => format!("{app}.sock"),
     };
     Some(dir.join(name))
 }
 
-/// Try to become the single-instance server. A stale socket left by a crashed
-/// instance is removed before rebinding.
+/// Tries to become the single-instance server, removing a stale socket left
+/// by a crashed instance.
 fn acquire_socket(path: &Path) -> SocketState {
     // A connectable socket means a live instance already owns it.
     if UnixStream::connect(path).is_ok() {
         return SocketState::Taken;
     }
-    // Stale (or absent): clear and rebind. A lost race with another process
+    // Stale, or absent: clear and rebind. A lost race with another process
     // reads as `Taken`.
     let _ = std::fs::remove_file(path);
     match UnixListener::bind(path) {
@@ -204,8 +171,10 @@ fn acquire_socket(path: &Path) -> SocketState {
     }
 }
 
-/// Connect to a running instance and write `request` as a length-prefixed
-/// frame. Returns `true` when the message was delivered.
+/// Connects to a running instance and writes `request` as a length-prefixed
+/// frame.
+///
+/// Returns `true` when the message was delivered.
 fn send(path: &Path, request: &NewWindowRequest) -> bool {
     let Ok(mut stream) = UnixStream::connect(path) else {
         return false;
@@ -227,7 +196,7 @@ fn read_frame(stream: &mut UnixStream) -> std::io::Result<Vec<u8>> {
     Ok(buf)
 }
 
-/// Serve `listener` for the process lifetime, invoking `on_new_window` for
+/// Serves `listener` for the process lifetime, invoking `on_new_window` for
 /// each decoded `new-window` request.
 fn serve_loop(listener: UnixListener, mut on_new_window: impl FnMut(NewWindowRequest)) {
     for mut stream in listener.incoming().flatten() {

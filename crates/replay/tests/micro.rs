@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn micro_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "micro"),
+        &jetfish_replay::app_dir("micro"),
         "stdout",
         COLS,
         ROWS,

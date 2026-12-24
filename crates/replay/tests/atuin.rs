@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn atuin_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "atuin"),
+        &jetfish_replay::app_dir("atuin"),
         "stdout",
         COLS,
         ROWS,

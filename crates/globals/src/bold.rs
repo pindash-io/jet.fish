@@ -5,9 +5,7 @@
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
-/// `SGR 1` maps the 8 normal ANSI fg colors to their bright half, id + 8.
-///
-/// The xterm "bold-is-bright" convention. Disabled by default.
+/// `SGR 1` maps the normal ANSI fg to their bright half, id + 8.
 static BOLD_IS_BRIGHT: AtomicBool = AtomicBool::new(false);
 
 /// The bold-to-bright flag.
@@ -35,7 +33,7 @@ mod tests {
 
     use super::*;
 
-    /// A process-wide lock, so the tests serialize.
+    /// A process-wide lock.
     static LOCK: Mutex<()> = Mutex::new(());
 
     #[test]

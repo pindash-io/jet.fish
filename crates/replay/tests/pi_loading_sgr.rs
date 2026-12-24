@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Replays the pi loading-spinner SGR stream.
+//! Replays the pi loading-spinner `SGR` stream.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -16,17 +16,12 @@ fn read(path: &PathBuf) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Dump the visible viewport (last `rows` lines) + cursor, annotating cells
-/// whose SGR differs from the terminal default. Mirrors the alacritty replay
+/// Dump the visible viewport, last `rows` lines + cursor, annotating cells
+/// whose `SGR` differs from the terminal default. Mirrors the alacritty replay
 /// dump so the snapshot format stays uniform.
 fn dump(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "cursor {} {}",
-        screen.cursor_row(),
-        screen.cursor_col()
-    );
+    let _ = writeln!(out, "cursor {} {}", screen.cursor_row(), screen.cursor_col());
 
     let lines = &screen.lines;
     let start = lines.len().saturating_sub(rows);
@@ -36,7 +31,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
         let mut col = 0_usize;
         for cell in line.visible_cells(&screen.text, screen.offset) {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');
@@ -87,7 +82,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
 
 #[test]
 fn pi_loading_sgr() {
-    let dir = jetfish_replay::fixture_dir("apps", "pi/loading");
+    let dir = jetfish_replay::app_dir("pi/loading");
     let bytes = read(&dir.join("recording"));
 
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
@@ -104,8 +99,5 @@ fn pi_loading_sgr() {
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "pi loading SGR snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "pi loading SGR snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }

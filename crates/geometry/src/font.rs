@@ -4,8 +4,6 @@
 //! Resolved font metrics passed to shaping and rasterization.
 
 use compact_str::CompactString;
-#[cfg(feature = "serde")]
-use serde::Deserialize;
 
 /// The emoji presentation style.
 ///
@@ -13,7 +11,7 @@ use serde::Deserialize;
 ///
 /// [`font-variant-emoji`]: <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-emoji>
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum EmojiPresentationStyle {
     /// Color emoji.
@@ -34,7 +32,7 @@ pub enum EmojiPresentationStyle {
 /// assert_eq!(font.size, 14.0);
 /// ```
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Font {
     /// The base font size in logical pixels.
@@ -88,7 +86,7 @@ impl Default for Font {
 fn de_or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
-    T: Deserialize<'de> + Default,
+    T: serde::Deserialize<'de> + Default,
 {
     T::deserialize(deserializer).or_else(|_| Ok(T::default()))
 }

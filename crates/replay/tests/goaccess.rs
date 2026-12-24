@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn goaccess_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "goaccess"),
+        &jetfish_replay::app_dir("goaccess"),
         "stdout",
         COLS,
         ROWS,

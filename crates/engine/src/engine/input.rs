@@ -27,8 +27,6 @@ pub trait Input {
     fn report_focus(&mut self, _focused: bool) {}
 
     /// Sets whether this surface's cursor renders active.
-    ///
-    /// Distinct from [`Self::report_focus`], which never emits `DEC 1004`.
     fn set_activated(&mut self, _activated: bool) {}
 
     /// Shows the cursor. Resets the blink timer.

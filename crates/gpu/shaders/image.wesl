@@ -1,11 +1,16 @@
-// Image pipeline (Sixel / kitty / iTerm2)
-// Separate pipeline: images sample a dedicated RGBA8 texture and render 1:1
-// in device pixels, independent of the glyph atlas.
+// Copyright © Fangdun Tsai <fundon@pindash.io>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import super::common::{View, FragmentOutput};
-import super::common::{quad_corner, quad_ndc, packed_uv};
+// Image placement pipeline (Sixel, Kitty, and iTerm2 protocols).
+//
+// Kept separate from the glyph pipeline: placements sample standalone
+// RGBA8 textures at 1:1 device-pixel scale.
 
-@group(0) @binding(0) var<uniform> view: View;
+import super::common::{GlobalsUniform, ViewUniform, FragmentOutput};
+import super::common::{to_uv, local_to_clip, packed_uv};
+
+@group(0) @binding(0) var<uniform> globals: GlobalsUniform;
+@group(0) @binding(1) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var images: texture_2d<f32>;
 @group(1) @binding(1) var images_sampler: sampler;
 
@@ -13,8 +18,8 @@ struct VertexInput {
     @builtin(vertex_index) vertex_idx: u32,
     @location(0) pos: vec2f,
     @location(1) size: vec2f,
-    @location(2) uv_packed: u32, // u | (v << 14)
-    @location(3) uv_size_packed: u32, // w | (h << 16)
+    @location(2) uv_packed: u32,      // source x | (y << 14) in texels
+    @location(3) uv_size_packed: u32, // source w | (h << 16) in texels
 }
 
 struct VertexOutput {
@@ -24,8 +29,8 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
-    let corner = quad_corner(in.vertex_idx);
-    let ndc = quad_ndc(in.pos, in.size, corner, view);
+    var corner = to_uv(in.vertex_idx);
+    let position = local_to_clip(in.pos + corner * in.size, view.matrix, view.viewport.zw);
     let uv = packed_uv(
         in.uv_packed,
         in.uv_size_packed,
@@ -33,7 +38,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
         vec2f(textureDimensions(images)),
     );
 
-    return VertexOutput(vec4f(ndc, 0.0, 1.0), uv);
+    return VertexOutput(position, uv);
 }
 
 @fragment

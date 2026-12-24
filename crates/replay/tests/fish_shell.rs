@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn fish_shell_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "fish"),
+        &jetfish_replay::app_dir("fish"),
         "stdout",
         COLS,
         ROWS,

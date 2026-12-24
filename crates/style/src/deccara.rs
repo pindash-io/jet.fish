@@ -56,11 +56,7 @@ pub const fn rect_attr_mask(attrs: &[i32], set: bool) -> Option<(SgrFlags, SgrFl
         };
         mask = mask.union(flag);
         if set {
-            if on {
-                value = value.union(flag);
-            } else {
-                value = value.difference(flag);
-            }
+            value = if on { value.union(flag) } else { value.difference(flag) };
         }
         any = true;
     }

@@ -31,7 +31,9 @@ pub struct KittyMeta {
     pub src_size: UVec2,
     /// The pixel format, the `f=` key.
     ///
-    /// 24 = `RGB`, 32 = `RGBA`, 100 = `PNG`.
+    /// - `24` = `RGB`.
+    /// - `32` = `RGBA`.
+    /// - `100` = `PNG`.
     pub format: u8,
     /// The transmission medium, the `t=` key.
     ///
@@ -53,10 +55,8 @@ pub struct KittyMeta {
     /// The placement id, the `p=` key, unique per placement for
     /// acknowledgements and move/replace.
     pub placement_id: u32,
-    /// The cursor movement policy, the `C=` key.
-    ///
-    /// `false`, `C=1`, leaves the cursor. `true`, the default `C=0`, moves
-    /// right `c` / down `r-1` after placement.
+    /// The cursor movement policy, the `C=` key. `false`, `C=1`, leaves the
+    /// cursor; `true`, the default `C=0`, moves it.
     pub cursor_move: bool,
     /// The pixel offset within the starting cell, the uppercase `X=`/`Y=` keys.
     pub cell_offset: UVec2,

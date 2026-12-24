@@ -1,18 +1,30 @@
 [package]
 name = "jetfish_text"
-description = "Font discovery, glyph rasterization, glyph atlas."
+description = "Font, glyph raster, and the glyph atlas."
 keywords = ["font", "glyph", "text"]
 categories = ["graphics", "text-processing"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["std"]
+# Dictionary line breaking for CJK/Thai/Khmer/… (+ ~3 MB).
+complex_scripts = ["parley/complex-scripts"]
+# The host-bound surface: font discovery and the shared glyph atlas.
+# Disable for a `no_std` + `alloc` build of the glyph/font data types.
+std = ["dep:jetfish_globals"]
 
 [dependencies]
-log.workspace = true
+jetfish_geometry.workspace = true
+jetfish_globals = { workspace = true, optional = true }
 jetfish_primitive.workspace = true
 jetfish_protocol.workspace = true
-jetfish_geometry.workspace = true
 vtty_width.workspace = true
 
 glam.workspace = true
@@ -21,12 +33,12 @@ parley.workspace = true
 skrifa.workspace = true
 vello_cpu.workspace = true
 
-bytemuck.workspace = true
 fastrace.workspace = true
-png.workspace = true
+log.workspace = true
+
+bytemuck.workspace = true
 # 1.x — the vendored glifo's `GlyphCacheKey` still uses `SmallVec<[T; N]>`.
 smallvec = "1"
-rayon.workspace = true
 snafu.workspace = true
 
 [lints]

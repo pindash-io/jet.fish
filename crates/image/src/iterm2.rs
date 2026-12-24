@@ -28,11 +28,10 @@ pub struct Iterm2Image {
     pub width: Option<Resize>,
     /// The display height, the `height=` key, if any.
     pub height: Option<Resize>,
-    /// Whether to preserve the aspect ratio, `preserveAspectRatio=1`, the
-    /// default. `preserveAspectRatio=0` stretches.
+    /// Whether to preserve the aspect ratio.
     pub preserve_aspect_ratio: bool,
-    /// The `WezTerm` extension, `doNotMoveCursor=1`, leaves the cursor in place
-    /// for TUIs on the bottom row. Otherwise it moves right of the image.
+    /// The `WezTerm` extension, `doNotMoveCursor=1`, leaves the cursor in
+    /// place.
     pub do_not_move_cursor: bool,
     /// The decoded file bytes, base64 to `PNG`/raw.
     pub bytes: Vec<u8>,
@@ -53,8 +52,7 @@ pub enum Resize {
 
 /// Parses an `OSC 1337;File=...` body, the params after `1337`.
 ///
-/// `None` when not `inline=1`
-/// or the base64 is invalid.
+/// `None` when not `inline=1` or the base64 is invalid.
 #[must_use]
 pub fn parse_iterm2(body: &[&[u8]]) -> Option<Iterm2Image> {
     let (first, rest) = match body {
@@ -133,8 +131,7 @@ fn parse_resize(value: &[u8]) -> Option<Resize> {
     Some(resize)
 }
 
-/// Decodes an iTerm2 inline image payload to `(width, height, RGBA8)` with
-/// the configured backend, `simple` = `PNG`, else the `image` crate's features.
+/// Decodes an iTerm2 inline image payload to `(width, height, RGBA8)`.
 #[must_use]
 pub(crate) fn decode_iterm2(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     crate::decode_image(bytes)

@@ -11,6 +11,8 @@
 //!
 //! - `serde`, enabled by default, `config.toml` loading, `Config::load` and
 //!   the `Deserialize` impls.
+//! - `std`, enabled by default, the config path, file loading, and theme
+//!   resolution. Disable for a `no_std` build of the compiled constants.
 //!
 //! # Examples
 //!
@@ -30,14 +32,20 @@
 #![cfg_attr(not(test), warn(unused_crate_dependencies))]
 #![cfg_attr(target_pointer_width = "64", warn(clippy::trivially_copy_pass_by_ref))]
 #![warn(rustdoc::unescaped_backticks)]
+#![cfg_attr(not(feature = "std"), no_std)]
+extern crate alloc;
+
+#[cfg(feature = "std")]
 use std::path::PathBuf;
 
+#[cfg(feature = "std")]
 mod paths;
 mod theme;
 mod window;
 
 pub use jetfish_geometry::Font;
 pub use jetfish_protocol::Debounce;
+#[cfg(feature = "std")]
 pub use paths::{theme_dirs, user_themes_dir};
 pub use theme::ThemeConfig;
 pub use window::Window;
@@ -50,9 +58,6 @@ pub const POINT_TO_PX: f32 = cfg_select! {
     target_vendor = "apple" => 1.0,
     _ => 96.0 / 72.0,
 };
-
-/// The gamma-corrected blending factor passed to the glyph shader.
-pub const GAMMA: [f32; 4] = [0.5, 0.5, 0.5, 0.3];
 
 /// The user config.
 ///
@@ -79,6 +84,7 @@ impl Config {
     /// Returns the config path.
     ///
     /// `$JETFISH_CONFIG`, else `~/.config/jetfish/config.toml`.
+    #[cfg(feature = "std")]
     #[must_use]
     pub fn path() -> PathBuf {
         if let Ok(p) = std::env::var("JETFISH_CONFIG") {
@@ -88,10 +94,7 @@ impl Config {
     }
 
     /// Loads the config.
-    ///
-    /// Tolerates a missing file and reports a malformed one before falling
-    /// back to defaults.
-    #[cfg(feature = "serde")]
+    #[cfg(all(feature = "serde", feature = "std"))]
     #[must_use]
     pub fn load() -> Self {
         let path = Self::path();
@@ -102,8 +105,6 @@ impl Config {
     }
 
     /// Parses the config TOML tolerantly.
-    ///
-    /// Invalid sections/documents fall back to defaults.
     #[cfg(feature = "serde")]
     fn from_toml(text: &str) -> Self {
         let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
@@ -122,6 +123,7 @@ impl Config {
     }
 
     /// Resolves the theme from the named file + inline keys.
+    #[cfg(feature = "std")]
     #[must_use]
     pub fn resolve_theme(&self) -> jetfish_color::Theme {
         self.theme.resolve(&theme_dirs())
@@ -138,7 +140,7 @@ fn section<T: serde::de::DeserializeOwned + Default>(doc: &toml_edit::DocumentMu
         .unwrap_or_default()
 }
 
-#[cfg(all(test, feature = "serde"))]
+#[cfg(all(test, feature = "serde", feature = "std"))]
 mod tests {
     use super::*;
 

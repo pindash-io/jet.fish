@@ -1,11 +1,22 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Text layout integration built on Parley, providing the layout builders and
-//! the cell render passes that turn a layout into primitives.
+//! Parley layout builders, run collection, raster orchestration.
 //!
-//! Builds the per-line parley layouts and produces the cell backgrounds, glyph
-//! colors, and SGR decorations.
+//! Builds the per-line parley layouts, collects their cell-aware runs, and
+//! orchestrates glyph rasterization.
+//!
+//! # Examples
+//!
+//! [`ligature_pair`] reports whether two adjacent cells form a programming
+//! ligature:
+//!
+//! ```
+//! use jetfish_layout::ligature_pair;
+//!
+//! assert!(ligature_pair('=', '>'));
+//! assert!(!ligature_pair('a', 'b'));
+//! ```
 
 #![forbid(unsafe_code)]
 #![expect(
@@ -16,18 +27,27 @@
     clippy::cast_possible_wrap,
     reason = "Fixed-size coordinate and index casts are bounded by the grid or buffer they address"
 )]
+#![cfg_attr(not(test), warn(clippy::print_stdout, clippy::print_stderr))]
+#![cfg_attr(not(test), warn(unused_crate_dependencies))]
+#![cfg_attr(target_pointer_width = "64", warn(clippy::trivially_copy_pass_by_ref))]
+#![warn(rustdoc::unescaped_backticks)]
 mod build;
-mod cells;
+pub mod cache;
 mod collect;
 mod geometry;
+pub mod helpers;
+mod ligature;
 mod line_text;
 mod raster;
+pub mod shaping;
 
-pub use build::{build_line_layout, ligature_pair};
-pub use cells::{CellBgQuad, CellView};
+pub use build::build_line_layout;
+pub use cache::{LayoutCache, LayoutKey, LineGlyphs, LineShape};
 pub use collect::collect_glyph_runs;
 pub use geometry::{cells_for_extent, visible_range_for};
+pub use ligature::{extract_ligature_pairs, ligature_pair, register_ligature_pairs};
 pub use line_text::SpanMap;
 pub use raster::{
     prewarm_ascii_glyphs, rasterize_and_build_gpu_glyphs, rasterize_and_build_gpu_glyphs_into,
 };
+pub use shaping::{RenderScratch, ShapingState};

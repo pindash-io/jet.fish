@@ -10,15 +10,14 @@ use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
 fn fixture_names() -> Vec<String> {
-    let mut names: Vec<String> =
-        std::fs::read_dir(jetfish_replay::fixture_dir("conformance", "alacritty"))
-            .unwrap()
-            .filter_map(|e| e.ok())
-            // Each recording is a directory (`recording`, `size.json`, `snapshot.txt`);
-            // skip readme.md / license.
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
+    let mut names: Vec<String> = std::fs::read_dir(jetfish_replay::conformance_dir("alacritty"))
+        .unwrap()
+        .filter_map(|e| e.ok())
+        // Each recording is a directory, `recording`, `size.json`, `snapshot.txt`;
+        // skip readme.md / license.
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
@@ -27,16 +26,11 @@ fn read(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Dump the visible viewport (last `rows` lines) + cursor into a stable,
+/// Dump the visible viewport, last `rows` lines + cursor into a stable,
 /// diff-friendly string. Cells with non-default attributes are annotated.
 fn dump(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "cursor {} {}",
-        screen.cursor_row(),
-        screen.cursor_col()
-    );
+    let _ = writeln!(out, "cursor {} {}", screen.cursor_row(), screen.cursor_col());
 
     let lines = &screen.lines;
     let start = lines.len().saturating_sub(rows);
@@ -47,7 +41,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
         let cells = line.visible_cells(&screen.text, screen.offset);
         for cell in &cells {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             // Wide chars occupy `w` columns; the continuation reads as blank.
             // NUL blank placeholders read as spaces in the dump.
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
@@ -106,7 +100,7 @@ fn alacritty_recordings() {
 
     let mut failures = Vec::new();
     for name in &names {
-        let dir = jetfish_replay::fixture_dir("conformance", "alacritty").join(name);
+        let dir = jetfish_replay::conformance_dir("alacritty").join(name);
         let recording = read(&dir.join("recording"));
         let size: serde_json::Value =
             serde_json::from_slice(&read(&dir.join("size.json"))).unwrap();
@@ -127,9 +121,7 @@ fn alacritty_recordings() {
         }
         let expected = String::from_utf8(read(&snapshot_path)).unwrap();
         if got != expected {
-            failures.push(format!(
-                "{name}:\n--- expected ---\n{expected}--- got ---\n{got}"
-            ));
+            failures.push(format!("{name}:\n--- expected ---\n{expected}--- got ---\n{got}"));
         }
     }
 

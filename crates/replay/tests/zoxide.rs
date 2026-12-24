@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
-/// A small split pane.
+/// Small split pane.
 ///
 /// Narrow and short, so fzf's 45% height clamps to nearly the full pane and
 /// its partial overlay collides with the whole viewport.
@@ -26,7 +26,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
         let cells = line.visible_cells(&screen.text, screen.offset);
         for cell in &cells {
             let w = cell.width() as usize;
-            let attrs = cell.attrs(screen.styles.slice());
+            let attrs = cell.attrs(&screen.styles);
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');
@@ -77,7 +77,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
 
 #[test]
 fn zoxide_small_pane() {
-    let path = jetfish_replay::fixture_dir("apps", "zoxide").join("session.stdout");
+    let path = jetfish_replay::app_dir("zoxide").join("session.stdout");
     let bytes = std::fs::read(&path).unwrap();
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
     screen.set_rows(ROWS);
@@ -86,19 +86,16 @@ fn zoxide_small_pane() {
     screen.flush();
 
     let got = dump(&screen, ROWS);
-    let snapshot_path = jetfish_replay::fixture_dir("apps", "zoxide").join("session.snapshot");
+    let snapshot_path = jetfish_replay::app_dir("zoxide").join("session.snapshot");
     if std::env::var("UPDATE_SNAPSHOTS").is_ok() || !snapshot_path.exists() {
         std::fs::write(&snapshot_path, &got).unwrap();
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "zoxide session snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "zoxide session snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }
 
-/// The resize + TUI-exit repro.
+/// Resize + TUI-exit repro.
 ///
 /// A small pane grows before zi runs, then zi enters and exits. After exit
 /// the prompt must stay top-anchored: the old window-layer y-shift pushed the
@@ -106,18 +103,15 @@ fn zoxide_small_pane() {
 /// at `y_shift = 0`.
 #[test]
 fn zoxide_resize_then_exit_keeps_prompt_top_anchored() {
-    let path = jetfish_replay::fixture_dir("apps", "zoxide").join("session.stdout");
+    let path = jetfish_replay::app_dir("zoxide").join("session.stdout");
     let zi = std::fs::read(&path).unwrap();
 
-    // Small pane with a two-line fish prompt at the top (OSC 133 markers so
-    // the resize takes the prompt-anchored reflow path).
+    // Small pane with a two-line fish prompt at the top, `OSC 133` markers so the
+    // resize takes the prompt-anchored reflow path.
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
     screen.set_rows(ROWS);
     let mut parser = vtty::Parser::new();
-    parser.advance(
-        &mut screen,
-        b"\x1b]133;A\x1b\\~\r\n\xe2\x9d\xaf \x1b]133;B\x1b\\",
-    );
+    parser.advance(&mut screen, b"\x1b]133;A\x1b\\~\r\n\xe2\x9d\xaf \x1b]133;B\x1b\\");
 
     // Zoom to a big pane before the TUI runs.
     screen.set_rows(28);
@@ -127,15 +121,11 @@ fn zoxide_resize_then_exit_keeps_prompt_top_anchored() {
     screen.flush();
 
     let got = dump(&screen, 28);
-    let snapshot_path =
-        jetfish_replay::fixture_dir("apps", "zoxide").join("resize.session.snapshot");
+    let snapshot_path = jetfish_replay::app_dir("zoxide").join("resize.session.snapshot");
     if std::env::var("UPDATE_SNAPSHOTS").is_ok() || !snapshot_path.exists() {
         std::fs::write(&snapshot_path, &got).unwrap();
         return;
     }
     let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-    assert_eq!(
-        got, expected,
-        "zoxide resize session snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-    );
+    assert_eq!(got, expected, "zoxide resize session snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }

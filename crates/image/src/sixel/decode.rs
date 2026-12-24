@@ -109,8 +109,8 @@ struct RasterAttrs {
     height: u32,
 }
 
-/// Parses a leading `"Pan;Pad;Ph;Pv` raster attribute.  Returns the attributes
-/// and the consumed count, `, None, 0` when absent or malformed.
+/// Parses a leading `"Pan;Pad;Ph;Pv` raster attribute. Returns the attributes
+/// and the consumed count, `(None, 0)` when absent or malformed.
 fn parse_raster_attrs(data: &[u8]) -> (Option<RasterAttrs>, usize) {
     let Some(rest) = data.strip_prefix(b"\"") else {
         return (None, 0);
@@ -277,8 +277,10 @@ const fn parse_semicolon_num(data: &[u8]) -> Option<(u32, usize)> {
     }
 }
 
-/// Parses `;colorspace;c1;c2;c3` into `[r, g, b]` and the consumed count. The
-/// colorspace is `1` = `HLS`, hue, lightness, saturation, or `2` = `RGB`.
+/// Parses `;colorspace;c1;c2;c3` into `[r, g, b]` and the consumed count.
+///
+/// - `1` = `HLS`, hue, lightness, saturation.
+/// - `2` = `RGB`.
 fn parse_color(data: &[u8]) -> Option<([u8; 3], usize)> {
     let mut pos = 0;
     let (colorspace, c) = parse_semicolon_num(data)?;
@@ -309,7 +311,8 @@ fn hsl_to_rgb(hue: u32, light: u32, sat: u32) -> [u8; 3] {
     [r, g, b]
 }
 
-/// Scales a sixel color component. `..=100` is a percentage, above is clamped to `255`.
+/// Scales a sixel color component. `..=100` is a percentage, `101..=255` is
+/// the raw value, and above is clamped to 255.
 const fn scale(v: u32) -> u8 {
     match v {
         ..=100 => (v * 255 / 100) as u8,

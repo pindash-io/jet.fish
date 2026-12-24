@@ -1,11 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A tab.
+//! Tab.
 //!
 //! Surfaces laid out as splits.
 
 use glam::{Vec2, Vec4};
+use jetfish_geometry::RectExt;
 
 use crate::TerminalSurface;
 use crate::utils::rect::{pixel_rect, rect_contains, union_rect};
@@ -13,9 +14,9 @@ use crate::utils::rect::{pixel_rect, rect_contains, union_rect};
 /// The axis a split divides a surface along.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SplitDirection {
-    /// Side-by-side (left/right).
+    /// Side-by-side, left/right.
     Horizontal,
-    /// Stacked (top/bottom).
+    /// Stacked, top/bottom.
     Vertical,
 }
 
@@ -23,27 +24,21 @@ pub(crate) enum SplitDirection {
 pub(crate) struct Tab {
     /// The split panes.
     pub(crate) surfaces: Vec<TerminalSurface>,
-    /// The hovered surface (the scroll/wheel target).
+    /// The hovered surface, the scroll/wheel target.
     pub(crate) hovered: usize,
     /// The last-clicked surface.
-    ///
-    /// The base for split and close.
     pub(crate) focused: usize,
 }
 
 impl Tab {
-    /// A tab with one surface.
+    /// Creates a tab with one surface.
     pub(crate) fn new(surface: TerminalSurface) -> Self {
-        let mut tab = Self {
-            surfaces: vec![surface],
-            hovered: 0,
-            focused: 0,
-        };
+        let mut tab = Self { surfaces: vec![surface], hovered: 0, focused: 0 };
         tab.update_focus_flags();
         tab
     }
 
-    /// Splits the last-clicked (focused) surface. `before` inserts the new
+    /// Splits the last-clicked, focused surface. `before` inserts the new
     /// surface at the left/top, otherwise at the right/bottom.
     pub(crate) fn split(
         &mut self,
@@ -51,7 +46,10 @@ impl Tab {
         before: bool,
         mut surface: TerminalSurface,
     ) {
-        let [x, y, w, h] = self.surfaces[self.focused].rect.to_array();
+        let Some(focused_rect) = self.surfaces.get(self.focused).map(|s| s.rect) else {
+            return;
+        };
+        let [x, y, w, h] = focused_rect.to_array();
         let (first, second) = match dir {
             SplitDirection::Horizontal => {
                 let half = w * 0.5;
@@ -63,12 +61,11 @@ impl Tab {
             }
         };
         // `before` puts the new surface at the left/top, so it takes `first`.
-        let (focused_rect, new_rect, insert_at) = if before {
-            (second, first, self.focused)
-        } else {
-            (first, second, self.focused + 1)
-        };
-        self.surfaces[self.focused].rect = focused_rect;
+        let (focused_rect, new_rect, insert_at) =
+            if before { (second, first, self.focused) } else { (first, second, self.focused + 1) };
+        if let Some(f) = self.surfaces.get_mut(self.focused) {
+            f.rect = focused_rect;
+        }
         surface.rect = new_rect;
         self.surfaces.insert(insert_at, surface);
         self.focused = insert_at;
@@ -76,24 +73,23 @@ impl Tab {
         self.update_focus_flags();
     }
 
-    /// The surfaces' pixel rects within `win_rect`.
+    /// Returns the surfaces' pixel rects within `win_rect`.
     pub(crate) fn rects(&self, win_rect: Vec4) -> impl Iterator<Item = Vec4> + '_ {
-        self.surfaces
-            .iter()
-            .map(move |s| pixel_rect(s.rect, win_rect))
+        self.surfaces.iter().map(move |s| pixel_rect(s.rect, win_rect))
     }
 
-    /// Resize every surface to its pixel rect within `win_rect`.
+    /// Resizes every surface to its pixel rect within `win_rect`.
     pub(crate) fn relayout(&mut self, win_rect: Vec4) {
         for s in &mut self.surfaces {
+            if s.rect.size() == win_rect.size() {
+                continue;
+            }
             let r = pixel_rect(s.rect, win_rect);
             s.handle_resize(r.z as u32, r.w as u32);
         }
     }
 
-    /// Mark the split-base surface focused; blur the rest (hides their
-    /// scrollbars). The cursor follows the split base, not the hovered
-    /// surface: moving the mouse across panes must not switch the cursor.
+    /// Marks the split-base surface focused and blurs the rest.
     pub(crate) fn update_focus_flags(&mut self) {
         for (i, s) in self.surfaces.iter_mut().enumerate() {
             s.set_focused(i == self.focused);
@@ -101,14 +97,14 @@ impl Tab {
         }
     }
 
-    /// Refresh the hover flags without touching cursor focus.
+    /// Refreshes the hover flags.
     fn update_hover_flags(&mut self) {
         for (i, s) in self.surfaces.iter_mut().enumerate() {
             s.set_hovered(i == self.hovered);
         }
     }
 
-    /// Blur every surface (the OS window lost focus).
+    /// Blurs every surface.
     pub(crate) fn blur_all(&mut self) {
         for s in &mut self.surfaces {
             s.set_focused(false);
@@ -116,8 +112,7 @@ impl Tab {
         }
     }
 
-    /// Route scroll to the surface under the mouse; cursor focus is
-    /// unchanged.
+    /// Routes scroll to the surface under the mouse.
     pub(crate) fn hover_at(&mut self, pos: Vec2, win_rect: Vec4) {
         let Some(hit) = self.rects(win_rect).position(|r| rect_contains(r, pos)) else {
             return;
@@ -126,7 +121,7 @@ impl Tab {
         self.update_hover_flags();
     }
 
-    /// Click focus: make the clicked surface both active and the split base.
+    /// Makes the clicked surface both active and the split base.
     pub(crate) fn focus_clicked(&mut self, pos: Vec2, win_rect: Vec4) {
         let Some(hit) = self.rects(win_rect).position(|r| rect_contains(r, pos)) else {
             return;
@@ -136,13 +131,16 @@ impl Tab {
         self.update_focus_flags();
     }
 
-    /// Remove the focused surface; its sibling band absorbs the space.
-    /// Returns true when no surfaces remain (the tab should close).
+    /// Removes the focused surface.
+    ///
+    /// Returns `true` when no surfaces remain.
     pub(crate) fn close_active(&mut self) -> bool {
         if self.surfaces.len() <= 1 {
             return true;
         }
-        let closed = self.surfaces[self.focused].rect;
+        let Some(closed) = self.surfaces.get(self.focused).map(|s| s.rect) else {
+            return true;
+        };
         let idx = self.focused;
         self.surfaces.remove(idx);
 
@@ -155,11 +153,13 @@ impl Tab {
         let next = match band {
             Some(band) => {
                 absorb_band(&mut self.surfaces, &band, closed);
-                band[0]
+                band.first().copied().unwrap_or(0)
             }
             None => {
-                let target = idx.min(self.surfaces.len() - 1);
-                self.surfaces[target].rect = union_rect(self.surfaces[target].rect, closed);
+                let target = idx.min(self.surfaces.len().saturating_sub(1));
+                if let Some(t) = self.surfaces.get_mut(target) {
+                    t.rect = union_rect(t.rect, closed);
+                }
                 target
             }
         };
@@ -170,31 +170,37 @@ impl Tab {
     }
 }
 
-/// Uniformly scale the band from its old rect to the new one (`old ∪ closed`),
-/// handling nested splits of either axis.
+/// Scales the band from its old rect to the new one, `old union closed`.
 fn absorb_band(surfaces: &mut [TerminalSurface], band: &[usize], closed: Vec4) {
-    let mut old_band = surfaces[band[0]].rect;
-    for &i in &band[1..] {
-        old_band = union_rect(old_band, surfaces[i].rect);
+    let [first, rest @ ..] = band else {
+        return;
+    };
+    let Some(first_rect) = surfaces.get(*first).map(|s| s.rect) else {
+        return;
+    };
+    let mut old_band = first_rect;
+    for &i in rest {
+        if let Some(r) = surfaces.get(i).map(|s| s.rect) {
+            old_band = union_rect(old_band, r);
+        }
     }
     let new_band = union_rect(old_band, closed);
     for &i in band {
-        let r = surfaces[i].rect;
-        let nx = new_band.x + (r.x - old_band.x) / old_band.z * new_band.z;
-        let ny = new_band.y + (r.y - old_band.y) / old_band.w * new_band.w;
-        let nw = r.z / old_band.z * new_band.z;
-        let nh = r.w / old_band.w * new_band.w;
-        surfaces[i].rect = Vec4::new(nx, ny, nw, nh);
+        if let Some(s) = surfaces.get_mut(i) {
+            let r = s.rect;
+            let nx = new_band.x + (r.x - old_band.x) / old_band.z * new_band.z;
+            let ny = new_band.y + (r.y - old_band.y) / old_band.w * new_band.w;
+            let nw = r.z / old_band.z * new_band.z;
+            let nh = r.w / old_band.w * new_band.w;
+            s.rect = Vec4::new(nx, ny, nw, nh);
+        }
     }
 }
 
-/// Epsilon for float rect comparisons.
+/// The epsilon for float rect comparisons.
 const RECT_EPS: f32 = 0.001;
 
-/// The contiguous sibling band that absorbs `closed`. Candidates yield
-/// surfaces outward from the neighbour; the band extends while each shares
-/// the cross-axis extent, and is returned only when its main-axis size
-/// matches `closed`'s.
+/// Returns the contiguous sibling band that absorbs `closed`.
 fn sibling_band(
     surfaces: &[TerminalSurface],
     closed: Vec4,
@@ -203,33 +209,30 @@ fn sibling_band(
 ) -> Option<Vec<usize>> {
     let mut candidates = candidates;
     let first = candidates.next()?;
-    let rect = surfaces[first].rect;
+    let rect = surfaces.get(first)?.rect;
     let horizontal = shares_extent(rect, closed, true, eps);
     let vertical = shares_extent(rect, closed, false, eps);
     if !horizontal && !vertical {
         return None;
     }
     let mut band = vec![first];
-    band.extend(
-        candidates.take_while(|&i| shares_extent(surfaces[i].rect, closed, horizontal, eps)),
-    );
+    band.extend(candidates.take_while(|&i| {
+        surfaces.get(i).is_some_and(|s| shares_extent(s.rect, closed, horizontal, eps))
+    }));
 
-    let mut u = surfaces[band[0]].rect;
-    for &i in &band[1..] {
-        u = union_rect(u, surfaces[i].rect);
+    let [first, rest @ ..] = band.as_slice() else { return None };
+    let mut u = surfaces.get(*first)?.rect;
+    for &i in rest {
+        u = union_rect(u, surfaces.get(i)?.rect);
     }
     let closed_size = if horizontal { closed.z } else { closed.w };
     let band_size = if horizontal { u.z } else { u.w };
-    if (band_size - closed_size).abs() < eps {
-        Some(band)
-    } else {
-        None
-    }
+    if (band_size - closed_size).abs() < eps { Some(band) } else { None }
 }
 
-/// Whether `rect` shares `closed`'s cross-axis extent.
+/// Returns `true` if `rect` shares `closed`'s cross-axis extent.
 ///
-/// The y-range for a horizontal (side-by-side) band, the x-range for a
+/// The cross-axis is the y-range for a horizontal band and the x-range for a
 /// vertical one.
 fn shares_extent(rect: Vec4, closed: Vec4, horizontal: bool, eps: f32) -> bool {
     if horizontal {

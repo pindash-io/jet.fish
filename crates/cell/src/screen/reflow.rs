@@ -5,43 +5,34 @@
 //!
 //! Linewrapped-aware re-wrap on resize.
 
-use std::collections::VecDeque;
+use alloc::collections::VecDeque;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use jetfish_line::{Line, Materialized};
 use log::info;
 
-use super::{CellScreen, Flags};
-use super::{clamp_row, push_logical};
+use super::{CellScreen, Flags, clamp_row, push_logical};
 
 impl CellScreen {
-    /// Reflow wrapped lines to the new width (linewrapped-aware resize).
-    /// Rows whose content was split by autowrap are re-joined and re-split at
-    /// `new_cols`, and the cursor's *logical* position is preserved.
+    /// Reflows wrapped lines to the new width, preserving the cursor's
+    /// logical position.
     pub(crate) fn reflow(&mut self, new_cols: usize) {
         self.reflow_impl(new_cols, None);
     }
 
-    /// Reflow only the scrollback and leave the overlay rows untouched.
-    ///
-    /// A MAIN-screen sync TUI (fzf/zi) redraws its own box on SIGWINCH, so
-    /// re-wrapping its positioned rows would break them. The overlay is the
-    /// bottom ~45% (fzf's `--height=45%`), measured from the cursor up.
+    /// Reflows only the scrollback, leaving the overlay rows untouched.
     pub(crate) fn reflow_clip_viewport(&mut self, new_cols: usize) {
-        // The TUI's box top is one row above the cursor: fzf's erase does
-        // `CSI 1A` before `CSI J`, then prints the box border at that row.
-        // Clip from there so the border is never re-wrapped (the repeated
-        // `┌` dirty). Everything above re-wraps (the shell history).
+        // The box top is one row above the cursor, fzf erases with `CSI 1A`.
+        // Clip from there so the border never re-wraps; history above does.
         self.reflow_clip_from(new_cols, self.cursor.y.saturating_sub(1));
     }
 
-    /// Re-wrap everything above `clip_from` and leave `clip_from..` (the
-    /// app's live rows) untouched.
+    /// Re-wraps everything above `clip_from` and leaves `clip_from..`, the app's
+    /// live rows, untouched.
     pub(crate) fn reflow_clip_from(&mut self, new_cols: usize, clip_from: usize) {
         let dump = |i: usize| -> String {
-            self.lines
-                .get(i)
-                .map(|l| l.text(&self.text, self.offset))
-                .unwrap_or_default()
+            self.lines.get(i).map(|l| l.text(&self.text, self.offset)).unwrap_or_default()
         };
         let trunc = |s: &str| -> String { s.chars().take(30).collect() };
         info!(target: "resize",
@@ -57,10 +48,7 @@ impl CellScreen {
     fn reflow_impl(&mut self, new_cols: usize, clip_from: Option<usize>) {
         let old_lines = self.lines.len();
 
-        // Re-wrap the whole buffer (scrollback + viewport), like Foot/xterm:
-        // viewport-only re-wrapping pushed narrow rows into the scrollback that
-        // never re-joined on widen, and the drifted re-anchor made the shell's
-        // `CSI J` prompt redraw erase history.
+        // Re-wrap the whole buffer like Foot/xterm.
         let cursor_rel = self.cursor.y.min(self.lines.len());
         let mut total_cells = 0_usize;
         let mut col_offset = 0_usize;
@@ -80,31 +68,26 @@ impl CellScreen {
             self.cursor.x + col_offset + usize::from(self.scratch.contains(Flags::WRAP_PENDING)),
             log_row,
         );
-        // The prompt marker's logical row, computed from `prompt_start_row`
-        // itself (the number of non-wrapped rows before it). The marker is the
-        // anchor: the shell redraw keeps it fresh, and the reflow preserves
-        // it by logical row.
+        // The marker's logical row, from `prompt_start_row`; the reflow
+        // preserves it by logical row.
         let prompt_log_row = self.prompt_start_row.map(|r| {
-            self.lines
-                .iter()
-                .take(r.min(self.lines.len()))
-                .filter(|l| !l.wrapped())
-                .count()
+            self.lines.iter().take(r.min(self.lines.len())).filter(|l| !l.wrapped()).count()
         });
 
-        // Bottom-relative anchor: the input line stays a fixed distance from the
-        // viewport bottom, so preserve the rows below the cursor instead of
-        // counting logical rows from the top.
-        let viewport_start =
-            clip_from.unwrap_or_else(|| old_lines.saturating_sub(self.shared.grid.y.max(1)));
+        // The bottom-relative anchor keeps the input line a fixed distance
+        // from the viewport bottom, so preserve the rows below the cursor
+        // instead of counting logical rows from the top.
+        let viewport_start = match clip_from {
+            Some(clip) => clip,
+            None => old_lines.saturating_sub(self.shared.grid.y.max(1)),
+        };
         let cursor_rel_viewport = self.cursor.y.saturating_sub(viewport_start);
         let remaining_rows = (old_lines - viewport_start).saturating_sub(cursor_rel_viewport + 1);
 
-        let old = core::mem::take(&mut self.lines);
-        let mut old = old;
+        let mut old = core::mem::take(&mut self.lines);
         // A sync TUI's viewport rows are its own live overlay: split them off
         // so the re-wrap below only touches the scrollback, then re-append
-        // them unchanged (the rendering clips them to the new width).
+        // them unchanged, the rendering clips them to the new width.
         let viewport: VecDeque<Line> = if let Some(clip_from) = clip_from {
             old.split_off(clip_from)
         } else {
@@ -117,18 +100,16 @@ impl CellScreen {
         let styles = &mut state.styles;
         for line in old {
             let cells = line.visible_cells(arena, offset);
-            total_cells += cells.iter().map(|c| c.width() as usize).sum::<usize>();
+            total_cells += cells.width();
             logical.merge(cells);
             if line.wrapped() {
                 continue;
             }
-            // Trim the trailing blank padding (the EL/ED-erased gaps with
-            // the default background) before re-splitting: the reflow finds
-            // the last non-empty cell and never re-wraps the trailing
-            // blanks into extra blank rows.
+            // Trim trailing blank padding before re-splitting so blanks never
+            // re-wrap into extra rows.
             push_logical(&mut out, &mut logical, arena, offset, styles, new_cols);
         }
-        // A trailing soft-wrapped run (last row was `wrapped`) still holds
+        // A trailing soft-wrapped run, last row was `wrapped`, still holds
         // cells in `logical`; flush it. A non-wrapped last row was already
         // flushed in the loop, so an empty `logical` here means nothing to do.
         if !logical.is_empty() {
@@ -147,10 +128,8 @@ impl CellScreen {
             out_cells
         );
 
-        // Recompute the cursor. With a shell prompt (OSC 133) the input line
-        // is bottom-anchored, so use the bottom-relative anchor (keep
-        // `remaining_rows` rows below it). Without a prompt, fall back to the
-        // top-down logical-row walk (plain reflow / tests).
+        // Recompute the cursor: bottom-anchor with a prompt, else the
+        // logical-row walk.
         let (log_col, log_row) = cursor_log;
         let mut row = if self.prompt_start_row.is_some() {
             self.lines.len().saturating_sub(remaining_rows + 1)
@@ -163,13 +142,13 @@ impl CellScreen {
             row += 1;
         }
         self.cursor.y = clamp_row(row, self.last_line_index());
-        // Recomputed wrap: the cursor is one-past the edge when the unclamped
-        // logical column still lands at/beyond the row width.
+        // The recomputed wrap puts the cursor one-past the edge when the
+        // unclamped logical column still lands at/beyond the row width.
         self.scratch.set(Flags::WRAP_PENDING, col >= new_cols);
         self.cursor.x = col.min(new_cols.saturating_sub(1));
-        // Re-anchor the prompt marker through the reflow (the logical row ->
-        // the new visual row), so `clear_prompt_for_redraw` still blanks the
-        // current prompt instead of the stale old row range.
+        // Re-anchor the prompt marker through the reflow, the logical row -> the new
+        // visual row, so `clear_prompt_for_redraw` still blanks the current prompt
+        // instead of the stale old row range.
         let Some(log) = prompt_log_row else {
             return;
         };

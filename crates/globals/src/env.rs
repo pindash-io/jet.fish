@@ -4,8 +4,6 @@
 //! Environment overrides for the runtime-tuning knobs.
 
 /// The cap on an explicit thread-count override.
-///
-/// A bogus `JETFISH_*_THREADS` value can't spawn thousands of threads.
 pub const MAX_THREAD_OVERRIDE: usize = 64;
 
 /// Parses an unsigned environment override, `None` when unset or invalid.

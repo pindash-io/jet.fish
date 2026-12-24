@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Probe: does the curly-underline SGR (`4:3` + `58:2::…`) corrupt the
-//! colors of the following cells?
+//! Probe: whether the curly-underline `SGR`, `4:3` + `58:2::...` corrupts the
+//! colors of the following cells.
 //!
 //! Run: `cargo run -p jetfish_cell --example curly`
 

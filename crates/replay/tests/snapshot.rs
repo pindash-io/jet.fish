@@ -14,9 +14,7 @@ use std::path::{Path, PathBuf};
 use jetfish_replay::{Chunk, draw, generate, replay};
 
 fn snapshot_path(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/snapshots")
-        .join(format!("{name}.snap"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.snap"))
 }
 
 #[test]

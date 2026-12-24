@@ -6,17 +6,17 @@
 use alloc::string::String;
 use alloc::vec;
 
-use compact_str::{CompactString, ToCompactString, format_compact};
+use compact_str::CompactString;
 use jetfish_protocol::percent_decode;
 use smallvec::SmallVec;
-use vtty::Event;
+use vtty::{Event, format_num, format_seq};
 
 use super::codec::{EncodeSeq, Encoded};
 
 /// A parsed `OSC 133` shell-integration marker.
 ///
 /// Holds the action byte, `A`/`B`/`C`/`D`, the optional `aid=` prompt id, and
-/// the positional exit code, iTerm2's `OSC 133;D;<code>` shape.
+/// the positional exit code.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShellPrompt {
     /// The action byte, `A`, `B`, `C`, `D`, ....
@@ -35,13 +35,13 @@ impl EncodeSeq for ShellPrompt {
         params.push(b"133".to_vec());
         params.push(vec![self.action]);
         if let Some(aid) = &self.aid {
-            params.push(format_compact!("aid={aid}").into());
+            params.push(format_seq!("aid=", aid.as_str()).into());
         }
         if let Some(cmdline) = &self.cmdline {
-            params.push(format_compact!("cmdline_url={cmdline}").into());
+            params.push(format_seq!("cmdline_url=", cmdline.as_str()).into());
         }
         if let Some(code) = self.exit_code {
-            params.push(code.to_compact_string().into());
+            params.push(format_num!(code).into());
         }
         let mut out = Encoded::new();
         Event::OscDispatch { params, bell_terminated: false }.write_bytes(&mut out);

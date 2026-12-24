@@ -5,14 +5,19 @@
 
 use std::fmt::Write as _;
 
-use jetfish_cell::CellScreen;
+use jetfish_cell::{CellScreen, TerminalInfo};
 use jetfish_geometry::Grid;
 use jetfish_shell::TermInput;
 
 const COLS: usize = 80;
 const ROWS: usize = 24;
 
-/// The fixtures this suite covers (one directory per research target).
+/// The pinned identity for the `XTVERSION`/`XTGETTCAP` replies. The real
+/// default embeds `CARGO_PKG_VERSION`, which would churn every snapshot on
+/// each release.
+const IDENTITY: TerminalInfo = TerminalInfo::new("jetfish", "0.0.0", "test");
+
+/// Fixtures this suite covers, one directory per research target.
 const FIXTURES: &[&str] = &[
     "bandwhich",
     "bottom",
@@ -45,7 +50,7 @@ fn dump(screen: &mut CellScreen) -> String {
         screen.keyboard_flags(),
         screen.in_band_resize(),
     );
-    // Host replies the queries produced (escaped, in order)
+    // Host replies the queries produced, escaped, in order
     jetfish_replay::dump_reply(&mut out, screen);
     out
 }
@@ -53,11 +58,11 @@ fn dump(screen: &mut CellScreen) -> String {
 #[test]
 fn tui_protocol() {
     for name in FIXTURES {
-        let dir = jetfish_replay::fixture_dir("apps", name);
+        let dir = jetfish_replay::app_dir(name);
         let path = dir.join("protocol.stdout");
         let bytes = std::fs::read(&path).unwrap();
 
-        let mut screen = CellScreen::new(Grid::new(COLS, 0));
+        let mut screen = CellScreen::with_info(Grid::new(COLS, 0), IDENTITY);
         screen.set_rows(ROWS);
         screen.set_cell_size(9, 18);
         let mut parser = vtty::Parser::new();
@@ -71,9 +76,6 @@ fn tui_protocol() {
             continue;
         }
         let expected = std::fs::read_to_string(&snapshot_path).unwrap();
-        assert_eq!(
-            got, expected,
-            "{name} protocol snapshot diverged (run UPDATE_SNAPSHOTS=1)"
-        );
+        assert_eq!(got, expected, "{name} protocol snapshot diverged (run UPDATE_SNAPSHOTS=1)");
     }
 }

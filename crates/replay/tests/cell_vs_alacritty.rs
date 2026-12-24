@@ -3,22 +3,15 @@
 
 //! Diffs the cell screen against alacritty on the pending divergence seeds.
 
-#![allow(
-    clippy::cast_possible_truncation,
-    reason = "grid sizes fit the cell types"
-)]
-//! Cell-screen vs alacritty differential.
-//!
-//! Feed each pending divergence fixture to the jetfish cell screen and
-//! `alacritty_terminal::Term` (a modern reference terminal model), and report
-//! where they agree/differ.
-//!
-//! This is the "cell vs reference" disambiguation for the line-vs-cell fuzz
-//! backlog: alacritty handles wide/emoji/ZWJ/VS16 width the way a real
-//! terminal does, unlike the simpler `vt100` model (whose wrap behavior
-//! differs from both jetfish screens and produced noise).
-//!
-//! Run: `cargo test -p jetfish_replay --test cell_vs_alacritty -- --nocapture`.
+#![allow(clippy::cast_possible_truncation, reason = "grid sizes fit the cell types")]
+//! Cell-screen versus alacritty differential.  Feed each pending divergence fixture
+//! to the jetfish cell screen and `alacritty_terminal::Term`, a modern
+//! reference terminal model, and report where they agree/differ.  This is the
+//! "cell versus reference" disambiguation for the line-versus-cell fuzz backlog:
+//! alacritty handles wide/emoji/ZWJ/VS16 width the way a real terminal does,
+//! unlike the simpler `vt100` model, whose wrap behavior differs from both
+//! jetfish screens and produced noise.  Run: `cargo test -p jetfish_replay
+//! --test cell_vs_alacritty -- --nocapture`.
 #![allow(missing_docs, reason = "diagnostic differential, not public API")]
 
 use alacritty_terminal::Term;
@@ -28,7 +21,6 @@ use alacritty_terminal::term::Config;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::vte::ansi::Processor;
-
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
@@ -39,15 +31,12 @@ fn trim(s: &str) -> String {
     s.trim_end_matches([' ', '\0']).to_string()
 }
 
-/// The cell screen's viewport row text (trailing blanks trimmed).
+/// Cell screen's viewport row text, trailing blanks trimmed.
 fn cell_row_text(cell: &CellScreen, row: usize) -> String {
-    cell.lines
-        .get(row)
-        .map(|l| trim(&l.text(&cell.text, cell.offset)))
-        .unwrap_or_default()
+    cell.lines.get(row).map(|l| trim(&l.text(&cell.text, cell.offset))).unwrap_or_default()
 }
 
-/// alacritty's visible row text (trailing blanks trimmed), combining
+/// alacritty's visible row text, trailing blanks trimmed, combining
 /// zerowidth marks into the base cell.
 fn alacritty_row_text(term: &Term<VoidListener>, visible_row: usize) -> String {
     let grid = term.grid();
@@ -65,7 +54,7 @@ fn alacritty_row_text(term: &Term<VoidListener>, visible_row: usize) -> String {
             break;
         }
         // A wide char's continuation cell is a space with WIDE_CHAR_SPACER:
-        // skip it (the cell screen's `text()` also omits the continuation).
+        // skip it, the cell screen's `text()` also omits the continuation.
         if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
             continue;
         }
@@ -104,7 +93,7 @@ fn classify(bytes: &[u8]) -> (bool, String) {
 
 #[test]
 fn cell_vs_alacritty() {
-    let dir = jetfish_replay::fixture_dir("apps", "divergence");
+    let dir = jetfish_replay::app_dir("divergence");
     let mut pending: Vec<String> = std::fs::read_dir(&dir)
         .ok()
         .into_iter()
@@ -120,11 +109,7 @@ fn cell_vs_alacritty() {
         println!(
             "{name} ({}B): {}",
             bytes.len(),
-            if agree {
-                "cell MATCHES alacritty".into()
-            } else {
-                format!("cell DIFFERS: {notes}")
-            }
+            if agree { "cell MATCHES alacritty".into() } else { format!("cell DIFFERS: {notes}") }
         );
     }
 }

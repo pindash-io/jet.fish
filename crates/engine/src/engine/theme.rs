@@ -16,8 +16,6 @@ pub trait Theme {
     fn set_theme(&mut self, _theme: &jetfish_color::Theme) {}
 
     /// Returns the current default background color.
-    ///
-    /// The viewport clear color, as `[r,g,b,a]`.
     fn default_bg(&self) -> Rgba {
         [0.0, 0.0, 0.0, 1.0]
     }

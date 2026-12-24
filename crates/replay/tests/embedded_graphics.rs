@@ -9,7 +9,7 @@ const ROWS: usize = 30;
 #[test]
 fn embedded_graphics_output() {
     let failures = jetfish_replay::snapshot_suite(
-        &jetfish_replay::fixture_dir("apps", "embedded-graphics-terminal"),
+        &jetfish_replay::app_dir("embedded-graphics-terminal"),
         "stdout",
         COLS,
         ROWS,

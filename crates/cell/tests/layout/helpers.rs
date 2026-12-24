@@ -1,67 +1,119 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Render-path tests for the cell terminal (layout, cursor, glyph rasterization).
+//! Render-path tests for the cell terminal, layout, cursor, glyph rasterization.
 
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
 use glam::U16Vec2;
-use rayon::iter::ParallelIterator;
-
 use jetfish_cell::CellScreen;
 use jetfish_color::Palette;
-use jetfish_engine::{CellPoint, Geometry, Input, Lifecycle, Rendering, Selection};
+use jetfish_engine::{
+    CellPoint, Display, Geometry, GlyphBatch, Host, Input, Lifecycle, Rendering, Selection,
+    SelectionState, Theme,
+};
 use jetfish_geometry::Grid;
 use jetfish_primitive::{GlyphPrimitive, PathPrimitive, PathShape, Primitive};
-use jetfish_protocol::{HashMap, Spans};
+use jetfish_protocol::{HashMap, HashSet, Spans};
 use jetfish_runtime::Term;
-use jetfish_term::{CellTerm, CellTermExtend, PollSignals};
 use jetfish_term::{
-    block_cursor_outline, cell_bg_rect, cell_decoration_quads, cell_spans, shape_hash,
+    CellTerm, CellTermExt, PointerState, PollSignals, ResizeState, ScrollbackState, ShapingState,
+    ViewState, block_cursor_outline, cell_bg_rect, cell_decoration_quads, cell_spans, shape_hash,
 };
-use jetfish_text::FontManager;
-use jetfish_text::Raster;
+use jetfish_text::{FontManager, Raster};
+use rayon::iter::ParallelIterator;
 use vtty::{ColorId, CursorStyle, SgrFlags, UnderlineStyle};
 
-/// Serializes the tests that touch the process-wide shared glyph atlas
-/// (`Raster::shared()` / `rasterize_and_build_gpu_glyphs`): they would
+/// Serializes the tests that touch the process-wide shared glyph atlas,
+/// `Raster::shared()` or `rasterize_and_build_gpu_glyphs`: they would
 /// otherwise race on the global raster queue / atlas state.
 pub(super) static ATLAS_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-/// Load the test font and measure its cell metrics (`None` when the font
-/// isn't installed: the test returns early).
-/// The vendored Lilex Nerd Font Mono subset.
+/// Acquires [`ATLAS_TEST_LOCK`] for the test's scope and drains the shared
+/// raster queue when the guard drops, so a test that enqueued glyph runs and
+/// then returned early still flushes them before the next test starts. The
+/// lock serializes access. The drop drain keeps the queue empty across tests.
+#[must_use]
+pub(super) fn atlas_guard()
+-> std::mem::DropGuard<std::sync::MutexGuard<'static, ()>, fn(std::sync::MutexGuard<'static, ()>)> {
+    let guard = ATLAS_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::DropGuard::new(guard, |_guard| {
+        let _ = Raster::shared().drain(1);
+    })
+}
+
+/// Registers `family` from the system fonts into the shared collection once,
+/// returning `false` when the family isn't installed. Idempotent: re-registering
+/// the same blob per test raced the shared fontique collection against
+/// concurrent shaping, and the duplicate entries made font resolution
+/// non-deterministic, flaky glyph-shape assertions.
+pub(super) fn register_font(family: &str) -> bool {
+    static REGISTERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    let registered = REGISTERED.get_or_init(|| Mutex::new(HashSet::default()));
+    let mut registered = registered.lock().unwrap();
+    if registered.contains(family) {
+        return true;
+    }
+    let Some(blob) = FontManager::font_data(family) else {
+        return false;
+    };
+    FontManager::shared().context().collection.register_fonts(blob, None);
+    registered.insert(family.to_string());
+    true
+}
+
+/// Loads the test font and measures its cell metrics, `None` when the font
+/// isn't installed: the test returns early. Vendored Lilex Nerd Font Mono
+/// subset.
 pub(super) const TEST_FONT: &[u8] =
     include_bytes!("../../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
 
 pub(super) const TEST_FAMILY: &str = "Lilex Nerd Font Mono";
 
-/// Whether `p` is an outline (alpha-mask) glyph.
+/// Returns `true` if `p` is an outline, alpha-mask glyph.
 pub(super) fn is_outline(p: &Primitive) -> bool {
     p.glyph().is_some_and(GlyphPrimitive::is_outline)
 }
 
-/// Whether `p` is a color or bitmap glyph.
+/// Collects the outline glyphs' `, cell_col, pos.x, size.x` in cell-column
+/// order. The raster batches glyphs by atlas page, whose LRU slot order is non-
+/// deterministic across tests, and between the plain and highlighted runs
+/// inside one test, so shape comparisons must not depend on it.
+pub(super) fn outline_shapes(glyphs: &[Primitive]) -> Vec<(u32, f32, f32)> {
+    let mut shapes: Vec<(u32, f32, f32)> = glyphs
+        .iter()
+        .filter_map(|p| p.glyph())
+        .filter(|g| g.is_outline())
+        .map(|g| (g.cell_col, g.pos.x, g.size.x))
+        .collect();
+    shapes.sort_by_key(|(col, x, w)| (*col, x.to_bits(), w.to_bits()));
+    shapes
+}
+
+/// Returns `true` if `p` is a color or bitmap glyph.
 pub(super) fn is_color_glyph(p: &Primitive) -> bool {
     p.glyph().is_some_and(|g| !g.is_outline())
 }
 
-/// Whether `p` is a solid rect.
+/// Returns `true` if `p` is a solid rect.
 pub(super) fn is_solid(p: &Primitive) -> bool {
     p.path().is_some_and(|p| p.shape == PathShape::Solid)
 }
 
-/// The glyph payload, for the assertions that read glyph fields.
+/// Returns the glyph payload, for the assertions that read glyph fields.
+#[track_caller]
 pub(super) fn glyph(p: &Primitive) -> &GlyphPrimitive {
     p.glyph().expect("primitive is a glyph")
 }
 
-/// The shape payload, for the assertions that read rect fields.
+/// Returns the shape payload, for the assertions that read rect fields.
+#[track_caller]
 pub(super) fn path(p: &Primitive) -> &PathPrimitive {
     p.path().expect("primitive is a path shape")
 }
 
+/// Returns the test font's cell metrics, `cw`, `cell_h`.
 pub(super) fn test_font() -> Option<(f32, f32)> {
     let bytes = TEST_FONT;
     let fs = 14.0_f32 * 2.0;
@@ -70,18 +122,32 @@ pub(super) fn test_font() -> Option<(f32, f32)> {
     Some((cw, cell_h))
 }
 
-/// A fresh font context with the vendored test mono registered.
+/// Creates a fresh font context with the vendored test mono registered.
 pub(super) fn test_font_context() -> parley::FontContext {
     let font_manager = FontManager::shared();
     let mut fc = font_manager.context();
-    fc.collection
-        .register_fonts(TEST_FONT.to_vec().into(), None);
+    fc.collection.register_fonts(TEST_FONT.to_vec().into(), None);
     fc
+}
+
+/// A fresh `ShapingState` with the vendored test font registered.
+pub(super) fn test_shaping() -> ShapingState {
+    ShapingState::new(
+        Raster::shared().resources(),
+        test_font_context(),
+        Raster::shared().layout_context(),
+        jetfish_geometry::Font {
+            size: 14.0,
+            scale_factor: 2.0,
+            family: Some(TEST_FAMILY.into()),
+            ..Default::default()
+        },
+    )
 }
 
 /// Builds a `CellTerm` on a fresh test state.
 ///
-/// The shared terminal font / layout / atlas resources, a null PTY, no
+/// Shared terminal font / layout / atlas resources, a null PTY, no
 /// scrollback.
 pub(super) fn test_term(
     mut state: CellScreen,
@@ -97,7 +163,7 @@ pub(super) fn test_term(
         state.set_rows(grid.y as usize);
     }
     let (_tx, rx) = mpsc::channel();
-    let term = Term::<_, CellTermExtend> {
+    let term = Term::<_, CellTermExt> {
         id: 0,
         state,
         parser: vtty::Parser::new(),
@@ -108,57 +174,43 @@ pub(super) fn test_term(
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
-        extend: CellTermExtend {
-            font_context: test_font_context(),
-            layout_cx: Raster::shared().layout_context(),
-            resources: Raster::shared().resources(),
-            font: jetfish_geometry::Font {
-                size: 14.0,
-                scale_factor: 2.0,
-                family: Some(TEST_FAMILY.into()),
-                ..Default::default()
+        ext: CellTermExt {
+            shaping: test_shaping(),
+            scrollback: ScrollbackState {
+                archive: jetfish_term::ScrollbackArchive {
+                    db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
+                    line_count: 0,
+                    disk_limit: i64::MAX,
+                },
+                limit: 5_000,
             },
-            layout_gen: 0,
-            first_call: false,
-            pending_raster: false,
-            last_atlas_gen: Raster::shared().generation(),
-            last_relayout: std::time::Instant::now(),
-            layout_cache: [None, None, None, None, None, None, None, None],
-            line_layouts: HashMap::default(),
-            line_glyphs: HashMap::default(),
-            archive: jetfish_term::ScrollbackArchive {
-                db: Some(jetfish_scrollback::ScrollbackLog::open_unique().unwrap()),
-                line_count: 0,
-                disk_limit: i64::MAX,
+            view: ViewState { start: 0, activated: focused },
+            pointer: PointerState {
+                hyperlink: None,
+                abs_line: 0,
+                col: 0,
+                selection: jetfish_term::SelectionState::default(),
             },
-            scrollback_limit: 5_000,
-            view_start: 0,
-            activated: focused,
-            hover_hyperlink: None,
-            hover_abs_line: 0,
-            hover_col: 0,
-            selection: jetfish_term::SelectionState::default(),
-            prev_glyph_count: 0,
-            last_winsize: None,
-            pending_winsize: None,
-            saw_sync: false,
-            signals: PollSignals::empty(),
-            post_tui: false,
-            frame_armed_at: None,
+            resize: ResizeState {
+                last_winsize: None,
+                pending_winsize: None,
+                saw_sync: false,
+                signals: PollSignals::empty(),
+                post_tui: false,
+                frame_armed_at: None,
+            },
         },
     };
     CellTerm(term)
 }
 
-/// Rasterize a test line (`cell_spans` → parley layout → atlas) and
-/// return the resolved glyphs + the measured cell width.
+/// Rasterizes a test line, `cell_spans`: parley layout: atlas, and returns
+/// the resolved glyphs plus the measured cell width.
 pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>, f32) {
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context
-        .collection
-        .register_fonts(TEST_FONT.to_vec().into(), None);
+    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();
@@ -185,10 +237,7 @@ pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>,
         true,
     );
     layout.break_all_lines(Some(400.0));
-    layout.set_alignment(
-        parley::Alignment::Start,
-        parley::AlignmentOptions::default(),
-    );
+    layout.set_alignment(parley::Alignment::Start, parley::AlignmentOptions::default());
     let cell_w = FontManager::monospace_advance(bytes, 14.0 * 2.0).ceil();
     let res = Raster::shared().resources();
     let _ = jetfish_layout::rasterize_and_build_gpu_glyphs(
@@ -200,7 +249,7 @@ pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>,
         cell_w,
         text,
     );
-    let _ = Raster::shared().drain();
+    let _ = Raster::shared().drain(1);
     let (glyphs, _) = jetfish_layout::rasterize_and_build_gpu_glyphs(
         &layout,
         &res,
@@ -214,18 +263,31 @@ pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>,
     (glyphs, cell_w)
 }
 
-/// Warm the atlas (the first layout enqueues missing glyphs), drain the
-/// raster queue, then re-layout and return the resolved glyphs: the
+/// Warms the atlas, the first layout enqueues missing glyphs, drains the
+/// raster queue, then re-layouts and returns the resolved glyphs: the
 /// two-pass warm-up every render test needs.
 pub(super) fn layout_glyphs(ct: &mut CellTerm, width: f32) -> Arc<Vec<Primitive>> {
     let _ = ct.layout(width, 0.0, 1000.0).unwrap();
-    let _ = Raster::shared().drain();
-    ct.layout(width, 0.0, 1000.0).unwrap().0
+    let _ = Raster::shared().drain(1);
+    ct.layout(width, 0.0, 1000.0).unwrap().glyphs
 }
 
-/// Builds the layout for `bytes` and return `(cell_w, glyphs)` where
-/// `glyphs` is `(glyph_id, snapped_x, cells)`.
-/// Type `input` into a fresh 20×1 test screen and flush it.
+/// Asserts `glyphs` match `baseline` one glyph at a time, so a divergence
+/// reports the exact cell and glyph that moved.
+pub(super) fn assert_glyphs_match(
+    baseline: &[(u32, f32, f32)],
+    glyphs: &[(u32, f32, f32)],
+    ctx: &str,
+) {
+    assert_eq!(glyphs.len(), baseline.len(), "{ctx}: glyph count changed");
+    for (i, (a, b)) in baseline.iter().zip(glyphs).enumerate() {
+        if a.0 != b.0 || a.1.to_bits() != b.1.to_bits() || a.2.to_bits() != b.2.to_bits() {
+            panic!("{ctx}: glyph {i} changed {a:?} -> {b:?}");
+        }
+    }
+}
+
+/// Types `input` into a fresh `20x1` test screen and flushes it.
 pub(super) fn type_test_screen(input: &[u8]) -> CellScreen {
     let mut screen = CellScreen::new(Grid::new(20, 0));
     screen.set_rows(1);
@@ -235,7 +297,7 @@ pub(super) fn type_test_screen(input: &[u8]) -> CellScreen {
     screen
 }
 
-/// Type `input` into a 1-row test screen and return its `cell_spans`
+/// Types `input` into a 1-row test screen and returns its `cell_spans`
 /// text + spans.
 pub(super) fn type_cell_spans(input: &[u8]) -> (String, Spans) {
     let screen = type_test_screen(input);
@@ -249,9 +311,7 @@ pub(super) fn collect_mark_glyphs(bytes: &[u8]) -> (f32, Vec<(u32, f32, u8)>) {
     let font_bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context
-        .collection
-        .register_fonts(TEST_FONT.to_vec().into(), None);
+    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();
@@ -278,37 +338,23 @@ pub(super) fn collect_mark_glyphs(bytes: &[u8]) -> (f32, Vec<(u32, f32, u8)>) {
         true,
     );
     layout.break_all_lines(Some(400.0));
-    layout.set_alignment(
-        parley::Alignment::Start,
-        parley::AlignmentOptions::default(),
-    );
+    layout.set_alignment(parley::Alignment::Start, parley::AlignmentOptions::default());
     let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
     let runs = jetfish_layout::collect_glyph_runs(&layout, f32::MIN, f32::MAX, cell_w, &text)
         .collect::<Vec<_>>()
         .into_iter()
         .filter_map(Result::ok)
         .collect::<Vec<_>>();
-    let glyphs = runs
-        .iter()
-        .flat_map(|r| r.glyphs())
-        .map(|g| (g.id, g.pos.x, g.cells))
-        .collect();
+    let glyphs = runs.iter().flat_map(|r| r.glyphs()).map(|g| (g.id, g.pos.x, g.cells)).collect();
     (cell_w, glyphs)
 }
 
-/// Builds the Mask quads for a one-line input, returning
-/// `(cell_w, [(pos.x, pos.y), …])` in glyph order (base first, mark
-/// after). Goes through `build_runs_into` so the mark's quad y (the lift
-/// correction) is what the tests compare.
+/// Builds the Mask quads for a one-line input, returning `, cell_w, [, pos.x,
+/// pos.y, ...]` in glyph order, base first, mark after. Goes through
+/// `build_runs_into` so the mark's quad y, the lift correction, is what the
+/// tests compare.
 pub(super) fn build_mark_quads(bytes: &[u8]) -> (f32, Vec<(f32, f32)>) {
     let (text, spans) = type_cell_spans(bytes);
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
-    (
-        cell_w,
-        glyphs
-            .iter()
-            .filter(|g| is_outline(g))
-            .map(|g| (g.pos().x, g.pos().y))
-            .collect(),
-    )
+    (cell_w, glyphs.iter().filter(|g| is_outline(g)).map(|g| (g.pos().x, g.pos().y)).collect())
 }

@@ -43,11 +43,10 @@ pub trait Rendering {
     fn layout(&mut self, width: f32, viewport_top: f32, viewport_bottom: f32)
     -> Result<GlyphBatch>;
 
-    /// Sets the selection so the layout breaks ligatures at its edges.
+    /// Sets the selection.
     fn set_selection(&mut self, _selection: SelectionState) {}
 
-    /// Underlines `uri` while the Option key is held.  `None` clears it. Returns
-    /// `true` when the hovered link changed, queue a redraw.
+    /// Underlines `uri` while the Option key is held. `None` clears it.
     fn set_hover_link(&mut self, _uri: Option<&str>, _abs_line: usize, _col: usize) -> bool {
         false
     }
@@ -57,12 +56,10 @@ pub trait Rendering {
         None
     }
 
-    /// Sets the base font size. Invalidates the layout.
+    /// Sets the base font size.
     fn set_font_size(&mut self, size: f32);
 
     /// Sets the physical-to-logical pixel scale.
-    ///
-    /// The window scale factor. Invalidates the layout.
     fn set_scale_factor(&mut self, _scale: f32) {}
 
     /// Returns the base font size in logical pixels.
@@ -100,8 +97,7 @@ pub trait Rendering {
         false
     }
 
-    /// Marks the cursor-blink layout dirty after the host flipped the shared
-    /// phase.
+    /// Marks the cursor-blink layout dirty.
     ///
     /// Returns `true` to redraw.
     fn toggle_cursor_blink(&mut self) -> bool {

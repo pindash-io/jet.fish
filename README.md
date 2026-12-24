@@ -1,22 +1,48 @@
 <div align="center">
 
-<img src="assets/logo-dark.svg" alt="jet.fish: A native terminal for the long way home" width="168" height="168" />
+<img src="assets/logo-dark.svg" alt="jet.fish: A GPU-accelerated terminal emulator" width="168" height="168" />
 
 # jet.fish
 
-A native terminal for the long way home
-
-**See you Space Cowboy.**
+**The terminal for the long way home.**
 
 </div>
 
-## Crates
+## What is jet.fish?
 
-| crate | purpose |
-| --- | --- |
-| [`jetfish_protocol`](crates/jetfish_protocol) | screen-agnostic protocol primitives: cell-width model, SGR spans/attributes, grid geometry, palette |
+**jet.fish** is a GPU-accelerated terminal emulator built with Rust and `wgpu`, organized into three decoupled stages:
+
+- **Protocol I/O:** A `#![forbid(unsafe_code)]`, `no_std`-by-default DEC VT500 parser and input encoder with a zero-allocation hot path and runtime SIMD dispatch across x86, AArch64 NEON, and WebAssembly.
+- **Layout and Grid alignment:** Row shaping and wrapping with Unicode width alignment across wide CJK, emoji, and grapheme clusters.
+- **Glyph rasterization:** SIMD rasterization directly into paged glyph atlas slots before handing off to `wgpu` for rendering.
+
+## Tech Stack
+
+- [Fearless SIMD](https://crates.io/crates/fearless_simd) accelerates `vtty`'s parser, width tables, and image resizing.
+- [Glifo](https://crates.io/crates/glifo) owns the glyph atlas: pages, slot packing, and cache keys.
+- [ICU4X](https://crates.io/crates/icu_properties) provides the Unicode width and emoji tables for [vtty_width](https://crates.io/crates/vtty_width).
+- [Parley](https://crates.io/crates/parley) shapes and wraps each row.
+- [Skrifa](https://crates.io/crates/skrifa) reads font metrics, bitmap tables, and variation axes.
+- [Vello CPU](https://crates.io/crates/vello_cpu) rasterizes glyphs into Glifo atlas pages.
+- [vtty](https://crates.io/crates/vtty) parses the byte stream and encodes keys, mouse reports, and paste.
+
+## Features
+
+- **VT/xterm emulation** — scroll regions, margins, alt screen, `DEC 2026` synchronized output.
+- **Inline images** — Sixel, kitty graphics, iTerm2.
+- **Programming ligatures** — `liga`/`calt`, split at selection and `SGR` boundaries.
+- **Unicode** — wide CJK, emoji, grapheme clusters (`ICU4X` + `vtty_width`).
+- **Themes** — base16 and xterm-256 with a CIELAB-derived 6×6×6 cube.
+- **Windows, tabs, and splits** — multiple surfaces on one `wgpu` context.
+- **Shell integration** — `OSC 133` prompt/command markers, `OSC 7` working directory.
+- **OSC controls** — hyperlinks (`OSC 8`), clipboard (`OSC 52`), notifications (`OSC 9`/`99`/`777`).
+- **Input** — kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting.
 
 ## License
 
-Licensed under either of [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT)
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
 at your option.
