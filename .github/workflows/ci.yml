@@ -13,13 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install fontconfig-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev
+
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: rustfmt, clippy
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-rdme
+          tool: cargo-rdme,cargo-hack
 
       - name: Install cargo-rdme intralink toolchain
         run: cargo rdme install-rust-toolchain-for-intralinks
@@ -55,6 +60,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
+      - name: Check features
+        run: cargo hack check --workspace --each-feature
+
   test:
     strategy:
       fail-fast: false
@@ -63,6 +71,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install fontconfig-dev
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev
 
       - uses: dtolnay/rust-toolchain@nightly
 
