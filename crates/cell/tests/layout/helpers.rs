@@ -43,15 +43,21 @@ pub(super) fn atlas_guard()
     })
 }
 
+/// The process-wide registry of families already registered into the shared
+/// collection, so each blob is registered exactly once across the parallel
+/// tests.
+fn registered_fonts() -> &'static Mutex<HashSet<String>> {
+    static REGISTERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    REGISTERED.get_or_init(|| Mutex::new(HashSet::default()))
+}
+
 /// Registers `family` from the system fonts into the shared collection once,
 /// returning `false` when the family isn't installed. Idempotent: re-registering
 /// the same blob per test raced the shared fontique collection against
 /// concurrent shaping, and the duplicate entries made font resolution
 /// non-deterministic, flaky glyph-shape assertions.
 pub(super) fn register_font(family: &str) -> bool {
-    static REGISTERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    let registered = REGISTERED.get_or_init(|| Mutex::new(HashSet::default()));
-    let mut registered = registered.lock().unwrap();
+    let mut registered = registered_fonts().lock().unwrap();
     if registered.contains(family) {
         return true;
     }
@@ -70,6 +76,21 @@ pub(super) const TEST_FONT: &[u8] =
     include_bytes!("../../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
 
 pub(super) const TEST_FAMILY: &str = "Lilex Nerd Font Mono";
+
+/// Registers the vendored test font blob into the shared collection once.
+///
+/// Idempotent: re-registering the same blob per test duplicates the family in
+/// the shared fontique collection, making font resolution (and the fallback
+/// for glyphs the subset lacks, like `◌`) non-deterministic, flaky glyph-shape
+/// assertions.
+pub(super) fn register_test_font() {
+    let mut registered = registered_fonts().lock().unwrap();
+    if registered.contains(TEST_FAMILY) {
+        return;
+    }
+    FontManager::shared().context().collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    registered.insert(TEST_FAMILY.to_string());
+}
 
 /// Returns `true` if `p` is an outline, alpha-mask glyph.
 pub(super) fn is_outline(p: &Primitive) -> bool {
@@ -125,10 +146,8 @@ pub(super) fn test_font() -> Option<(f32, f32)> {
 
 /// Creates a fresh font context with the vendored test mono registered.
 pub(super) fn test_font_context() -> parley::FontContext {
-    let font_manager = FontManager::shared();
-    let mut fc = font_manager.context();
-    fc.collection.register_fonts(TEST_FONT.to_vec().into(), None);
-    fc
+    register_test_font();
+    FontManager::shared().context()
 }
 
 /// A fresh `ShapingState` with the vendored test font registered.
@@ -211,7 +230,7 @@ pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>,
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    register_test_font();
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();
@@ -312,7 +331,7 @@ pub(super) fn collect_mark_glyphs(bytes: &[u8]) -> (f32, Vec<(u32, f32, u8)>) {
     let font_bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    register_test_font();
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();

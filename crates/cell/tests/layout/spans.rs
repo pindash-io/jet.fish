@@ -78,7 +78,7 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
     for cursor_col in [None, Some(0), Some(1)] {
         let mut font_context = font_manager.context();
         let (text, spans, cursor) = cell_spans(&cells, &screen.styles, cursor_col, None);
-        font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+        register_test_font();
         let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
             parley::LayoutContext::new();
         let mut layout = parley::Layout::default();
@@ -165,7 +165,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    register_test_font();
     let mut layout_cx: parley::LayoutContext<jetfish_text::ColorBrush> =
         parley::LayoutContext::new();
     let mut layout = parley::Layout::default();

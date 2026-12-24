@@ -664,7 +664,7 @@ fn cursor_isolation_does_not_emit_notdef_for_box_drawing() {
     let font_bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    register_test_font();
     let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
     let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
 
@@ -722,7 +722,7 @@ fn cursor_move_build_into_reshape_does_not_emit_notdef() {
     let font_bytes = TEST_FONT;
     let font_manager = FontManager::shared();
     let mut font_context = font_manager.context();
-    font_context.collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    register_test_font();
     let cell_h = FontManager::measure_natural_line_height(Some(TEST_FAMILY), 14.0 * 2.0);
     let cell_w = FontManager::monospace_advance(font_bytes, 14.0 * 2.0).ceil();
     let font = jetfish_geometry::Font {
