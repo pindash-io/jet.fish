@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Winit [`ApplicationHandler`] implementation.
+//! Winit [`winit::application::ApplicationHandler`] implementation.
 
 use std::time::Instant;
 

@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dispatch shims from [`Perform`] to [`Apply`].
+//! Dispatch shims from [`vtty::Perform`] to [`Apply`].
 //!
 //! `CSI`/`ESC`/`OSC` are screen-agnostic. Print and `DCS` stay screen-specific.
 

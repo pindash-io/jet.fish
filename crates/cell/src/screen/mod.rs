@@ -478,7 +478,7 @@ pub(crate) fn cur_line_at(lines: &mut VecDeque<Line>, y: usize) -> &mut Line {
 }
 
 /// Coerces the line at `y` to the cell grid, [`cur_line_at`] then
-/// [`coerce_to_cells`].
+/// [`Line::coerce_to_cells`].
 pub(crate) fn coerce_cells<'a>(
     lines: &'a mut VecDeque<Line>,
     text: &[u8],

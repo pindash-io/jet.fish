@@ -392,7 +392,6 @@ impl SurfaceRender {
     /// Shrinks the vertex scratch with hysteresis, after [`SHRINK_FRAMES`]
     /// frames with the used length under half capacity.
     fn shrink_scratch_buffers(&mut self) {
-        const SHRINK_FRAMES: u32 = 16;
         let path = self.vertex_scratch.path_vertices.len();
         let glyph = self.vertex_scratch.glyph_vertices.len();
         let image = self.image_vertex_scratch.len();

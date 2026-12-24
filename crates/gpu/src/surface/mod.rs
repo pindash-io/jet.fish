@@ -22,6 +22,9 @@ use crate::pipeline::{
 use crate::scroll::{ScrollAnchor, YShift, compute_y_shift, snapped_grid_h};
 use crate::state::{GpuState, SharedAtlas};
 
+/// The consecutive small-scratch frames before `shrink_to_fit` runs.
+const SHRINK_FRAMES: u32 = 16;
+
 /// The per-surface renderer, holding the view background, the scroll state,
 /// and the vertex and selection buffers.
 pub struct SurfaceRender {
