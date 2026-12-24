@@ -83,6 +83,7 @@ jetfish_window = { path = "crates/window" }
 
 # VT
 vtty = { version = "0.3.0", features = ["simd_transcode"] }
+vtty_core = "0.3.0"
 vtty_simd = { version = "0.3.1", default-features = false }
 vtty_width = "0.3.0"
 
@@ -172,6 +173,7 @@ glifo = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_at
 parley = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux" }
 vello_cpu = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
 vtty = { git = "https://github.com/pindash-io/vtty.git" }
+vtty_core = { git = "https://github.com/pindash-io/vtty.git" }
 vtty_simd = { git = "https://github.com/pindash-io/vtty.git" }
 vtty_width = { git = "https://github.com/pindash-io/vtty.git" }
 

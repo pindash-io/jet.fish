@@ -479,9 +479,9 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "clipboard-win"
-version = "5.5.0"
+version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f"
+checksum = "6972a9d60fcd316c19fb3fd476a164a844692b6941f705552e4787a66217f44c"
 dependencies = [
  "error-code",
 ]
@@ -1030,7 +1030,7 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.6.0"
-source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#9f062a65c882b51a680389d6f8b1b3439876d3e6"
+source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#98096721b388a12622facd92f12decfc2e97f158"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
@@ -3967,7 +3967,7 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 [[package]]
 name = "vello_common"
 version = "0.5.0"
-source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#9f062a65c882b51a680389d6f8b1b3439876d3e6"
+source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#98096721b388a12622facd92f12decfc2e97f158"
 dependencies = [
  "bytemuck",
  "etagere",
@@ -3984,7 +3984,7 @@ dependencies = [
 [[package]]
 name = "vello_cpu"
 version = "0.5.0"
-source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#efacec552664e1a05689b9dba71d32a406adfcc7"
+source = "git+https://github.com/fundon/vello.git?branch=expose_glyph_atlas#98096721b388a12622facd92f12decfc2e97f158"
 dependencies = [
  "bytemuck",
  "fearless_simd",
@@ -4029,7 +4029,7 @@ dependencies = [
 [[package]]
 name = "vtty"
 version = "0.3.0"
-source = "git+https://github.com/pindash-io/vtty.git#fb1bcf270c8aea74ba5894c73a85ee119005ee71"
+source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f40718ee2aa351f800"
 dependencies = [
  "bitflags",
  "simdutf8",
@@ -4042,7 +4042,7 @@ dependencies = [
 [[package]]
 name = "vtty_core"
 version = "0.3.0"
-source = "git+https://github.com/pindash-io/vtty.git#fb1bcf270c8aea74ba5894c73a85ee119005ee71"
+source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f40718ee2aa351f800"
 dependencies = [
  "bitflags",
  "compact_str",
@@ -4053,7 +4053,7 @@ dependencies = [
 [[package]]
 name = "vtty_simd"
 version = "0.3.1"
-source = "git+https://github.com/pindash-io/vtty.git#fb1bcf270c8aea74ba5894c73a85ee119005ee71"
+source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f40718ee2aa351f800"
 dependencies = [
  "fearless_simd",
 ]
@@ -4061,7 +4061,7 @@ dependencies = [
 [[package]]
 name = "vtty_status"
 version = "0.3.0"
-source = "git+https://github.com/pindash-io/vtty.git#fb1bcf270c8aea74ba5894c73a85ee119005ee71"
+source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f40718ee2aa351f800"
 dependencies = [
  "bases",
  "compact_str",
@@ -4071,7 +4071,7 @@ dependencies = [
 [[package]]
 name = "vtty_width"
 version = "0.3.0"
-source = "git+https://github.com/pindash-io/vtty.git#fb1bcf270c8aea74ba5894c73a85ee119005ee71"
+source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f40718ee2aa351f800"
 dependencies = [
  "bitflags",
  "icu_normalizer",
