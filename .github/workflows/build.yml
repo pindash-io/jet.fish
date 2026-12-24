@@ -32,7 +32,6 @@ jobs:
             os: ubuntu-latest
             recipe: pack deb
     runs-on: ${{ matrix.os }}
-    if: github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
     steps:
       - uses: actions/checkout@v4
 
@@ -49,9 +48,11 @@ jobs:
           sudo apt-get install -y libfontconfig-dev
 
       - name: Package
+        if: github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: just ${{ matrix.recipe }}
 
       - uses: actions/upload-artifact@v4
+        if: github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
           path: target/release/bundle/
