@@ -51,7 +51,7 @@ pub(super) struct Saved {
 impl Saved {
     /// Returns the blank saved state: home cursor, no flags, default pen.
     #[must_use]
-    pub(super) fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self {
             cursor: CursorPos::new(0, 0),
             flags: SavedFlags::empty(),
@@ -160,7 +160,7 @@ impl CellState {
     /// Returns the last materialized line index, content can be shorter than the
     /// grid.
     #[inline]
-    pub(crate) fn last_line_index(&self) -> usize {
+    pub(crate) const fn last_line_index(&self) -> usize {
         self.lines.len().saturating_sub(1)
     }
 

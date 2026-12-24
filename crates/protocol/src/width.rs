@@ -29,7 +29,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 /// values, and the Lao `ອ`/`ຽ` override.
 #[must_use]
 #[inline]
-pub fn joins_preceding_base(c: char) -> bool {
+pub const fn joins_preceding_base(c: char) -> bool {
     // One packed lookup for both the GCB and the folded syllable class.
     let props = vtty_width::Properties::get(c);
     matches!(props.gcb(), vtty_width::Gcb::Extend | vtty_width::Gcb::SpacingMark)
@@ -42,7 +42,7 @@ pub fn joins_preceding_base(c: char) -> bool {
 /// preposed vowels.
 #[must_use]
 #[inline]
-pub fn joins_following_base(c: char) -> bool {
+pub const fn joins_following_base(c: char) -> bool {
     matches!(vtty_width::Properties::get(c).insc(), Insc::Virama)
         || is_preposed_vowel(c)
         || matches!(indic_join_override(c), IndicJoin::Following)

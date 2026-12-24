@@ -38,6 +38,15 @@
 - **OSC controls** — hyperlinks (`OSC 8`), clipboard (`OSC 52`), notifications (`OSC 9`/`99`/`777`).
 - **Input** — kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting.
 
+## Build
+
+```sh
+just build    # debug binary
+just release  # release binary
+just test     # tests
+just pack     # package the app
+```
+
 ## License
 
 Licensed under either of

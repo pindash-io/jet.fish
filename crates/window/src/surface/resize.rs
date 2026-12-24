@@ -30,7 +30,7 @@ use super::*;
 
 impl TerminalSurface {
     /// Returns `true` if this resize is a top-edge drag.
-    pub(crate) fn detect_top_resize(
+    pub(crate) const fn detect_top_resize(
         &self,
         origin_y: Option<i32>,
         old_height: i32,

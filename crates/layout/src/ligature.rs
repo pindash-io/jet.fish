@@ -245,7 +245,7 @@ fn coverage_glyphs(cov: &CoverageTable<'_>) -> Vec<u16> {
 /// The built-in pair table, used before the active font's pairs are extracted
 /// or when its `GSUB` cannot be read.
 #[must_use]
-pub(crate) fn builtin_ligature_pair(a: char, b: char) -> bool {
+pub(crate) const fn builtin_ligature_pair(a: char, b: char) -> bool {
     matches!(
         (a, b),
         ('=', '=')

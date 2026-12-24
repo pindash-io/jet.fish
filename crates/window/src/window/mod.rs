@@ -138,7 +138,7 @@ impl Window {
     }
 
     /// Returns the window rect `(0, 0, w, h)` in physical px.
-    pub(crate) fn rect(&self) -> Vec4 {
+    pub(crate) const fn rect(&self) -> Vec4 {
         let c = &self.renderer.config;
         Vec4::new(0.0, 0.0, c.width as f32, c.height as f32)
     }

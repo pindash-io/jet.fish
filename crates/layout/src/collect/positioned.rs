@@ -16,7 +16,7 @@ use parley::{Cluster, Glyph};
 
 /// Returns `true` for a preposed vowel the shaper reorders to the left of its
 /// base.
-fn is_reordrant_vowel(c: char) -> bool {
+const fn is_reordrant_vowel(c: char) -> bool {
     matches!(
         c,
         '\u{093F}' | '\u{0947}' | '\u{0948}' | '\u{094B}' | '\u{094C}'
@@ -28,7 +28,7 @@ fn is_reordrant_vowel(c: char) -> bool {
 
 /// Returns true for a Brahmic (Indic) script char: Devanagari through
 /// Sinhala, Thai, Lao, Tibetan, Myanmar, Khmer.
-fn is_indic_script(c: char) -> bool {
+const fn is_indic_script(c: char) -> bool {
     matches!(
         c as u32,
         0x0900..=0x0DFF | 0x0E00..=0x0FFF | 0x1000..=0x109F | 0x1780..=0x17FF

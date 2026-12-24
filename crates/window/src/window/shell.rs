@@ -22,7 +22,7 @@ pub(crate) struct TabShell {
 
 impl TabShell {
     /// Creates a shell with the given tabs.
-    pub(crate) fn new(tabs: Vec<Tab>) -> Self {
+    pub(crate) const fn new(tabs: Vec<Tab>) -> Self {
         Self { tabs, active_idx: 0, scroll_owner: None, cursor_pos: None }
     }
 
@@ -317,6 +317,6 @@ impl TabShell {
 }
 
 /// Wraps `idx + delta` into `[0, len)`.
-fn wrap_add(idx: usize, delta: i32, len: usize) -> usize {
+const fn wrap_add(idx: usize, delta: i32, len: usize) -> usize {
     (idx as isize + delta as isize).rem_euclid(len as isize) as usize
 }

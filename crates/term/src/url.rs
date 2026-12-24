@@ -39,7 +39,7 @@ fn token_range(chars: &[(usize, char)], ci: usize) -> Option<(usize, usize)> {
 }
 
 /// Returns `true` if `c` terminates a URL token.
-fn is_url_break(c: char) -> bool {
+const fn is_url_break(c: char) -> bool {
     c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | '"' | '\'' | '`')
 }
 

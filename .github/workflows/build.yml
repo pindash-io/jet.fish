@@ -24,19 +24,19 @@ jobs:
         include:
           - target: macos-app
             os: macos-latest
-            recipe: pack
+            recipe: pack app
           - target: linux-appimage
             os: ubuntu-latest
-            recipe: pack-appimage
+            recipe: pack appimage
           - target: linux-deb
             os: ubuntu-latest
-            recipe: pack-deb
+            recipe: pack deb
     runs-on: ${{ matrix.os }}
     if: github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@stable
 
       - uses: taiki-e/install-action@v2
         with:

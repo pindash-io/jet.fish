@@ -47,7 +47,7 @@ impl SelectionState {
     }
 
     /// Clears the live selection and any pending drag anchor.
-    pub(crate) fn reset(&mut self) {
+    pub(crate) const fn reset(&mut self) {
         self.anchor = None;
         self.active = None;
         self.rectangle = false;
@@ -58,7 +58,7 @@ impl SelectionState {
     }
 
     /// The engine-side selection model, a half-selection is `None`.
-    pub(crate) fn engine_state(&self) -> jetfish_engine::SelectionState {
+    pub(crate) const fn engine_state(&self) -> jetfish_engine::SelectionState {
         match (self.anchor, self.active) {
             (Some(anchor), Some(active)) if self.rectangle => {
                 jetfish_engine::SelectionState::Rect { anchor, active }

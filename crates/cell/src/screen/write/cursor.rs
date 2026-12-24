@@ -276,6 +276,6 @@ impl CellScreen {
 
 /// Returns `true` if a VS16 would widen `cell`.
 #[inline]
-fn vs16_widenable(c: Cell) -> bool {
+const fn vs16_widenable(c: Cell) -> bool {
     c.width() == 1 && vtty_width::is_vs_target(c.ch())
 }

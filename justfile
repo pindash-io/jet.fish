@@ -2,38 +2,50 @@
 
 set shell := ["bash", "-c"]
 
-# Build the jetfish terminal binary (dev profile).
+# Build
 build *args:
     cargo build -p jetfish {{args}}
 
-# Build the jetfish terminal binary in release mode.
 release *args:
     cargo build --release -p jetfish {{args}}
 
-# Run the workspace test suite.
+# Check
+fmt:
+    cargo fmt --all --check
+    taplo fmt --check --diff
+
+typos:
+    typos
+
+rdme *args:
+    for crate in crates/*; do cargo rdme --manifest-path "$crate/Cargo.toml" {{args}}; done
+
+clippy *args:
+    cargo hack clippy --workspace --locked --optional-deps --each-feature --ignore-unknown-features --features std {{args}} -- -D warnings
+
+check *args:
+    cargo hack check --workspace {{args}}
+
+doc:
+    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --locked --all-features --no-deps --document-private-items
+
+# Test
 test *args:
     cargo test {{args}}
 
-# Replay a JETFISH_LOG file; pass replay subcommands (`gen`, `fuzz`, `tail`).
+nextest *args:
+    cargo nextest run --workspace --locked --all-features --no-fail-fast {{args}}
+
+doc-test *args:
+    cargo test --doc --workspace --locked --all-features --no-fail-fast {{args}}
+
+# Tools
 replay *args:
     cargo run -q -p jetfish_replay --bin replay -- {{args}}
 
-# Run the cell and protocol benchmarks.
 bench *args:
     cargo bench -p jetfish_cell -p jetfish_protocol {{args}}
 
-# Package the macOS app bundle.
-pack *args:
-    cargo packager --release -f app {{args}}
-
-# Package the Arch Linux pacman archive (PKGBUILD + .tar.gz).
-pack-arch *args:
-    cargo packager --release -f pacman {{args}}
-
-# Package the Debian archive (.deb).
-pack-deb *args:
-    cargo packager --release -f deb {{args}}
-
-# Package the distro-agnostic Linux AppImage.
-pack-appimage *args:
-    cargo packager --release -f appimage {{args}}
+# Package (format: app, appimage, deb, pacman)
+pack format='app' *args:
+    cargo packager --release -f {{format}} {{args}}

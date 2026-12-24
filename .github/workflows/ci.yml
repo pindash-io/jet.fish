@@ -1,11 +1,20 @@
 name: CI
 
-on:
-  push:
-  pull_request:
-
 env:
   CARGO_TERM_COLOR: always
+  # The declared MSRV (Cargo.toml `rust-version`); CI must stay on it.
+  RUST_VER: "1.101.0"
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -13,55 +22,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install fontconfig-dev
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig-dev
-
-      - uses: dtolnay/rust-toolchain@nightly
+      - name: install Rust
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_VER }}
           components: rustfmt, clippy
 
-      - uses: taiki-e/install-action@v2
+      - name: install tools
+        uses: taiki-e/install-action@v2
         with:
-          tool: cargo-rdme,cargo-hack
+          tool: cargo-rdme,cargo-hack,just
 
-      - name: Install cargo-rdme intralink toolchain
+      - name: install fontconfig-dev
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
+
+      - name: install taplo
+        uses: uncenter/setup-taplo@v2
+        with:
+          version: "0.10.0"
+
+      - name: format
+        run: just fmt
+
+      - name: typos
+        uses: crate-ci/typos@v1.53.0
+
+      - name: install cargo-rdme intralink toolchain
         run: cargo rdme install-rust-toolchain-for-intralinks
 
-      - name: README sync check
-        run: |
-          cargo rdme -w jetfish_cell --check
-          cargo rdme -w jetfish_color --check
-          cargo rdme -w jetfish_command --check
-          cargo rdme -w jetfish_config --check
-          cargo rdme -w jetfish_engine --check
-          cargo rdme -w jetfish_geometry --check
-          cargo rdme -w jetfish_globals --check
-          cargo rdme -w jetfish_gpu --check
-          cargo rdme -w jetfish_image --check
-          cargo rdme -w jetfish_layout --check
-          cargo rdme -w jetfish_line --check
-          cargo rdme -w jetfish_log --check
-          cargo rdme -w jetfish_primitive --check
-          cargo rdme -w jetfish_protocol --check
-          cargo rdme -w jetfish_replay --check
-          cargo rdme -w jetfish_runtime --check
-          cargo rdme -w jetfish_scrollback --check
-          cargo rdme -w jetfish_shell --check
-          cargo rdme -w jetfish_style --check
-          cargo rdme -w jetfish_term --check
-          cargo rdme -w jetfish_text --check
-          cargo rdme -w jetfish_window --check
+      - name: rdme
+        run: just rdme --check
 
-      - name: Rust format check
-        run: cargo fmt --check --all
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-      - name: Check features
-        run: cargo hack check --workspace --each-feature
+      - name: clippy
+        run: just clippy
 
   test:
     strategy:
@@ -72,13 +65,46 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install fontconfig-dev
+      - name: install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VER }}
+
+      - name: install tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,just
+
+      - name: install fontconfig-dev
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig-dev
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
 
-      - uses: dtolnay/rust-toolchain@nightly
+      - name: restore cache
+        uses: Swatinem/rust-cache@v2
 
-      - name: Tests
-        run: cargo test --workspace
+      - name: tests
+        run: just nextest
+
+      - name: doc tests
+        run: just doc-test
+
+  doc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VER }}
+
+      - name: install tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: install fontconfig-dev
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
+
+      - name: cargo doc
+        run: just doc

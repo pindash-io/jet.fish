@@ -99,7 +99,7 @@ impl Primitive {
     }
 
     /// Moves the quad origin.
-    pub fn set_pos(&mut self, pos: Vec2) {
+    pub const fn set_pos(&mut self, pos: Vec2) {
         match self {
             Self::Glyph(g) => g.pos = pos,
             Self::Image(i) => i.pos = pos,
@@ -108,7 +108,7 @@ impl Primitive {
     }
 
     /// Resizes the quad.
-    pub fn set_size(&mut self, size: Vec2) {
+    pub const fn set_size(&mut self, size: Vec2) {
         match self {
             Self::Glyph(g) => g.size = size,
             Self::Image(i) => i.size = size,
@@ -127,7 +127,7 @@ impl Primitive {
     }
 
     /// Moves this primitive to `page`.
-    pub fn set_page(&mut self, page: u32) {
+    pub const fn set_page(&mut self, page: u32) {
         match self {
             Self::Glyph(g) => g.page_index = page,
             Self::Path(p) => p.page_index = page,

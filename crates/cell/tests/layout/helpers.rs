@@ -103,13 +103,13 @@ pub(super) fn is_solid(p: &Primitive) -> bool {
 
 /// Returns the glyph payload, for the assertions that read glyph fields.
 #[track_caller]
-pub(super) fn glyph(p: &Primitive) -> &GlyphPrimitive {
+pub(super) const fn glyph(p: &Primitive) -> &GlyphPrimitive {
     p.glyph().expect("primitive is a glyph")
 }
 
 /// Returns the shape payload, for the assertions that read rect fields.
 #[track_caller]
-pub(super) fn path(p: &Primitive) -> &PathPrimitive {
+pub(super) const fn path(p: &Primitive) -> &PathPrimitive {
     p.path().expect("primitive is a path shape")
 }
 
