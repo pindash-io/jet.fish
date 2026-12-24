@@ -18,7 +18,7 @@ pub(super) fn free_pages(map: &MmapMut, offset: usize) {
         ) => {
             #[path = "madvise.rs"]
             mod madvise;
-            madvise::free_pages(map, offset)
+            madvise::free_pages(map, offset);
         }
         // Apple: the advice exists but is only a hint, so skip the syscall.
         // Everywhere else there is no equivalent call.
