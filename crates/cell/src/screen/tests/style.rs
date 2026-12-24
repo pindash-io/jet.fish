@@ -68,7 +68,9 @@ fn shell_prompt_spans_keep_their_colors() {
 fn direct_sgr_matches_general_sgr() {
     let mut shapes: Vec<Vec<i32>> = vec![vec![], vec![0]];
     // Single attribute flags, set and reset.
-    shapes.extend([1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22, 23, 24, 25, 27, 28, 29, 53, 55].map(|c| vec![c]));
+    shapes.extend(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22, 23, 24, 25, 27, 28, 29, 53, 55].map(|c| vec![c]),
+    );
     shapes.extend((30..=37).map(|c| vec![c]));
     shapes.extend((40..=47).map(|c| vec![c]));
     shapes.extend((90..=97).map(|c| vec![c]));

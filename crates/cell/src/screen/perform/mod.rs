@@ -10,7 +10,9 @@ use jetfish_command::{
 };
 use jetfish_geometry::CursorPos;
 use jetfish_style::Attrs;
-use vtty::{ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags, UnderlineStyle};
+use vtty::{
+    ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags, UnderlineStyle,
+};
 
 mod dcs;
 mod print;

@@ -13,9 +13,9 @@ use jetfish_line::{CellWrite, Line, StyleSet};
 use jetfish_protocol::Hyperlink;
 use jetfish_style::Attrs;
 
-use super::{CellState, Flags, cur_line_at};
 #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 use super::erase_sixel_overlap;
+use super::{CellState, Flags, cur_line_at};
 
 impl CellState {
     /// Advances the cursor after an in-place ASCII write.

@@ -225,11 +225,12 @@ pub fn dashed_underline(
     advance: f32,
     color: [f32; 4],
     decor_t: f32,
+    style: UnderlineStyle,
 ) {
     let mut x0 = x;
     while x0 < x + w {
         let sw = seg.min(x + w - x0);
-        rects.push(Primitive::solid(x0, base, sw, decor_t, vtty::rgba_to_u32(color)));
+        rects.push(Primitive::underline(x0, base, sw, decor_t, vtty::rgba_to_u32(color), style));
         x0 += advance;
     }
 }
@@ -317,24 +318,47 @@ pub fn cell_decoration_quads(
     if flags.contains(SgrFlags::UNDERLINE) {
         let color = ul_color.unwrap_or(fg);
         let base = y + cell_h - decor_t;
+        let ul = |x: f32, y: f32, w: f32, style: UnderlineStyle| {
+            Primitive::underline(x, y, w, decor_t, vtty::rgba_to_u32(color), style)
+        };
         match ul_style {
             UnderlineStyle::Double => {
-                rects.push(mk(x, base, w, color));
-                rects.push(mk(x, base - decor_t * 2.0, w, color));
+                rects.push(ul(x, base, w, UnderlineStyle::Double));
+                rects.push(ul(x, base - decor_t * 2.0, w, UnderlineStyle::Double));
             }
             UnderlineStyle::Curly => {
                 rects.push(curly_quad(x, base, w, decor_t, color));
             }
             UnderlineStyle::Dotted => {
                 let dot = (decor_t * 2.0).max(2.0);
-                dashed_underline(&mut rects, x, base, w, dot, dot * 2.0, color, decor_t);
+                dashed_underline(
+                    &mut rects,
+                    x,
+                    base,
+                    w,
+                    dot,
+                    dot * 2.0,
+                    color,
+                    decor_t,
+                    UnderlineStyle::Dotted,
+                );
             }
             UnderlineStyle::Dashed => {
                 let dash = (w / 3.0).max(3.0);
-                dashed_underline(&mut rects, x, base, w, dash, dash * 1.7, color, decor_t);
+                dashed_underline(
+                    &mut rects,
+                    x,
+                    base,
+                    w,
+                    dash,
+                    dash * 1.7,
+                    color,
+                    decor_t,
+                    UnderlineStyle::Dashed,
+                );
             }
             UnderlineStyle::Single | UnderlineStyle::None => {
-                rects.push(mk(x, base, w, color));
+                rects.push(ul(x, base, w, UnderlineStyle::Single));
             }
             _ => {}
         }
@@ -353,5 +377,12 @@ pub fn cell_decoration_quads(
 /// Path shader computes the anti-aliased sine SDF over this bounding box.
 /// Centered on the underline baseline.
 fn curly_quad(x: f32, base: f32, w: f32, decor_t: f32, color: [f32; 4]) -> Primitive {
-    Primitive::curly(x, base - decor_t, w, decor_t * 3.0, vtty::rgba_to_u32(color))
+    Primitive::underline(
+        x,
+        base - decor_t,
+        w,
+        decor_t * 3.0,
+        vtty::rgba_to_u32(color),
+        UnderlineStyle::Curly,
+    )
 }

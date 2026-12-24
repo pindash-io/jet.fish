@@ -1710,6 +1710,7 @@ name = "jetfish_primitive"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "vtty_core",
 ]
 
 [[package]]

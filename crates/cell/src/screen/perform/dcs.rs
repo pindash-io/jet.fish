@@ -5,9 +5,9 @@
 //!
 //! Sixel, kitty graphics, `DECRQSS`, `XTGETTCAP`, iTerm2 sync.
 
-use jetfish_command::{Apply, Command, Handler};
 #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 use jetfish_command::apply_dcs_query;
+use jetfish_command::{Apply, Command, Handler};
 use vtty::TermFlags;
 
 use crate::screen::CellScreen;

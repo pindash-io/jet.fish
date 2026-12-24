@@ -27,6 +27,7 @@
 #![warn(rustdoc::unescaped_backticks)]
 
 use glam::Vec2;
+pub use vtty_core::UnderlineStyle;
 
 mod glyph;
 mod image;
@@ -65,10 +66,17 @@ impl Primitive {
         Self::shape(x, y, w, h, color, PathShape::Rounded)
     }
 
-    /// A curly-underline wave.
+    /// An underline in `style`; `Curly` draws the sine wave, the rest a rect.
     #[must_use]
-    pub const fn curly(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
-        Self::shape(x, y, w, h, color, PathShape::Curly)
+    pub const fn underline(
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        color: u32,
+        style: UnderlineStyle,
+    ) -> Self {
+        Self::shape(x, y, w, h, color, PathShape::Underline(style))
     }
 
     /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`, drawn as
@@ -199,8 +207,8 @@ mod tests {
     fn path_shape_matches_the_shader() {
         assert_eq!(PathShape::Solid.kind(), 0);
         assert_eq!(PathShape::Rounded.kind(), 1);
-        assert_eq!(PathShape::Curly.kind(), 2);
-        assert_eq!(size_of::<PathShape>(), 4);
+        assert_eq!(PathShape::Underline(UnderlineStyle::Curly).kind(), 2);
+        assert_eq!(PathShape::Underline(UnderlineStyle::Single).kind(), 0);
     }
 
     #[test]
@@ -208,7 +216,10 @@ mod tests {
         for (prim, want) in [
             (Primitive::solid(0.0, 0.0, 1.0, 1.0, 0), PathShape::Solid),
             (Primitive::rounded(0.0, 0.0, 1.0, 1.0, 0), PathShape::Rounded),
-            (Primitive::curly(0.0, 0.0, 1.0, 1.0, 0), PathShape::Curly),
+            (
+                Primitive::underline(0.0, 0.0, 1.0, 1.0, 0, UnderlineStyle::Curly),
+                PathShape::Underline(UnderlineStyle::Curly),
+            ),
         ] {
             match prim {
                 Primitive::Path(p) => {

@@ -129,7 +129,14 @@ impl CellTerm {
                 // (default bg) and lift over the block so they stay visible.
                 // Bar/underline/inactive cursors don't invert the text, so
                 // their underlines keep their color.
-                recolor_underline_under_cursor(decorations, row, geom.cell_h, cx, cw, geom.default_bg);
+                recolor_underline_under_cursor(
+                    decorations,
+                    row,
+                    geom.cell_h,
+                    cx,
+                    cw,
+                    geom.default_bg,
+                );
             }
             (CursorStyle::Bar, true) => {
                 let mut bar =
