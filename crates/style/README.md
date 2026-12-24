@@ -4,12 +4,12 @@
 
 `SGR` text attributes and color resolution.
 
-Provides pen and span styles, `DECCARA` rectangle flags, and SGR color
+Provides pen and span styles, `DECCARA` rectangle flags, and `SGR` color
 resolution.
 
 # Examples
 
-[`Attrs`](https://docs.rs/jetfish_style/latest/jetfish_style/attrs/struct.Attrs.html) is a packed pen; each `with_*` builder returns a new pen:
+[`Attrs`](https://docs.rs/jetfish_style/latest/jetfish_style/attrs/struct.Attrs.html) is a packed pen. Each `with_*` builder returns a new pen:
 
 ```rust
 use jetfish_style::Attrs;

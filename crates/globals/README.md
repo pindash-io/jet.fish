@@ -5,8 +5,8 @@
 Process-wide runtime flags, knobs, and shared primitives.
 
 Holds the blink and resize phases, the bold-to-bright flag, the runtime
-overrides (debounce, line height, scrollback), and the std lock/env helpers.
-The atomics are `no_std`; the rest is behind the default `std` feature.
+overrides, debounce, line height, scrollback, and the std lock/env helpers.
+The atomics are `no_std`. The rest is behind the default `std` feature.
 
 # Examples
 
