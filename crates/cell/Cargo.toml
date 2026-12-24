@@ -68,7 +68,13 @@ wgpu.workspace = true
 fastrace = { workspace = true, features = ["enable"] }
 libc.workspace = true
 rustix = { workspace = true, features = [
-    "termios", "process", "pty", "fs", "stdio", "event", "pipe",
+    "termios",
+    "process",
+    "pty",
+    "fs",
+    "stdio",
+    "event",
+    "pipe",
 ] }
 
 rayon.workspace = true

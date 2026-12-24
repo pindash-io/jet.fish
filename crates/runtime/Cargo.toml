@@ -29,7 +29,13 @@ log.workspace = true
 calloop.workspace = true
 libc.workspace = true
 rustix = { workspace = true, features = [
-    "termios", "process", "pty", "fs", "stdio", "event", "pipe",
+    "termios",
+    "process",
+    "pty",
+    "fs",
+    "stdio",
+    "event",
+    "pipe",
 ] }
 
 [lints]

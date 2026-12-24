@@ -113,7 +113,12 @@ hashbrown = { version = "0.17.1", default-features = false, features = ["default
 # Log
 fastrace = { version = "0.7.19" }
 log = "0.4"
-logforth = { version = "0.33.0", features = ["append-fastrace", "context-fastrace", "filter-rustlog", "bridge-log"] }
+logforth = { version = "0.33.0", features = [
+    "append-fastrace",
+    "context-fastrace",
+    "filter-rustlog",
+    "bridge-log",
+] }
 
 rayon = "1"
 snafu = "0.9.2"
@@ -164,7 +169,7 @@ vt100 = "0.16"
 
 [patch.crates-io]
 glifo = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
-parley = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux"}
+parley = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux" }
 vello_cpu = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
 vtty = { git = "https://github.com/pindash-io/vtty.git" }
 vtty_simd = { git = "https://github.com/pindash-io/vtty.git" }

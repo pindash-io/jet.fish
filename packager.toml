@@ -12,16 +12,10 @@ category = "Utility"
 beforePackagingCommand = "cargo build --release -p jetfish"
 
 # The release binary built by beforePackagingCommand.
-binaries = [
-  { path = "target/release/jetfish", main = true },
-]
+binaries = [{ path = "target/release/jetfish", main = true }]
 
 # Icons: .icns (macOS), .png (Linux AppImage/deb/pacman), .ico (Windows).
-icons = [
-  "assets/AppIcon.icns",
-  "assets/appIcon.png",
-  "assets/appIcon.ico",
-]
+icons = ["assets/AppIcon.icns", "assets/appIcon.png", "assets/appIcon.ico"]
 
 # macOS: bundle (.app) + DMG.
 [macos]
