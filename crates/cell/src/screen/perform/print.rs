@@ -319,9 +319,7 @@ impl Handler<CellScreen> for Print {
                 s.tabs.set(x);
             }
             b'\t' => s.tab(),
-            b'\x08' => {
-                s.cursor_left(1);
-            }
+            b'\x08' => s.cursor_left(1),
             b'\x7f' => {
                 // `DEL` is the shell's erase char: destructive backspace, left
                 // one cell and erase. At column 0 it is a no-op.

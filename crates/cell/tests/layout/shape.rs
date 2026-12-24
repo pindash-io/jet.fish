@@ -168,6 +168,35 @@ fn wrapped_plain_url_underlines_both_pieces() {
 }
 
 #[test]
+fn hover_re_layouts_every_wrapped_piece_after_a_cached_pass() {
+    let _g = atlas_guard();
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://x.com/home");
+    state.flush();
+
+    let mut ct = test_term(state, U16Vec2::new(10, 2), glam::Vec2::new(cw, cell_h), true);
+    let width = 10.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    // First pass with no hover caches both physical lines.
+    let _ = layout_glyphs(&mut ct, width);
+    // Hover the second wrapped piece; the cached first piece must re-layout
+    // too, or only the hovered line underlines.
+    ct.set_hover_link(Some("https://x.com/home"), 1, 0);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        glyphs.iter().filter(thin).count(),
+        "https://x.com/home".len(),
+        "a wrapped URL must underline across every physical piece after a cached pass"
+    );
+}
+
+#[test]
 fn hover_underlines_the_hovered_row_of_identical_rows() {
     let _g = atlas_guard();
     let Some((cw, cell_h)) = test_font() else {
@@ -273,6 +302,35 @@ fn hover_underlines_a_link_on_a_wrapped_line_after_wide_glyphs() {
         "https://dev.local".len(),
         "a link wrapped past wide glyphs must underline whole"
     );
+}
+
+#[test]
+fn hover_underlines_a_link_whose_grid_column_past_wide_glyphs_exceeds_cells() {
+    let _g = atlas_guard();
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    // Ten wide glyphs fill 20 columns; the two-cell link starts at grid
+    // column 20, but its visible-cell index is 10. The hover column is a
+    // grid column, so the range lookup must map it to a visible cell first.
+    let mut state = CellScreen::new(Grid::new(22, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\
+          \xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\
+          \x1b]8;;https://ab\x1b\\ab\x1b]8;;\x1b\\",
+    );
+    state.flush();
+
+    let mut ct = test_term(state, U16Vec2::new(22, 1), glam::Vec2::new(cw, cell_h), true);
+    let width = 22.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    ct.set_hover_link(Some("https://ab"), 0, 20);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(glyphs.iter().filter(thin).count(), 2, "both link cells must underline");
 }
 
 #[test]

@@ -69,6 +69,7 @@ mod alt;
 mod cursor;
 mod erase;
 mod grapheme;
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 mod image;
 mod modes;
 mod osc;

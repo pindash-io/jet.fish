@@ -119,6 +119,7 @@ impl CellScreen {
     /// 0 below, 1 above, 2 all, 3 scrollback.
     pub(super) fn apply_erase_display(&mut self, mode: u8, selective: bool) {
         // Any `ED` removes the decoded terminal image.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         self.clear_image();
         match mode {
             0 => self.erase_to_end_of_display(selective),

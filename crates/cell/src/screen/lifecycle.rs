@@ -215,6 +215,7 @@ impl CellScreen {
         let grid = self.shared.grid;
         self.switch_alt(false, switch.contains(AltScreenSwitch::CLEAR), grid);
         // 1049 exit keeps the alt text but drops the images.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         if switch.contains(AltScreenSwitch::SAVE) {
             self.alt.buf_mut().clear_images();
         }

@@ -17,22 +17,80 @@ fn sgr_sets_pen() {
     assert!(s.pen.bold());
 }
 
+/// A `0m` reset fused with a following printable run must flush the buffered
+/// text before resetting the pen. The `U+E0A0` glyph + `main` buffer as one
+/// run (the parser emits the mixed run per-char), so a direct pen reset would
+/// recolor them with the default pen.
+#[test]
+fn print_sgr_reset_flushes_the_buffered_pua_run() {
+    let s = parse(b"\x1b[1;35m\xee\x82\xa0 main\x1b[0m \x1b[1;31m[$!?]\x1b[0m", 40);
+    let cells = s.visible_cells_at(0);
+    // `U+E0A0` + " main" is six cells, all bold magenta.
+    for (i, cell) in cells.iter().take(6).enumerate() {
+        let attrs = cell.attrs(&s.styles);
+        assert_eq!(attrs.fg(), ColorId(5), "cell {i} must stay magenta");
+        assert!(attrs.bold(), "cell {i} must stay bold");
+    }
+    // The `[$!?]` run after the reset keeps the bold red.
+    for (i, cell) in cells.iter().skip(7).take(5).enumerate() {
+        let attrs = cell.attrs(&s.styles);
+        assert_eq!(attrs.fg(), ColorId(1), "cell {} must stay red", i + 7);
+    }
+}
+
+/// The full shell prompt: cyan repo, magenta branch, red git status, orange
+/// package — every span must keep its own pen after the fused `print_sgr`
+/// resets between them.
+#[test]
+fn shell_prompt_spans_keep_their_colors() {
+    let s = parse(
+        b"\x1b[1;36mdev.jet.fish\x1b[0m on \x1b[1;35m\xee\x82\xa0 main\x1b[0m \x1b[1;31m[$!]\x1b[0m is \x1b[1;38;5;208m\xf0\x9f\x93\xa6 v0.1.0\x1b[0m",
+        80,
+    );
+    let cells = s.visible_cells_at(0);
+    let attrs: Vec<u16> = cells.iter().map(|c| c.attrs(&s.styles).fg().0).collect();
+    // dev.jet.fish = cyan(6), " on " = default(256), " main" = magenta(5),
+    // " " = default, "[$!]" = red(1), " is " = default, "📦 v0.1.0" = orange(208).
+    let expected = [
+        vec![6; 12],
+        vec![256; 4],
+        vec![5; 6],
+        vec![256; 1],
+        vec![1; 4],
+        vec![256; 4],
+        vec![208; 8],
+    ]
+    .concat();
+    assert_eq!(attrs, expected, "prompt spans must keep their colors");
+}
+
 #[test]
 fn direct_sgr_matches_general_sgr() {
     let mut shapes: Vec<Vec<i32>> = vec![vec![], vec![0]];
+    // Single attribute flags, set and reset.
+    shapes.extend([1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22, 23, 24, 25, 27, 28, 29, 53, 55].map(|c| vec![c]));
     shapes.extend((30..=37).map(|c| vec![c]));
     shapes.extend((40..=47).map(|c| vec![c]));
     shapes.extend((90..=97).map(|c| vec![c]));
     shapes.extend((100..=107).map(|c| vec![c]));
+    // Bold + ANSI color.
+    for c in [31, 35, 36, 37, 44, 96, 107] {
+        shapes.push(vec![1, c]);
+    }
     for n in 0..=255 {
         shapes.push(vec![38, 5, n]);
         shapes.push(vec![48, 5, n]);
+        shapes.push(vec![58, 5, n]);
     }
     for r in [0, 128, 255, 300, -1] {
         for g in [0, 128, 255, 300, -1] {
             for b in [0, 128, 255, 300, -1] {
                 shapes.push(vec![1, 38, 2, r, g, b]);
                 shapes.push(vec![1, 48, 2, r, g, b]);
+                shapes.push(vec![38, 2, r, g, b]);
+                shapes.push(vec![48, 2, r, g, b]);
+                shapes.push(vec![58, 2, r, g, b]);
+                shapes.push(vec![1, 58, 2, r, g, b]);
             }
         }
     }
@@ -44,6 +102,28 @@ fn direct_sgr_matches_general_sgr() {
         if handled {
             assert_eq!(fast.pen, general.pen, "direct_sgr vs sgr divergence for {params:?}");
         }
+    }
+}
+
+/// The colon truecolor form, `X:2::r:g:b` (empty colorspace reads as `-1`),
+/// is handled by the direct fast path too: nvim's undercurl uses `58:2::…`.
+#[test]
+fn direct_sgr_handles_the_colon_colorspace_form() {
+    // `sep` marks params 1 and 2 (after `58` and the empty colorspace) as
+    // colon-separated; `parse` routes the raw `-1` into the general path.
+    for params in [
+        vec![58, 2, -1, 197, 59, 83],
+        vec![38, 2, -1, 200, 211, 245],
+        vec![48, 2, -1, 34, 36, 54],
+        vec![1, 58, 2, -1, 197, 59, 83],
+    ] {
+        let mut fast = screen(80, 24);
+        assert!(fast.direct_sgr(&params, false), "colon shape must be direct: {params:?}");
+        // The semicolon form with the same channels must yield the same pen.
+        let semi: Vec<i32> = params.iter().filter(|&&p| p != -1).copied().collect();
+        let mut general = screen(80, 24);
+        general.sgr(&semi, 0);
+        assert_eq!(fast.pen, general.pen, "colon vs semicolon divergence for {params:?}");
     }
 }
 

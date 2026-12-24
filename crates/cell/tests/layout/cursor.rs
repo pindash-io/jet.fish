@@ -436,7 +436,7 @@ fn spell_check_wave_follows_the_cursor() {
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
 
     let waves: Vec<&Primitive> =
-        glyphs.iter().filter(|g| g.path().is_some_and(|p| p.shape == PathShape::Curly)).collect();
+        glyphs.iter().filter(|g| g.path().is_some_and(|p| matches!(p.shape, PathShape::Underline(UnderlineStyle::Curly)))).collect();
     assert_eq!(waves.len(), 6, "one wave per cell of `config`");
 
     let cursor_text = ct.0.state.shared.theme.defaults.bg;
@@ -485,7 +485,7 @@ fn spell_check_wave_on_the_previous_row_stays_put() {
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
 
     let waves: Vec<&Primitive> =
-        glyphs.iter().filter(|g| g.path().is_some_and(|p| p.shape == PathShape::Curly)).collect();
+        glyphs.iter().filter(|g| g.path().is_some_and(|p| matches!(p.shape, PathShape::Underline(UnderlineStyle::Curly)))).collect();
     assert_eq!(waves.len(), 6, "six waves on row 0");
     assert!(
         waves.iter().all(|g| path(g).page_index == 0),
@@ -520,7 +520,7 @@ fn spell_check_wave_stays_under_a_bar_cursor() {
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
 
     let waves: Vec<&Primitive> =
-        glyphs.iter().filter(|g| g.path().is_some_and(|p| p.shape == PathShape::Curly)).collect();
+        glyphs.iter().filter(|g| g.path().is_some_and(|p| matches!(p.shape, PathShape::Underline(UnderlineStyle::Curly)))).collect();
     assert_eq!(waves.len(), 6, "six waves on the row");
     assert!(waves.iter().all(|g| path(g).page_index == 0), "a bar cursor must not lift the wave");
 }

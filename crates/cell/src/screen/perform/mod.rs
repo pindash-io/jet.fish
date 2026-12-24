@@ -5,13 +5,12 @@
 //! handlers. Print and `DCS` stay cell-screen specific.
 
 use compact_str::CompactString;
-use glam::USizeVec2;
 use jetfish_command::{
     Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler, csi_param_0, csi_param_1,
 };
 use jetfish_geometry::CursorPos;
 use jetfish_style::Attrs;
-use vtty::{ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags};
+use vtty::{ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags, UnderlineStyle};
 
 mod dcs;
 mod print;
@@ -57,29 +56,93 @@ impl CellScreen {
 
     /// Applies a direct `SGR` from the raw params, no buffered text.
     pub(crate) fn direct_sgr(&mut self, params: &[i32], grapheme_open: bool) -> bool {
-        let pen = match params {
+        match self.compute_sgr_pen(params) {
+            Some(pen) => {
+                self.pen = pen;
+                if grapheme_open {
+                    self.open_grapheme();
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Computes the pen a direct `SGR` shape applies, or `None` when the
+    /// shape needs the general `Effects` iteration.
+    fn compute_sgr_pen(&mut self, params: &[i32]) -> Option<Attrs> {
+        let pen = match *params {
             [] | [0] => Attrs::DEFAULT,
+            // Single attribute flags, set and reset forms.
+            [1] => self.pen.apply_flags(SgrFlags::BOLD, true),
+            [2] => self.pen.apply_flags(SgrFlags::FAINT, true),
+            [3] => self.pen.apply_flags(SgrFlags::ITALIC, true),
+            [4] => self.pen.with_underline_style(UnderlineStyle::Single),
+            [5] => self.pen.apply_flags(SgrFlags::BLINK, true),
+            [6] => self.pen.apply_flags(SgrFlags::BLINK_RAPID, true),
+            [7] => self.pen.apply_flags(SgrFlags::INVERSE, true),
+            [8] => self.pen.apply_flags(SgrFlags::INVISIBLE, true),
+            [9] => self.pen.apply_flags(SgrFlags::STRIKETHROUGH, true),
+            [21] => self.pen.with_underline_style(UnderlineStyle::Double),
+            [22] => self.pen.apply_flags(SgrFlags::BOLD.union(SgrFlags::FAINT), false),
+            [23] => self.pen.apply_flags(SgrFlags::ITALIC, false),
+            [24] => self.pen.apply_flags(SgrFlags::UNDERLINE, false),
+            [25] => self.pen.apply_flags(SgrFlags::BLINK.union(SgrFlags::BLINK_RAPID), false),
+            [27] => self.pen.apply_flags(SgrFlags::INVERSE, false),
+            [28] => self.pen.apply_flags(SgrFlags::INVISIBLE, false),
+            [29] => self.pen.apply_flags(SgrFlags::STRIKETHROUGH, false),
+            [53] => self.pen.apply_flags(SgrFlags::OVERLINE, true),
+            [55] => self.pen.apply_flags(SgrFlags::OVERLINE, false),
             [code @ (30..=37)] => self.pen.with_fg(ColorId((code - 30) as u16)),
             [code @ (40..=47)] => self.pen.with_bg(ColorId((code - 40) as u16)),
             [code @ (90..=97)] => self.pen.with_fg(ColorId((code - 82) as u16)),
             [code @ (100..=107)] => self.pen.with_bg(ColorId((code - 92) as u16)),
-            [48, 5, n] if matches!(n, 0..=255) => self.pen.with_bg(ColorId(*n as u16)),
-            [38, 5, n] if matches!(n, 0..=255) => self.pen.with_fg(ColorId(*n as u16)),
-            [1, 38, 2, r, g, b] => {
-                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
+            // Bold + ANSI color, the prompt's `1;36`/`1;35`/`1;31` shapes.
+            [1, code @ (30..=37)] => {
+                self.pen.apply_flags(SgrFlags::BOLD, true).with_fg(ColorId((code - 30) as u16))
+            }
+            [1, code @ (40..=47)] => {
+                self.pen.apply_flags(SgrFlags::BOLD, true).with_bg(ColorId((code - 40) as u16))
+            }
+            [1, code @ (90..=97)] => {
+                self.pen.apply_flags(SgrFlags::BOLD, true).with_fg(ColorId((code - 82) as u16))
+            }
+            [1, code @ (100..=107)] => {
+                self.pen.apply_flags(SgrFlags::BOLD, true).with_bg(ColorId((code - 92) as u16))
+            }
+            [38, 5, n @ (0..=255)] => self.pen.with_fg(ColorId(n as u16)),
+            [48, 5, n @ (0..=255)] => self.pen.with_bg(ColorId(n as u16)),
+            [58, 5, n @ (0..=255)] => self.pen.with_underline_color(Some(ColorId(n as u16))),
+            // Truecolor: `X;2;r;g;b` and the colon `X:2::r;g;b` (the empty
+            // colorspace slot reads as the `-1` sentinel).
+            [38, 2, r, g, b] | [38, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
+                self.pen.with_fg(id)
+            }
+            [48, 2, r, g, b] | [48, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
+                self.pen.with_bg(id)
+            }
+            [58, 2, r, g, b] | [58, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
+                self.pen.with_underline_color(Some(id))
+            }
+            // Bold + truecolor.
+            [1, 38, 2, r, g, b] | [1, 38, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
                 self.pen.apply_flags(SgrFlags::BOLD, true).with_fg(id)
             }
-            [1, 48, 2, r, g, b] => {
-                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(*r, *g, *b));
+            [1, 48, 2, r, g, b] | [1, 48, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
                 self.pen.apply_flags(SgrFlags::BOLD, true).with_bg(id)
             }
-            _ => return false,
+            [1, 58, 2, r, g, b] | [1, 58, 2, -1, r, g, b] => {
+                let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
+                self.pen.apply_flags(SgrFlags::BOLD, true).with_underline_color(Some(id))
+            }
+            _ => return None,
         };
-        self.pen = pen;
-        if grapheme_open {
-            self.open_grapheme();
-        }
-        true
+        Some(pen)
     }
 
     /// Places a decoded kitty image at the cursor, advancing past it unless
@@ -94,7 +157,7 @@ impl CellScreen {
         let Some(image) = jetfish_image::place_kitty(img, ctx) else {
             return;
         };
-        let cell = self.shared.cell.max(USizeVec2::ONE);
+        let cell = self.shared.cell.max(glam::USizeVec2::ONE);
         let cols = (image.size.x as usize).div_ceil(cell.x);
         let rows = (image.size.y as usize).div_ceil(cell.y);
         self.buf.place_image(image);
@@ -116,7 +179,7 @@ impl CellScreen {
         let Some(image) = jetfish_image::place_iterm2(img, ctx) else {
             return;
         };
-        let cell = self.shared.cell.max(USizeVec2::ONE);
+        let cell = self.shared.cell.max(glam::USizeVec2::ONE);
         let cols = (image.size.x as usize).div_ceil(cell.x);
         let rows = (image.size.y as usize).div_ceil(cell.y);
         self.buf.place_image(image);
@@ -154,6 +217,24 @@ impl Perform for CellScreen {
         self.print_line_impl(s, true);
     }
 
+    /// Performs the fused `CSI … m` + printable run. The default splits it back
+    /// into `csi_dispatch` + `print_bytes`; applying the `SGR` inline skips the
+    /// `csi_dispatch` dispatch, the `final_byte`/grapheme checks for a stream
+    /// of no-op resets.
+    fn print_sgr(&mut self, params: &[i32], bytes: &[u8]) {
+        // Only the empty-pending case takes the direct path: a buffered run
+        // must flush through `csi_dispatch` first, or a reset (`0m`) would
+        // recolor the buffered text with the default pen.
+        if self.pending.is_empty()
+            && let Some(pen) = self.compute_sgr_pen(params)
+        {
+            self.pen = pen;
+        } else {
+            self.csi_dispatch(params, 0, &[], b'm');
+        }
+        self.print_bytes(bytes);
+    }
+
     fn execute(&mut self, b: u8) {
         self.close_grapheme();
         print::Print.execute(self, b);
@@ -162,42 +243,36 @@ impl Perform for CellScreen {
     }
 
     fn csi_dispatch(&mut self, params: &[i32], sep: u16, ints: &[u8], final_byte: u8) {
-        // Direct `CUP` with nothing buffered: skips the flush and save/restore.
-        if matches!(final_byte, b'H' | b'f') && ints.is_empty() && self.pending.is_empty() {
-            let mut pos = CursorPos::new(csi_param_0(params, 1), csi_param_0(params, 0));
-            // `DECOM` normalization is the rare case: defer the full CsiCtx
-            // construction to it, the common path only needs the origin bit.
-            if self.buf.flags.contains(TermFlags::ORIGIN) {
-                let ctx = self.decode_ctx();
-                pos = (pos + CursorPos::new(ctx.margin.x, ctx.scroll.x))
-                    .min(CursorPos::new(ctx.margin.y, ctx.scroll.y));
-            }
-            self.move_to(pos);
-            self.close_grapheme();
-            self.set_zwj_open(false);
-            return;
-        }
-        // `SGR`/`REP`/`DECSTBM` are non-breaking, so restore the grapheme.
-        let non_breaking = matches!(final_byte, b'm' | b'b' | b'r');
         let grapheme_open = self.grapheme_open();
         // Close the grapheme before the `CSI` only when it was open.
         if grapheme_open {
             self.close_grapheme();
         }
-        // With no buffered text, a direct `SGR` applies the pen straight from
-        // the raw params, skipping the decode chain.
-        if final_byte == b'm'
-            && ints.is_empty()
-            && self.pending.is_empty()
-            && self.direct_sgr(params, grapheme_open)
-        {
-            return;
-        }
-        // Relative motion/erase/single modes are controls: the open grapheme
-        // closes and stays closed. After the `SGR` path, the hot one.
+        // With no buffered text, the direct fast paths apply without the flush:
+        // `CUP` moves, a direct `SGR` sets the pen from the raw params, relative
+        // motion/erase/single modes dispatch in place.
         if self.pending.is_empty() {
             match final_byte {
-                b'm' => {}
+                b'H' | b'f' if ints.is_empty() => {
+                    let mut pos = CursorPos::new(csi_param_0(params, 1), csi_param_0(params, 0));
+                    // `DECOM` normalization is the rare case: defer the full CsiCtx
+                    // construction to it, the common path only needs the origin bit.
+                    if self.buf.flags.contains(TermFlags::ORIGIN) {
+                        let ctx = self.decode_ctx();
+                        pos = (pos + CursorPos::new(ctx.margin.x, ctx.scroll.x))
+                            .min(CursorPos::new(ctx.margin.y, ctx.scroll.y));
+                    }
+                    self.move_to(pos);
+                    self.close_grapheme();
+                    self.set_zwj_open(false);
+                    return;
+                }
+                b'm' if ints.is_empty() => {
+                    if self.direct_sgr(params, grapheme_open) {
+                        return;
+                    }
+                    // A complex `SGR` shape falls through to the general path.
+                }
                 b'A' | b'k' | b'B' | b'e' | b'C' | b'a' | b'D' | b'j' if ints.is_empty() => {
                     let n = csi_param_1(params, 0);
                     let m = match final_byte {
@@ -243,6 +318,9 @@ impl Perform for CellScreen {
             // `REP` already re-opened the grapheme; keep that.
             return;
         }
+        // `SGR` (`m`) and `DECSTBM` (`r`) are non-breaking, so restore the
+        // grapheme they closed; `REP` (`b`) returned above.
+        let non_breaking = matches!(final_byte, b'm' | b'r');
         if non_breaking {
             if grapheme_open {
                 self.open_grapheme();
@@ -268,9 +346,10 @@ impl Perform for CellScreen {
         dcs::Dcs.dcs_put(self, byte);
     }
 
-    fn put_slice(&mut self, bytes: &[u8]) {
+    fn put_slice(&mut self, _bytes: &[u8]) {
         // `DCS` payloads append in bulk.
-        self.shared.image.push_slice(bytes);
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
+        self.shared.image.push_slice(_bytes);
     }
 
     fn unhook(&mut self) {
@@ -292,36 +371,37 @@ impl Perform for CellScreen {
             return;
         }
         self.close_grapheme();
-        // With no buffered text, a direct title skips the Osc chain.
-        if self.pending.is_empty()
-            && matches!(code, b"0" | b"1" | b"2")
-            && let Some(v) = body.first()
-        {
-            self.set_title(CompactString::from_utf8_lossy(v));
-            self.set_zwj_open(false);
-            return;
-        }
-        // Direct clipboard copy, `OSC 52;c/p/s;base64` with no buffered text
-        // and a permissive policy: skip the same chain.
-        if self.pending.is_empty()
-            && code == b"52"
-            && matches!(body.first().copied(), Some(b"c" | b"p" | b"s"))
-            && let Some(payload) = body.get(1)
-            && *payload != b"?"
-            && matches!(self.osc_policy(), Osc52::OnlyCopy | Osc52::CopyPaste)
-        {
-            self.set_clipboard(payload);
-            self.set_zwj_open(false);
-            return;
-        }
-        // Direct iTerm2 image, `OSC 1337;File=...`, with no buffered text.
-        #[cfg(feature = "iterm2")]
-        if self.pending.is_empty() && code == b"1337" {
-            if let Some(img) = jetfish_image::parse_iterm2(body) {
-                self.place_iterm2_image(&img);
+        // With no buffered text, the direct fast paths apply without the flush.
+        if self.pending.is_empty() {
+            match code {
+                // Direct title, `OSC 0/1/2`.
+                b"0" | b"1" | b"2" if let Some(v) = body.first() => {
+                    self.set_title(CompactString::from_utf8_lossy(v));
+                    self.set_zwj_open(false);
+                    return;
+                }
+                // Direct clipboard copy, `OSC 52;c/p/s;base64`, permissive policy.
+                b"52"
+                    if matches!(body.first().copied(), Some(b"c" | b"p" | b"s"))
+                        && let Some(payload) = body.get(1)
+                        && *payload != b"?"
+                        && matches!(self.osc_policy(), Osc52::OnlyCopy | Osc52::CopyPaste) =>
+                {
+                    self.set_clipboard(payload);
+                    self.set_zwj_open(false);
+                    return;
+                }
+                // Direct iTerm2 image, `OSC 1337;File=...`.
+                #[cfg(feature = "iterm2")]
+                b"1337" => {
+                    if let Some(img) = jetfish_image::parse_iterm2(body) {
+                        self.place_iterm2_image(&img);
+                    }
+                    self.set_zwj_open(false);
+                    return;
+                }
+                _ => {}
             }
-            self.set_zwj_open(false);
-            return;
         }
         OscHandler.osc(self, params, bell_terminated);
         self.set_zwj_open(false);

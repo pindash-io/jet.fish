@@ -375,6 +375,7 @@ impl CellScreen {
         self.lines.drain(..drop);
         // Image anchors shift up by `drop` so they stay glued to their content;
         // `db_count` compensates, keeping `db_count + line` absolute.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         for img in self.buf.images.values_mut() {
             img.anchor.y = img.anchor.y.saturating_sub(drop);
         }

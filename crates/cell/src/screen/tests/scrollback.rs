@@ -81,6 +81,7 @@ fn trim_after_full_clear_reanchors_multibyte_ranges() {
     }
 }
 
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 #[test]
 fn image_anchor_shifts_on_scrollback_trim() {
     let (mut s, mut p) = fresh(80);

@@ -207,7 +207,10 @@ impl CellScreen {
         if x >= right_limit {
             return false;
         }
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        #[cfg(not(any(feature = "kitty", feature = "iterm2", feature = "sixel")))]
+        let cell = None;
 
         let state = self.state_mut();
         let y = state.cursor.y;
@@ -275,7 +278,10 @@ impl CellScreen {
         }
         let attrs = self.pen_attrs();
         let hyperlink = self.pen_hyperlink.clone();
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        #[cfg(not(any(feature = "kitty", feature = "iterm2", feature = "sixel")))]
+        let cell = None;
 
         let state = self.state_mut();
         let y = state.cursor.y;
@@ -313,7 +319,10 @@ impl CellScreen {
         let attrs = self.pen_attrs();
         let hyperlink = self.pen_hyperlink.clone();
         let x = self.cursor.x;
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         let cell = (!self.buf.images.is_empty()).then(|| self.shared.cell.as_vec2());
+        #[cfg(not(any(feature = "kitty", feature = "iterm2", feature = "sixel")))]
+        let cell = None;
         let zwj_open = self.zwj_open();
         let insert_mode = self.buf.flags.contains(TermFlags::INSERT);
         let protected = self.decsdca > 0;

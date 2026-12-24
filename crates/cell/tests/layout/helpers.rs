@@ -96,9 +96,10 @@ pub(super) fn is_color_glyph(p: &Primitive) -> bool {
     p.glyph().is_some_and(|g| !g.is_outline())
 }
 
-/// Returns `true` if `p` is a solid rect.
+/// Returns `true` if `p` is a solid rect (background, underline, cursor, …),
+/// i.e. the path shader's rect kind. Curly/rounded shapes are not solid.
 pub(super) fn is_solid(p: &Primitive) -> bool {
-    p.path().is_some_and(|p| p.shape == PathShape::Solid)
+    p.path().is_some_and(|p| p.shape.kind() == 0)
 }
 
 /// Returns the glyph payload, for the assertions that read glyph fields.
