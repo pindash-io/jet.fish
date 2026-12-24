@@ -12,6 +12,13 @@ pub const MAX_IMAGE_PAYLOAD: usize = 64 * 1024 * 1024;
 /// Returns the aspect-preserving downscale for a `width x height` image to
 /// fit `max_w x max_h`, `(w, h, nw, nh)`. `None` when the source already
 /// fits.
+#[cfg(any(
+    feature = "simple",
+    feature = "png",
+    feature = "jpeg",
+    feature = "gif",
+    feature = "webp"
+))]
 #[must_use]
 pub(crate) fn scale_fit(
     width: u32,
@@ -45,6 +52,10 @@ pub(crate) fn decode_image(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
             }
             Some((w, h, rgba))
         }
+        _ => {
+            let _ = bytes;
+            None
+        }
     }
 }
 
@@ -63,6 +74,10 @@ pub(crate) fn rgb_to_rgba(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>
         any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp") => {
             let img = image::RgbImage::from_raw(width.max(1), height.max(1), rgb.to_vec())?;
             Some(image::DynamicImage::ImageRgb8(img).into_rgba8().into_raw())
+        }
+        _ => {
+            let _ = (rgb, width, height);
+            None
         }
     }
 }

@@ -18,8 +18,9 @@
 //! - `std`, default, the standard library, required by `simple`, the format
 //!   features, and `decode_kitty_file`.
 //!
-//! A decode backend is required (`simple` or one of the
-//! `png`/`jpeg`/`gif`/`webp` features).
+//! The `kitty` and `iterm2` protocols decode through a decode backend
+//! (`simple` or one of the `png`/`jpeg`/`gif`/`webp` features); without one
+//! they still parse, but decode to `None`.
 //!
 //! # Examples
 //!
@@ -35,11 +36,11 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
-#![expect(
+#![allow(
     clippy::cast_possible_truncation,
     reason = "Terminal cell/pixel math truncates widths and coordinates to fixed-size types where the range is known-safe"
 )]
-#![expect(
+#![allow(
     clippy::cast_possible_wrap,
     reason = "Fixed-size coordinate and index casts are bounded by the grid or buffer they address"
 )]
@@ -105,14 +106,3 @@ pub use simple::scale_down_rgba;
 #[cfg(feature = "sixel")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sixel")))]
 pub use sixel::{SixelImage, SixelParser, decode_sixel};
-
-#[cfg(not(any(
-    feature = "simple",
-    feature = "png",
-    feature = "jpeg",
-    feature = "gif",
-    feature = "webp"
-)))]
-compile_error!(
-    "jetfish_image requires the `simple` feature or a format feature (png/jpeg/gif/webp)"
-);
