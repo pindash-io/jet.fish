@@ -150,13 +150,13 @@ impl CellScreen {
     /// Places a decoded kitty image at the cursor, advancing past it unless
     /// the command asked otherwise.
     #[cfg(feature = "kitty")]
-    pub(crate) fn place_kitty_image(&mut self, img: &jetfish_image::KittyImage) {
+    pub(crate) fn place_kitty_image(&mut self, img: &jetfish_image::kitty::KittyImage) {
         let ctx = jetfish_image::ImageCtx {
             cursor_col: self.cursor.x + 1,
             cursor_row: self.cursor.y.saturating_sub(self.viewport_start()) + 1,
             screen_start: self.viewport_start(),
         };
-        let Some(image) = jetfish_image::place_kitty(img, ctx) else {
+        let Some(image) = jetfish_image::kitty::place_kitty(img, ctx) else {
             return;
         };
         let cell = self.shared.cell.max(glam::USizeVec2::ONE);
@@ -172,13 +172,13 @@ impl CellScreen {
 
     /// Decodes and places an iTerm2 inline image at the cursor.
     #[cfg(feature = "iterm2")]
-    pub(crate) fn place_iterm2_image(&mut self, img: &jetfish_image::Iterm2Image) {
+    pub(crate) fn place_iterm2_image(&mut self, img: &jetfish_image::iterm2::Iterm2Image) {
         let ctx = jetfish_image::ImageCtx {
             cursor_col: self.cursor.x + 1,
             cursor_row: self.cursor.y.saturating_sub(self.viewport_start()) + 1,
             screen_start: self.viewport_start(),
         };
-        let Some(image) = jetfish_image::place_iterm2(img, ctx) else {
+        let Some(image) = jetfish_image::iterm2::place(img, ctx) else {
             return;
         };
         let cell = self.shared.cell.max(glam::USizeVec2::ONE);
@@ -390,7 +390,7 @@ impl Perform for CellScreen {
                 // Direct iTerm2 image, `OSC 1337;File=...`.
                 #[cfg(feature = "iterm2")]
                 b"1337" => {
-                    if let Some(img) = jetfish_image::parse_iterm2(body) {
+                    if let Some(img) = jetfish_image::iterm2::parse(body) {
                         self.place_iterm2_image(&img);
                     }
                     self.set_zwj_open(false);

@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Image resizing through the `image` crate's triangle filter, for the host's
-//! fixed-size texture uploads.
+//! The `image`-crate resize backend, a triangle-filter downscale for the
+//! host's fixed-size texture uploads.
 
 use alloc::sync::Arc;
 
@@ -19,7 +19,7 @@ pub fn scale_down_rgba(
     max_w: u32,
     max_h: u32,
 ) -> Option<(Arc<[u8]>, u32, u32)> {
-    let (w, h, nw, nh) = crate::decode::scale_fit(width, height, max_w, max_h)?;
+    let (w, h, nw, nh) = crate::utils::scale_fit(width, height, max_w, max_h)?;
     let src = image::RgbaImage::from_raw(w, h, pixels.to_vec())?;
     let resized = image::imageops::resize(&src, nw, nh, FilterType::Triangle);
     Some((Arc::from(resized.into_raw()), nw, nh))

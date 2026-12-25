@@ -337,10 +337,10 @@ pub enum Command {
     // Graphics protocols.
     /// A kitty graphics image, header + decoded payload, `DCS` q / APC _G.
     #[cfg(feature = "kitty")]
-    KittyImage(jetfish_image::KittyImage),
+    KittyImage(jetfish_image::kitty::KittyImage),
     /// An iTerm2 inline image, decoded base64 bytes, `OSC 1337;File=....`
     #[cfg(feature = "iterm2")]
-    Iterm2Image(jetfish_image::Iterm2Image),
+    Iterm2Image(jetfish_image::iterm2::Iterm2Image),
 
     /// The window manipulation commands, as catalogued by [vtdn.dev].
     ///

@@ -277,9 +277,9 @@ impl ImageParsers {
         #[allow(unused_mut, reason = "only mutated when a protocol feature enables a push")]
         let mut parsers = Self::default();
         #[cfg(feature = "kitty")]
-        parsers.push(crate::KittyParser::default());
+        parsers.push(crate::kitty::KittyParser::default());
         #[cfg(feature = "sixel")]
-        parsers.push(crate::SixelParser::default());
+        parsers.push(crate::sixel::SixelParser::default());
         parsers
     }
 

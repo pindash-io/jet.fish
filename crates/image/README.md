@@ -9,28 +9,32 @@ buffers, and the host owns rasterization.
 
 # Features
 
-- `kitty`, default, the kitty graphics protocol, `DCS q` / `APC _G`.
-- `iterm2`, default, iTerm2 inline images, `OSC 1337;File=...`.
+- `kitty`, default, the kitty graphics protocol, `DCS q` / `APC _G`,
+  implies `std` and the lightweight `PNG` decoder.
+- `iterm2`, default, iTerm2 inline images, `OSC 1337;File=...`, implies
+  `std` and the lightweight `PNG` decoder.
 - `sixel`, default, DEC sixel graphics, `DCS q`.
-- `simple`, default, a lightweight `PNG` decoder plus a SIMD box resize
-  implies `std`.
-- `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate
-  each implies `std`.
-- `std`, default, the standard library, required by `simple`, the format
-  features, and `decode_kitty_file`.
+- `simple`, default, a SIMD box resize, implies `std`.
+- `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate,
+  each implies `std` and the `format` meta-feature.
+- `format`, the `image`-crate format backend, implied by
+  `png`/`jpeg`/`gif`/`webp`.
+- `std`, default, the standard library, required by `simple`, `kitty`,
+  `iterm2`, and the format features.
 
-A decode backend is required (`simple` or one of the
-`png`/`jpeg`/`gif`/`webp` features).
+The `kitty` and `iterm2` protocols decode `PNG` through the lightweight
+`png`-crate decoder, or the `image`-crate format backend when a
+`png`/`jpeg`/`gif`/`webp` feature is enabled.
 
 # Examples
 
 Parse an iTerm2 inline image:
 
 ```rust
-use jetfish_image::parse_iterm2;
+use jetfish_image::iterm2::parse;
 
 let body: [&[u8]; 1] = [b"File=inline=1:AAAA"];
-let img = parse_iterm2(&body).unwrap();
+let img = parse(&body).unwrap();
 assert_eq!(img.bytes, vec![0, 0, 0]);
 ```
 

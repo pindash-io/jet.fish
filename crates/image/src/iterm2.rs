@@ -54,7 +54,7 @@ pub enum Resize {
 ///
 /// `None` when not `inline=1` or the base64 is invalid.
 #[must_use]
-pub fn parse_iterm2(body: &[&[u8]]) -> Option<Iterm2Image> {
+pub fn parse(body: &[&[u8]]) -> Option<Iterm2Image> {
     let (first, rest) = match body {
         // The first body param carries the `File=` prefix.
         [[b'F', b'i', b'l', b'e', b'=', first @ ..], rest @ ..] => (first, rest),
@@ -131,16 +131,10 @@ fn parse_resize(value: &[u8]) -> Option<Resize> {
     Some(resize)
 }
 
-/// Decodes an iTerm2 inline image payload to `(width, height, RGBA8)`.
-#[must_use]
-pub(crate) fn decode_iterm2(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    crate::decode_image(bytes)
-}
-
 /// Decodes and lays out an iTerm2 inline image at the cursor.
 #[must_use]
-pub fn place_iterm2(img: &Iterm2Image, ctx: ImageCtx) -> Option<Image> {
-    let (w, h, rgba) = decode_iterm2(&img.bytes)?;
+pub fn place(img: &Iterm2Image, ctx: ImageCtx) -> Option<Image> {
+    let (w, h, rgba) = crate::decode::decode_image(&img.bytes)?;
     Some(Image::new_with_iterm2(
         USizeVec2::new(
             ctx.cursor_col.saturating_sub(1),
@@ -159,7 +153,7 @@ mod tests {
     fn parses_inline_png() {
         // "aaaa" base64-decodes to 3 bytes; `PNG` validity is the host's job.
         let body: [&[u8]; 3] = [b"File=name=hello.png", b"size=3", b"inline=1:AAAA"];
-        let img = parse_iterm2(&body).unwrap();
+        let img = parse(&body).unwrap();
         assert_eq!(img.name.as_deref(), Some("hello.png"));
         assert!(!img.do_not_move_cursor);
         assert!(img.preserve_aspect_ratio);
@@ -169,7 +163,7 @@ mod tests {
     #[test]
     fn single_parameter_form() {
         let body: [&[u8]; 1] = [b"File=inline=1:AAAA"];
-        let img = parse_iterm2(&body).unwrap();
+        let img = parse(&body).unwrap();
         assert_eq!(img.bytes, vec![0, 0, 0]);
     }
 
@@ -186,6 +180,6 @@ mod tests {
     #[test]
     fn rejects_non_inline() {
         let body: [&[u8]; 1] = [b"File=inline=0:AAAA"];
-        assert!(parse_iterm2(&body).is_none());
+        assert!(parse(&body).is_none());
     }
 }
