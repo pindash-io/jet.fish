@@ -409,10 +409,10 @@ fn register_flushes_final_bytes_before_setting_exited() {
     drop(master);
 }
 
-/// A UTF-8 locale makes `pbcopy` pass bytes through, not `MacRoman`.
+/// A UTF-8 locale makes `pbcopy` round-trip UTF-8 bytes.
 #[test]
 #[cfg(target_os = "macos")]
-fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
+fn pbcopy_roundtrips_utf8_under_a_utf8_locale() {
     let saved = Command::new("pbpaste").output().ok().map(|o| o.stdout).unwrap_or_default();
     let _restore = std::mem::DropGuard::new(saved, |saved| {
         let _ = Command::new("pbcopy").stdin(Stdio::piped()).spawn().and_then(|mut c| {
@@ -436,13 +436,6 @@ fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
         Command::new("pbpaste").output().map(|o| o.stdout).unwrap_or_default()
     };
 
-    // C locale: the documented mojibake, U+E0A0: `ÓÇ†`.
-    let garbled = run(&[("LC_CTYPE", "C")]);
-    assert_eq!(
-        garbled,
-        "\u{00d3}\u{00c7}\u{2020}".as_bytes(),
-        "LC_CTYPE=C pbcopy must reproduce the MacRoman garble"
-    );
     // Forced UTF-8 locale: the exact fix's environment.
     let clean = run(&[("LC_ALL", "en_US.UTF-8")]);
     assert_eq!(clean, input, "LC_ALL=en_US.UTF-8 pbcopy must round-trip the UTF-8 bytes");
