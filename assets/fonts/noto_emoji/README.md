@@ -9,7 +9,7 @@ Source: `NotoColorEmoji.ttf` from
 
 ```sh
 fonttools subset NotoColorEmoji.ttf \
-  --output-file=NotoColorEmoji-Subset.ttf \
+  --output-file=NotoColorEmoji-subset.ttf \
   --unicodes=U+1F600,U+1F468,U+1F469,U+1F43B,U+1F441,U+1F5E8,U+2705,U+2744,U+2764,U+261D,U+1F1EE,U+1F1F3,U+1F1FA,U+1F3FB,U+20E3,U+200D \
   --layout-features='*' --glyph-names --notdef-glyph --notdef-outline \
   --recommended-glyphs --no-hinting --no-desubroutinize --drop-tables+=SVG

@@ -13,5 +13,5 @@ Regenerate with fontTools:
 ```bash
 pyftsubset LilexNerdFontMono-Regular.ttf \
   --text-file=<glyph list> --layout-features='*' \
-  --output-file=LilexNerdFontMono-Regular.ttf
+  --output-file=LilexNerdFontMono-Regular-subset.ttf
 ```

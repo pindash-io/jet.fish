@@ -322,7 +322,7 @@ mod tests {
     use super::extract_ligature_pairs;
 
     const LILEX: &[u8] =
-        include_bytes!("../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
+        include_bytes!("../../../assets/fonts/lilex/LilexNerdFontMono-Regular-subset.ttf");
 
     #[test]
     fn lilex_extraction_covers_the_hash_pairs() {

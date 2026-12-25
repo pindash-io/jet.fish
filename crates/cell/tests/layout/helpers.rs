@@ -60,7 +60,7 @@ pub(super) fn register_font(family: &str) -> bool {
 
 /// Loads the test font and returns its cell metrics, `None` if absent.
 pub(super) const TEST_FONT: &[u8] =
-    include_bytes!("../../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
+    include_bytes!("../../../../assets/fonts/lilex/LilexNerdFontMono-Regular-subset.ttf");
 
 pub(super) const TEST_FAMILY: &str = "Lilex Nerd Font Mono";
 
@@ -69,7 +69,7 @@ pub(super) const CJK_FONT: &[u8] =
     include_bytes!("../../../../assets/fonts/noto_cjk/NotoSansCJKsc-Regular-subset.otf");
 /// The vendored color-emoji subset (Noto Color Emoji).
 pub(super) const EMOJI_FONT: &[u8] =
-    include_bytes!("../../../../assets/fonts/noto_emoji/NotoColorEmoji-Subset.ttf");
+    include_bytes!("../../../../assets/fonts/noto_emoji/NotoColorEmoji-subset.ttf");
 /// The vendored Noto Sans subset (combining marks + superscripts).
 pub(super) const SANS_FONT: &[u8] =
     include_bytes!("../../../../assets/fonts/noto_sans/NotoSans-Regular-subset.ttf");
