@@ -23,3 +23,8 @@ BA = "BA"
 ommand = "ommand"
 # Tai Tham (U+1A20) is a Unicode script, not "Than".
 Tham = "Tham"
+
+[default.extend-identifiers]
+# OpenType Font files, the `.otf` extension, not "to/of/or/not/it".
+OTF = "OTF"
+OTFs = "OTFs"
