@@ -11,12 +11,16 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+jetfish_color.workspace = true
 vtty.workspace = true
 vtty_screen.workspace = true
 wasm-bindgen = "0.2"
 
 [lints]
 workspace = true
+
+[profile.release]
+strip = false
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false

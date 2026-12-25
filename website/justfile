@@ -4,7 +4,8 @@ set shell := ["bash", "-c"]
 
 npm := env("NPM", "npm")
 wasm_pack := env("WASM_PACK", "wasm-pack")
-term_out := "public/assets/term"
+# wasm-pack resolves `--out-dir` relative to the crate, so use an absolute path.
+term_out := join(justfile_directory(), "public/assets/term")
 
 # Install dependencies.
 install:
@@ -23,12 +24,12 @@ term:
 build *args: term
     {{npm}} run build -- {{args}}
 
-# Run the dev server.
-dev:
+# Run the dev server (builds the wasm terminal first).
+dev: term
     {{npm}} run dev
 
-# Preview the built site.
-preview:
+# Preview the built site (rebuilds first).
+preview: build
     {{npm}} run preview
 
 # Remove build artifacts.

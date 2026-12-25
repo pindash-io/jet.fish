@@ -1,4 +1,8 @@
-(function () {
+import init, { Terminal } from "/assets/term/term.js?v=3";
+
+await init();
+
+(() => {
   "use strict";
 
   var host = document.getElementById("vttyHost");
@@ -6,150 +10,146 @@
   var input = document.getElementById("bbInput");
   if (!host || !form || !input) return;
 
-  var term = document.createElement("pre");
-  term.className = "term";
-  host.replaceChildren(term);
-
+  var term = new Terminal();
+  var gridCols = 0;
+  var gridRows = 0;
   var history = [];
-  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-  var esc = function (value) { return String(value).replace(/[&<>"]/g, function (ch) { return ESC[ch]; }); };
-  var span = function (cls, text) { return '<span class="' + cls + '">' + esc(text) + "</span>"; };
-  var cyan = function (text) { return span("cyan", text); };
-  var amber = function (text) { return span("amber", text); };
-  var muted = function (text) { return span("muted", text); };
-  var red = function (text) { return span("red", text); };
-  var bold = function (text) { return '<span class="bold">' + esc(text) + "</span>"; };
-  var cmd = function (text) { return span("cmd", text); };
 
-  var prompt = function () {
-    return cyan("jet@bebop") + " " + muted("~") + " " + amber("❯");
+  var sgr = (code) => "\x1b[" + code + "m";
+  var RESET = sgr("0");
+  var BOLD = sgr("1");
+  var red = sgr("38;2;227;91;79");
+
+  var light = false;
+  var amber = sgr("38;2;156;131;95");
+  var cyan = sgr("38;2;119;231;255");
+  var muted = sgr("38;2;143;163;177");
+
+  var applyTheme = () => {
+    light = document.documentElement.dataset.theme === "light";
+    term.set_color_scheme(light ? 2 : 1);
+    amber = sgr("38;2;" + (light ? "122;100;69" : "156;131;95"));
+    cyan = sgr("38;2;" + (light ? "0;140;170" : "119;231;255"));
+    muted = sgr("38;2;" + (light ? "92;113;128" : "143;163;177"));
   };
 
-  var intro = function () {
-    return [
-      amber("SESSION") + " / 2071.04.03",
-      cyan("jet.fish") + " v0.1.0-alpha / demo session"
+  applyTheme();
+
+  var feed = (text) => term.feed(text);
+  var render = () => {
+    host.innerHTML = term.render();
+  };
+
+  var prompt = () => cyan + "jet@bebop" + RESET + " " + muted + "~" + RESET + " " + amber + "❯" + RESET;
+
+  var intro = () => {
+    feed(amber + "SESSION" + RESET + " / 2071.04.03\n");
+    feed(cyan + "jet.fish" + RESET + " v0.1.0-alpha / demo session\n");
+    feed("\n");
+    var cmds = ["help", "stack", "features", "theme", "clear"];
+    feed(muted + "try " + RESET + cmds.map((c) => amber + c + RESET).join(muted + ", " + RESET) + "\n");
+  };
+
+  var help = () => {
+    var row = (key, description) => "  " + amber + BOLD + key.padEnd(11) + RESET + muted + description + RESET;
+    feed(row("stack", "pipeline tree (Protocol I/O -> Layout & Grid -> Rasterization)") + "\n");
+    feed(row("features", "what works today") + "\n");
+    feed(row("theme", "preview CIELAB-derived xterm-256 cube") + "\n");
+    feed(row("clear", "reset console") + "\n");
+  };
+
+  var stack = () => {
+    var items = [
+      ["Event & PTY", "Calloop + rustix", "PTY I/O, timers, wake throttling, termios, process control"],
+      ["Protocol I/O", "vtty + fearless_simd", "#![forbid(unsafe_code)], no_std by default, zero-alloc hot path"],
+      ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
+      ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
     ];
+    feed(cyan + "jet.fish" + RESET + "\n");
+    items.forEach((item, index) => {
+      var last = index === items.length - 1;
+      feed(muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(19) + RESET + cyan + item[1] + RESET + "\n");
+      feed(muted + (last ? "   └─ " : "│  └─ ") + RESET + muted + item[2] + RESET + "\n");
+    });
   };
 
-  // The xterm-256 color cube, colors 16..231, as a 6x6x6 swatch grid.
-  var cube = function () {
-    var levels = [0, 95, 135, 175, 215, 255];
-    var rows = [];
+  var features = () => {
+    var feature = (key, description) => "  " + amber + BOLD + "- " + key + RESET + muted + description + RESET;
+    feed(feature("VT/xterm:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
+    feed(feature("Images:", " Sixel, kitty graphics, iTerm2") + "\n");
+    feed(feature("Ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
+    feed(feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)") + "\n");
+    feed(feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube") + "\n");
+    feed(feature("Surfaces:", " windows, tabs, and splits on one wgpu context") + "\n");
+    feed(feature("Shell & OSC:", " OSC 133 markers, OSC 7 cwd, OSC 8/52, OSC 9/99/777") + "\n");
+    feed(feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting") + "\n");
+  };
+
+  var theme = () => {
+    feed(muted + "base16 anchors" + RESET + " " + cyan + "->" + RESET + " " + muted + "CIELAB interpolation" + RESET + " " + cyan + "->" + RESET + " " + muted + "6x6x6 xterm-256 cube" + RESET + "\n");
+    var out = "";
     for (var r = 0; r < 6; r += 1) {
-      var cells = [];
       for (var g = 0; g < 6; g += 1) {
         for (var b = 0; b < 6; b += 1) {
-          cells.push('<i style="background:rgb(' + levels[r] + ',' + levels[g] + ',' + levels[b] + ')"></i>');
+          out += sgr("38;5;" + (16 + r * 36 + g * 6 + b)) + "█";
         }
       }
-      rows.push('<div class="cube-row">' + cells.join("") + "</div>");
+      out += RESET + "\n";
     }
-    return '<div class="term-cube">' + rows.join("") + "</div>";
+    feed(out);
   };
 
-  var mock = function (command) {
+  var run = (command) => {
     var name = command.trim().toLowerCase().split(/\s+/)[0];
-    if (name === "help") {
-      var row = function (key, description) {
-        return "  " + cmd(key.padEnd(11)) + muted(description);
-      };
-      return [
-        row("stack", "pipeline tree (Protocol I/O -> Layout & Grid -> Rasterization)"),
-        row("features", "what works today"),
-        row("theme", "preview CIELAB-derived xterm-256 cube"),
-        row("clear", "reset console")
-      ];
+    switch (name) {
+      case "help": help(); break;
+      case "stack": stack(); break;
+      case "features": features(); break;
+      case "theme": theme(); break;
+      case "clear": term.clear(); intro(); break;
+      case "": break;
+      default: feed(red + "command not found: " + RESET + command + "\n");
     }
-    if (name === "stack") {
-      var items = [
-        ["Event & PTY", "Calloop + rustix", "PTY I/O, timers, wake throttling, termios, process control"],
-        ["Protocol I/O", "vtty + fearless_simd", "#![forbid(unsafe_code)], no_std by default, zero-alloc hot path"],
-        ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
-        ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
-      ];
-      var lines = [cyan("jet.fish")];
-      items.forEach(function (item, index) {
-        var last = index === items.length - 1;
-        lines.push(muted(last ? "└─ " : "├─ ") + bold(item[0].padEnd(19)) + cyan(item[1]));
-        lines.push(muted(last ? "   └─ " : "│  └─ ") + muted(item[2]));
-      });
-      return lines;
-    }
-    if (name === "features") {
-      var feature = function (key, description) {
-        return "  " + cmd("- " + key) + muted(description);
-      };
-      return [
-        feature("VT/xterm:", " scroll regions, margins, alt screen, DEC 2026 synchronized output"),
-        feature("Images:", " Sixel, kitty graphics, iTerm2"),
-        feature("Ligatures:", " liga/calt, split at selection and SGR boundaries"),
-        feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)"),
-        feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube"),
-        feature("Surfaces:", " windows, tabs, and splits on one wgpu context"),
-        feature("Shell & OSC:", " OSC 133 markers, OSC 7 cwd, OSC 8/52, OSC 9/99/777"),
-        feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting")
-      ];
-    }
-    if (name === "theme") {
-      return [
-        muted("base16 anchors") + " " + cyan("->") + " " + muted("CIELAB interpolation") + " " + cyan("->") + " " + muted("6x6x6 xterm-256 cube"),
-        cube()
-      ];
-    }
-    if (name === "clear") return ["__clear__"];
-    if (!name) return [];
-    return [red("command not found:") + " " + esc(command)];
   };
 
-  var render = function () {
-    var lines = intro();
-    if (!history.length) {
-      lines.push(
-        "",
-        muted("try ") + cmd("help") + muted(", ") + cmd("stack") + muted(", or ") + cmd("theme")
-      );
-    }
-    history.forEach(function (entry) { lines = lines.concat(entry); });
-    term.innerHTML = lines.join("\n");
-    host.scrollTop = host.scrollHeight;
+  var runCommand = (command) => {
+    feed(prompt() + " " + amber + command + RESET + "\n");
+    run(command);
   };
 
-  var push = function (command) {
-    if (command === "__clear__") {
-      history.length = 0;
-      render();
-      return;
-    }
-    var result = mock(command);
-    if (result[0] === "__clear__") {
-      history.length = 0;
-      render();
-      return;
-    }
-    history.push([prompt() + " " + cmd(command)].concat(result));
-    render();
-  };
-
-  var measure = function () {
+  var cellSize = () => {
     var probe = document.createElement("span");
     probe.className = "vtty-probe";
-    probe.textContent = "0";
+    probe.textContent = "0000000000";
     host.appendChild(probe);
     var rect = probe.getBoundingClientRect();
     host.removeChild(probe);
-    document.documentElement.style.setProperty("--vtty-cell-w", (rect.width || 8.4) + "px");
-    document.documentElement.style.setProperty("--vtty-cell-h", (rect.height || 16.8) + "px");
+    var w = (rect.width || 84) / 10;
+    var h = rect.height || 16.8;
+    document.documentElement.style.setProperty("--vtty-cell-w", w + "px");
+    document.documentElement.style.setProperty("--vtty-cell-h", h + "px");
+    return { w: w, h: h };
   };
 
-  /* font-display: swap means the first measure can land on the fallback.
-     Re-measure once the webfonts settle so the grid matches the visible face. */
+  var fit = () => {
+    var cell = cellSize();
+    var style = getComputedStyle(host);
+    var pw = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    var cols = Math.max(1, Math.floor((host.clientWidth - pw) / cell.w));
+    var ph = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    var rows = Math.max(1, Math.floor((host.clientHeight - ph) / cell.h));
+    if (cols === gridCols && rows === gridRows) return;
+    gridCols = cols;
+    gridRows = rows;
+    term.resize(cols, rows);
+  };
+
   if (document.fonts && document.fonts.ready) {
     var metricsSynced = false;
-    var syncMetrics = function () {
+    var syncMetrics = () => {
       if (metricsSynced) return;
       metricsSynced = true;
-      measure();
+      fit();
       render();
     };
     document.fonts.ready.then(syncMetrics);
@@ -158,23 +158,53 @@
     }
   }
 
-  form.addEventListener("submit", function (event) {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     var command = input.value.trim();
     input.value = "";
-    push(command || "");
+    runCommand(command);
+    history.push(command);
+    render();
+    host.scrollTop = host.scrollHeight;
     input.focus();
   });
 
-  host.addEventListener("click", function () { input.focus(); });
+  host.addEventListener("click", () => input.focus());
 
-  window.addEventListener("jetfish:download", function (event) {
-    history.push([amber("download") + " " + esc(event.detail || "") + " / demo"]);
+  window.addEventListener("jetfish:download", (event) => {
+    var atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 8;
+    feed(amber + "download" + RESET + " " + (event.detail || "") + " / demo\n");
     render();
+    if (atBottom) {
+      host.scrollTop = host.scrollHeight;
+    }
   });
 
-  window.addEventListener("jetfish:theme", function () { render(); });
+  window.addEventListener("jetfish:theme", () => {
+    applyTheme();
+    term.clear();
+    intro();
+    history.forEach((command) => runCommand(command));
+    render();
+    host.scrollTop = host.scrollHeight;
+  });
 
+  var refitScheduled = false;
+  var refit = () => {
+    if (refitScheduled) return;
+    refitScheduled = true;
+    requestAnimationFrame(() => {
+      refitScheduled = false;
+      fit();
+      render();
+    });
+  };
+  window.addEventListener("resize", refit);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(refit).observe(host);
+  }
+
+  fit();
+  intro();
   render();
-  measure();
 })();
