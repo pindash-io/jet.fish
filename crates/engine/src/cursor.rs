@@ -21,23 +21,18 @@ pub fn invert_cursor_cell(
     let cell_h_recip = cell_h.max(1.0).recip();
     let (row, col) = (row as isize, col as isize);
 
-    // Glyphs are emitted base-first, then their marks, so the most recent
-    // base's row is the row of the marks that follow it. A mark that overhangs
-    // the row, a Khmer below-vowel, has its ink center in the next row, so its
-    // row must come from its base, not its own ink.
+    // Marks take their row from their base, not their own ink (Khmer overhang).
     let mut current_base: Option<(u32, isize)> = None;
     for primitive in glyphs {
         let Some(glyph) = primitive.glyph_mut().filter(|g| g.is_outline()) else {
             continue;
         };
-        // The stored cell column, not the ink origin. A braille dot's
-        // bearing would round into the next cell.
+        // The stored cell column, not the ink origin (braille bearing).
         let glyph_col = glyph.cell_col as isize;
         if !(col..col + cells).contains(&glyph_col) {
             continue;
         }
-        // The glyph's vertical center, not its ink top. Box-drawing glyphs
-        // overhang the row top.
+        // The glyph's vertical center, not its ink top (box overhang).
         let center_row = ((glyph.pos.y + glyph.size.y * 0.5) * cell_h_recip).floor() as isize;
         if glyph.cells > 0 {
             current_base = Some((glyph.cell_col, center_row));
@@ -50,8 +45,7 @@ pub fn invert_cursor_cell(
         if glyph_row != row {
             continue;
         }
-        // Recolor only: the glyph keeps its natural position. Re-centering
-        // shifted normal glyphs by their bearing asymmetry.
+        // Recolor only; the glyph keeps its natural position.
         glyph.color = bg;
         glyph.bg_color = fg;
     }
@@ -66,8 +60,7 @@ mod tests {
 
     /// Outline glyph of `size` at `pos`, the shape the cursor inverts.
     fn glyph_at_pos(pos: Vec2, size: Vec2) -> Primitive {
-        // These tests use a 17px cell; derive the column from the position,
-        // the old pen had a zero bearing.
+        // These tests use a 17px cell; derive the column from the position.
         let cell_col = (pos.x / 17.0).round() as u32;
         Primitive::Glyph(GlyphPrimitive::new(
             pos,
@@ -89,9 +82,7 @@ mod tests {
         glyph_at_pos(Vec2::new(73.0, 4.0), Vec2::new(7.0, 6.0))
     }
 
-    /// The cursor is on the mark's cell.
-    ///
-    /// The mark keeps its natural position and is only recolored.
+    /// The cursor on a mark's cell recolors it, keeping its natural position.
     #[test]
     fn cursor_in_keeps_mark_natural_y() {
         let mut glyphs = [mark()];
@@ -120,9 +111,7 @@ mod tests {
         assert_eq!(glyphs[0].glyph().unwrap().color, 0xffff_0000);
     }
 
-    /// A row-1 glyph whose ink overhangs the row top is not row 0.
-    ///
-    /// Otherwise the nvim indent-guide `│` vanishes under the cursor.
+    /// A glyph overhanging its row top is not the cursor row (nvim `│`).
     #[test]
     fn row_below_overhang_is_not_cursor_row() {
         let mut glyphs = [glyph_at_pos(Vec2::new(58.0, 33.0), Vec2::new(4.0, 37.0))];
@@ -132,9 +121,7 @@ mod tests {
         assert_eq!(glyphs[0].glyph().unwrap().color, 0xffff_0000);
     }
 
-    /// A normal glyph keeps its natural x.
-    ///
-    /// Re-centering shifted it by its bearing asymmetry.
+    /// A normal glyph keeps its natural x, not re-centered.
     #[test]
     fn cursor_does_not_recenter_normal_glyph() {
         let mut glyphs = [glyph_at_pos(Vec2::new(19.0, 5.0), Vec2::new(14.0, 21.0))];
@@ -147,9 +134,7 @@ mod tests {
         assert_eq!(glyphs[0].glyph().unwrap().color, 0xffff_ffff);
     }
 
-    /// A 2-cell cursor inverts both columns of a wide glyph.
-    ///
-    /// A ZWJ family emoji's two members at adjacent cells.
+    /// A 2-cell cursor inverts both columns of a wide ZWJ family.
     #[test]
     fn wide_cursor_inverts_both_columns() {
         let mut glyphs = [
@@ -158,8 +143,7 @@ mod tests {
             // A neighbour at column 3 must not be inverted.
             glyph_at_pos(Vec2::new(51.0, 9.0), Vec2::new(14.0, 21.0)),
         ];
-        // Cursor snapped to the family's leading cell, col 1, spanning 2
-        // cells, block_w 2 x 17.
+        // The cursor snaps to the family's lead, col 1, spanning 2 cells.
         invert_cursor_cell(&mut glyphs, 0, 1, 17.0, 34.0, 34.0, 0, 0xffff_ffff);
         assert_eq!(glyphs[0].glyph().unwrap().color, 0xffff_ffff, "man must invert");
         assert_eq!(glyphs[1].glyph().unwrap().color, 0xffff_ffff, "woman must invert");
@@ -170,10 +154,7 @@ mod tests {
         );
     }
 
-    /// Color glyph, emoji in the cursor cell must not be tinted.
-    ///
-    /// A color glyph samples its own `RGBA`, so re-coloring flashes
-    /// it to the cursor bg.
+    /// A color glyph in the cursor cell is not tinted (own RGBA).
     #[test]
     fn color_glyph_is_not_tinted_by_the_cursor() {
         let mut glyphs = [Primitive::Glyph(GlyphPrimitive::new(
@@ -199,10 +180,7 @@ mod tests {
         assert_eq!(glyphs[0].glyph().unwrap().bg_color, 0);
     }
 
-    /// Right-column braille dot has a large left bearing.
-    ///
-    /// Its ink origin sits in the next cell, so the cursor match uses the
-    /// stored cell column, not the ink origin.
+    /// Braille's large bearing uses the stored cell column, not the ink origin.
     #[test]
     fn right_column_braille_dot_is_not_inverted_by_the_neighbour_cursor() {
         let mut glyphs = [Primitive::Glyph(GlyphPrimitive::new(
@@ -228,9 +206,7 @@ mod tests {
         assert_eq!(glyphs[0].glyph().unwrap().bg_color, 0);
     }
 
-    /// A mark that overhangs the bottom of its row, a Khmer below-vowel, is
-    /// still inverted with its base: its ink center sits in the next row, but
-    /// its row comes from the base.
+    /// An overhanging mark is inverted with its base, not its own row.
     #[test]
     fn bottom_overhanging_mark_is_inverted_with_its_base() {
         let mut base = glyph_at_pos(Vec2::new(5.0, 5.0), Vec2::new(13.0, 18.0));

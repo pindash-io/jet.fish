@@ -165,9 +165,7 @@ impl CellScreen {
         let full_viewport =
             !self.is_alt() && jetfish_geometry::is_full_viewport(self.scroll, self.shared.grid.y);
         if full_viewport && grow_scrollback {
-            // At the bottom, `LF` keeps the old top line and shifts the
-            // viewport, scrollback growth. The cursor adjustment is the
-            // caller's, `line_feed` clamps to the region bottom.
+            // `LF` at the bottom shifts the viewport; scrollback growth.
             self.compact_vp_top_line();
             self.lines.push_back(Line::new());
         } else {
@@ -263,14 +261,10 @@ impl CellScreen {
         if cols != self.shared.grid.x {
             if self.prompt_start_row.is_some() {
                 if self.at_prompt() {
-                    // When idle at the prompt, re-wrap only the scrollback and
-                    // leave the prompt clipped for the shell's own SIGWINCH
-                    // redraw, so it never jumps down.
+                    // Idle at the prompt: re-wrap scrollback only, leave the prompt clipped.
                     self.reflow_clip_from(cols, self.cursor.y.saturating_sub(1));
                 } else {
-                    // While streaming, the visible rows are terminal-owned
-                    // wrapped content, so re-wrap the whole buffer instead of
-                    // clipping the diff.
+                    // Streaming: re-wrap the whole buffer, not just the diff.
                     self.reflow(cols);
                 }
             } else {
@@ -293,17 +287,13 @@ impl CellScreen {
         }
         self.shared.grid.x = cols;
         self.reset_h_margins();
-        // No `clear_prompt_for_redraw` is called, because the TUI's query
-        // line is not the shell's `OSC 133` prompt and blanking it would eat
-        // the overlay.
+        // No prompt clear: the TUI's query line isn't the shell prompt.
     }
 
     /// Updates the ALT grid's width without reflow.
     pub fn set_cols_alt(&mut self, cols: usize) {
         self.shared.grid.x = cols.max(1);
-        // Clamp the cursor to the new width. The TUI redraws after SIGWINCH, but
-        // output arriving before then must not land out of bounds, a shrink could
-        // leave cursor.x past the last column.
+        // Clamp the cursor to the new width; output can't land out of bounds.
         self.cursor.x = clamp_col(self.cursor.x, self.last_col());
         // Same horizontal-margin reset as `set_cols`.
         self.reset_h_margins();
@@ -391,9 +381,7 @@ impl CellScreen {
     }
 
     pub(crate) fn line_feed(&mut self) {
-        // The cursor line is now complete: shrink its cluster slack. Bulk runs
-        // push exact, slack 0 so the hot path is a no-op, and `needs_freeze`
-        // avoids indexing `lines` there.
+        // The cursor line is complete; shrink its cluster slack.
         if self.scratch.contains(Flags::NEEDS_FREEZE) {
             let cursor_y = self.cursor.y;
             if let Some(line) = self.lines.get_mut(cursor_y) {
@@ -419,9 +407,7 @@ impl CellScreen {
             }
             return;
         }
-        // The fast path covers the power-on default, a full-viewport region with
-        // `DECLRMM` off, where `inside_margins` is always `true`, the `cat`/wrap hot
-        // path.
+        // The fast path: full-viewport region, `DECLRMM` off, always inside.
         if !self.buf.flags.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN)
             && jetfish_geometry::is_full_viewport(self.scroll, self.shared.grid.y)
         {
@@ -495,9 +481,7 @@ impl CellScreen {
         let sb = self.scroll_bounds();
         let region_top = sb.x;
         let region_bottom = sb.y;
-        // Same `DECSLRM` horizontal-margin gate as `line_feed`, applied to the
-        // region top: `RI` scrolls down only while the cursor column is inside
-        // the left/right margins, `DEC STD 070` / xterm / vte.
+        // `RI` scrolls only while the cursor is inside the `DECSLRM` margins.
         if self.cursor.y == region_top {
             if self.outside_margins(self.cursor.x) {
                 return;
@@ -507,9 +491,7 @@ impl CellScreen {
             self.scroll_down_one(region_top);
             return;
         }
-        // When below the region top, move up one line. Inside the region this clamps
-        // to the region top; outside it, above or below the region, it clamps to the
-        // viewport top. Never scrolls.
+        // Below the region top, move up one line, clamping, never scrolling.
         let in_region = self.cursor.y > region_top && self.cursor.y <= region_bottom;
         let top = if in_region { region_top } else { self.viewport_base() };
         self.cursor.y = self.cursor.y.saturating_sub(1).max(top);
@@ -586,9 +568,7 @@ impl CellScreen {
         let reverse = self.buf.flags.contains(TermFlags::WRAPAROUND)
             && (self.buf.flags.contains(TermFlags::REVERSE_WRAP) || extended);
         if !reverse {
-            // `CUB`/`BS` stop at the `DECSLRM` left margin when the cursor starts
-            // at or inside it, else at the screen edge, `low_limit`, matching
-            // xterm; `saturating_sub` alone would run past the margin.
+            // `CUB`/`BS` stop at the left margin, else the screen edge.
             let left = jetfish_geometry::low_limit(self.cursor.x, self.buf.margin.x, 0);
             self.cursor.x = self.cursor.x.saturating_sub(n.max(1)).max(left);
             self.scratch.set(Flags::WRAP_PENDING, false);

@@ -12,9 +12,7 @@ use jetfish_shell::TermInput;
 const COLS: usize = 80;
 const ROWS: usize = 24;
 
-/// The pinned identity for the `XTVERSION`/`XTGETTCAP` replies. The real
-/// default embeds `CARGO_PKG_VERSION`, which would churn every snapshot on
-/// each release.
+/// The pinned identity, so `CARGO_PKG_VERSION` doesn't churn snapshots.
 const IDENTITY: TerminalInfo = TerminalInfo::new("jetfish", "0.0.0", "test");
 
 /// Fixtures this suite covers, one directory per research target.

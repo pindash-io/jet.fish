@@ -62,9 +62,7 @@ impl CellScreen {
             }
         }
         let cursor_log = (
-            // `wrap_pending` means the cursor is clamped to the right edge
-            // but is logically one cell past the last printed char; add it
-            // back so the logical column is correct.
+            // wrap_pending is one cell past the last char; add it back.
             self.cursor.x + col_offset + usize::from(self.scratch.contains(Flags::WRAP_PENDING)),
             log_row,
         );
@@ -74,9 +72,7 @@ impl CellScreen {
             self.lines.iter().take(r.min(self.lines.len())).filter(|l| !l.wrapped()).count()
         });
 
-        // The bottom-relative anchor keeps the input line a fixed distance
-        // from the viewport bottom, so preserve the rows below the cursor
-        // instead of counting logical rows from the top.
+        // The bottom anchor keeps the input line a fixed distance from the bottom.
         let viewport_start = match clip_from {
             Some(clip) => clip,
             None => old_lines.saturating_sub(self.shared.grid.y.max(1)),
@@ -85,9 +81,7 @@ impl CellScreen {
         let remaining_rows = (old_lines - viewport_start).saturating_sub(cursor_rel_viewport + 1);
 
         let mut old = core::mem::take(&mut self.lines);
-        // A sync TUI's viewport rows are its own live overlay: split them off
-        // so the re-wrap below only touches the scrollback, then re-append
-        // them unchanged, the rendering clips them to the new width.
+        // A sync TUI's viewport is a live overlay; re-wrap only the scrollback.
         let viewport: VecDeque<Line> = if let Some(clip_from) = clip_from {
             old.split_off(clip_from)
         } else {
@@ -109,9 +103,7 @@ impl CellScreen {
             // re-wrap into extra rows.
             push_logical(&mut out, &mut logical, arena, offset, styles, new_cols);
         }
-        // A trailing soft-wrapped run, last row was `wrapped`, still holds
-        // cells in `logical`; flush it. A non-wrapped last row was already
-        // flushed in the loop, so an empty `logical` here means nothing to do.
+        // A trailing wrapped run still holds cells; flush it.
         if !logical.is_empty() {
             push_logical(&mut out, &mut logical, arena, offset, styles, new_cols);
         }
@@ -146,9 +138,7 @@ impl CellScreen {
         // unclamped logical column still lands at/beyond the row width.
         self.scratch.set(Flags::WRAP_PENDING, col >= new_cols);
         self.cursor.x = col.min(new_cols.saturating_sub(1));
-        // Re-anchor the prompt marker through the reflow, the logical row -> the new
-        // visual row, so `clear_prompt_for_redraw` still blanks the current prompt
-        // instead of the stale old row range.
+        // Re-anchor the prompt marker to the new visual row.
         let Some(log) = prompt_log_row else {
             return;
         };

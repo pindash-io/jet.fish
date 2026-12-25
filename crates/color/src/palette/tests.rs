@@ -101,8 +101,7 @@ fn insert_rgb_dedups_repeated_colors() {
     let b = p.insert_rgb(0x112233);
     assert_eq!(a, b, "repeated RGB must reuse its id");
     assert_ne!(a, p.insert_rgb(0x445566), "distinct RGBs get distinct ids");
-    // The exact map is collision-free. A low-bit-colliding RGB is a distinct
-    // entry, so re-inserting `a` still hits.
+    // The map is collision-free; a low-bit-colliding RGB is distinct.
     let colliding = p.insert_rgb(0x112233 + 8192);
     assert_ne!(a, colliding);
     assert_eq!(a, p.insert_rgb(0x112233));
@@ -114,8 +113,7 @@ fn reset_clears_interned_truecolors() {
     let id = p.insert_rgb(0x112233);
     assert_eq!(p.get(id), Some(0x112233));
     p.reset();
-    // After reset the truecolor entries are gone; re-inserting starts
-    // over from the first interned id.
+    // After reset the truecolor entries are gone; re-inserting starts over.
     assert!(p.is_default());
     assert_eq!(p.insert_rgb(0x112233), ColorId(258));
 }
@@ -127,8 +125,7 @@ fn resolve_falls_back_from_themed_to_engine() {
     // When unthemed, the engine defaults win.
     assert_eq!(p.resolve(DEFAULT_FG_ID, engine_fg, engine_bg), engine_fg);
     assert_eq!(p.resolve(DEFAULT_BG_ID, engine_fg, engine_bg), engine_bg);
-    // After `OSC 10/11`, the themed values win, and a plain id is not
-    // affected by either.
+    // After `OSC 10/11`, themed values win; a plain id is untouched.
     p.set_default_fg(Some(0x00ff00ff));
     p.set_default_bg(Some(0x0000ffff));
     assert_eq!(p.resolve(DEFAULT_FG_ID, engine_fg, engine_bg), 0x00ff00ff);
@@ -185,8 +182,7 @@ fn set_ansi_does_not_clear_the_osc4_mask() {
 #[test]
 fn the_truecolor_space_stops_at_u16_max() {
     let mut p = Palette::new();
-    // Every distinct color interns. The id space is `u16`, so the last
-    // insert that fits must not wrap.
+    // Every distinct color interns; the last fit must not wrap.
     let room = u16::MAX as usize + 1 - DEFAULT_PALETTE.len();
     for i in 0..room {
         let _ = p.insert_rgb(u32::from(i as u16) << 8);

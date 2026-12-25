@@ -42,9 +42,7 @@ impl CellScreen {
             }
             let right_limit = self.right_limit(self.cursor.x);
             let avail = right_limit.saturating_sub(self.cursor.x);
-            // Wrap uses the DFA width, a 0-cell ZWJ continuation still occupies its DFA
-            // width for the autowrap decision, while the cursor advance uses the collapsed
-            // width below.
+            // Wrap uses the DFA width; the cursor uses the collapsed width.
             let eff = rest_width;
             if eff <= avail {
                 let written = match widths {
@@ -65,9 +63,7 @@ impl CellScreen {
             // so it merges without consuming a cell, then re-split the rest.
             if merge_cells > 0 {
                 let first = rest.chars().next().unwrap_or(' ');
-                // Absorb the lead and its trailing selectors/marks together, or
-                // the next family member becomes a fresh base and pushes the
-                // tail off-grid.
+                // Absorb the lead and its marks together, or the tail goes off-grid.
                 let mut first_len = first.len_utf8();
                 let mut first_chars = 1_usize;
                 let widths = vtty_width::cell_widths(rest);
@@ -83,9 +79,7 @@ impl CellScreen {
                     }
                 }
                 if self.buf.flags.contains(TermFlags::WRAPAROUND) && merge_cells > avail {
-                    // With autowrap on, the continuation's DFA width alone
-                    // overflows, so it becomes a fresh base and the marks
-                    // follow on the new line.
+                    // With autowrap on, the continuation overflows into a fresh base.
                     self.break_zwj_continuation(&mut merge_cells);
                     continue;
                 }
@@ -124,9 +118,7 @@ impl CellScreen {
                     .prompt_start_row
                     .is_some_and(|p| (p..=p.saturating_add(1)).contains(&self.cursor.y))
             {
-                // The `OSC 133` prompt title, cwd clips at the right edge: write
-                // the fitting prefix and drop the overflow where the shell
-                // re-prints.
+                // The prompt title clips: write the prefix, drop the overflow.
                 self.write_overflow_prefix(rest, rest_width, avail, attrs);
                 self.cursor.x = right_limit - 1;
                 self.scratch.set(Flags::WRAP_PENDING, false);
@@ -137,9 +129,7 @@ impl CellScreen {
                 // it, so only the final char of the overflow sticks.
                 let bytes = self.write_overflow_prefix(rest, rest_width, avail, attrs);
                 if bytes < rest.len() {
-                    // The last single-cell char overwrites the rightmost column;
-                    // wide chars and trailing selectors drop, but a trailing
-                    // ZWJ/mark still attaches.
+                    // The last char overwrites the rightmost column; wide chars drop.
                     if let Some(last) = overflow_last_cell(&rest[bytes..]) {
                         self.cursor.x = right_limit - 1;
                         self.write_at_cursor(&last, 1, attrs, false, None, dfa);
@@ -149,9 +139,7 @@ impl CellScreen {
                 self.scratch.set(Flags::WRAP_PENDING, false);
                 return;
             }
-            // Split the run at the wrap column. ASCII fast path: when the
-            // remaining byte count equals the remaining cell count, every
-            // char is one cell: split on bytes, no per-char width lookup.
+            // Split at the wrap column; ASCII splits on bytes.
             if rest.len() == rest_width {
                 let bytes = avail.min(rest.len());
                 self.write_at_cursor(&rest[..bytes], bytes, attrs, false, None, dfa);
@@ -344,9 +332,7 @@ impl CellScreen {
             // One tail-class check serves both the mid-line overwrite and
             // the append gate below, the hot path otherwise calls it twice.
             let tail_clean = line.tail_clean_for_ascii();
-            // Clean-tail mid-line overwrite first, the repaint case: no
-            // trailing blanks, so `x < len` is a true mid-line edit: skip
-            // the append gate entirely.
+            // Clean-tail overwrite first: a true mid-line edit skips the gate.
             if tail_clean && x < line.len() {
                 state.put_ascii_midline_fast(
                     x,
@@ -452,9 +438,7 @@ fn overflow_last_cell(overflow: &str) -> Option<String> {
     let ow_widths = vtty_width::cell_widths(overflow);
     let mut start: Option<usize> = None;
     for ((i, c), &w) in overflow.char_indices().zip(ow_widths.iter()) {
-        // A single-cell base, not a 0-width continuation: a `❤` inside
-        // `👍 ZWJ ❤ VS16` drops with the `👍`, while a `❤ VS16` base keeps the
-        // `❤`.
+        // A single-cell base (not 0-width) drops with its lead.
         if w > 0 && vtty_width::cell_width(c) == Some(1) {
             start = Some(i);
         }

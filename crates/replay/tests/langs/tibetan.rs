@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Replays captured Tibetan, Kailasa prompts: the packed tsheg/fallback
-//! glyph cell model and a reverse-video selection over the run.
+//! Replays captured Kailasa prompts: the packed tsheg/fallback cell model.
 
 const COLS: usize = 80;
 const ROWS: usize = 5;

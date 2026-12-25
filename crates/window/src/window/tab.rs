@@ -144,9 +144,7 @@ impl Tab {
         let idx = self.focused;
         self.surfaces.remove(idx);
 
-        // The forward neighbour first, then the backward one: the band that
-        // matches the closed surface's cross-axis size is its sibling and
-        // absorbs the space.
+        // Forward neighbour first; the matching band absorbs the space.
         let band = sibling_band(&self.surfaces, closed, RECT_EPS, idx..self.surfaces.len())
             .or_else(|| sibling_band(&self.surfaces, closed, RECT_EPS, (0..idx).rev()));
 

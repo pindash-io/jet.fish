@@ -46,10 +46,7 @@ impl CellSpansBuilder {
         let start = self.text.len();
         let selected =
             self.selected_cols.is_some_and(|r| self.col < r.end && r.start < self.col + cell_w);
-        // Record a shaping split when a selection edge separates two chars that form a
-        // multi-cell ligature, `..`, `=>`, `->`, `==`, `||`, `…`. Single-glyph
-        // contextual alternates, a time `:` centered between digits, must not split,
-        // or the glyph changes font/baseline.
+        // Split when a selection edge separates a multi-cell ligature.
         if let (Some(prev_selected), Some(prev_char)) = (self.last_selected, self.last_cell_char)
             && prev_selected != selected
             && ligature_pair(prev_char, cell.ch())
@@ -57,16 +54,11 @@ impl CellSpansBuilder {
             self.shaping_splits.push(start);
         }
         self.last_selected = Some(selected);
-        // A 0-width cell is a lone mark, `SGR` split a combining mark into its own
-        // cell: give it a ZWSP so parley shapes it at its own cell, not merged into
-        // the previous grapheme, the accent on the space.
+        // A lone mark gets a ZWSP so parley shapes it at its own cell.
         if cell.width() == 0 {
             self.text.push('\u{200B}');
         }
-        // Between two non-ASCII cells, separate the graphemes so parley cannot
-        // merge them into a bogus multi-cell cluster, Thai `ห` + `ฉ`. A spacing
-        // mark, Thai `ำ` still joins its base via GB9a, and a Lao/Thai postposed
-        // vowel, `າ`, `า` or a Lao preposed vowel, `ເ` belongs to the same visual
+        // Between two non-ASCII cells, separate the graphemes.
         // syllable, so those are not split either.
         if let Some(prev) = self.last_cell_char
             && !prev.is_ascii()
@@ -78,9 +70,7 @@ impl CellSpansBuilder {
         {
             self.text.push('\u{200B}');
         }
-        // A skin-tone modifier attaches only to an Emoji_Modifier_Base; after
-        // any other char it is a standalone 2-cell swatch, so split it from
-        // the grapheme, otherwise GB9 merges `x🏻` into one cluster.
+        // A skin-tone modifier attaches only to an Emoji_Modifier_Base.
         if let Some(prev) = self.last_cell_char
             && vtty_width::Properties::get(cell.ch()).is_emoji_modifier()
             && !vtty_width::Properties::get(prev).is_modifier_base()
@@ -94,9 +84,7 @@ impl CellSpansBuilder {
         // Blank cells are ordinary spaces: width-1 and printable.
         self.text.push(cell.ch());
         if let Some(cm) = combining {
-            // ZWSP splits the base`↔`mark grapheme so parley doesn't precompose,
-            // e + U+0301: `é`. Only split a canonically-composing pair;
-            // VS16/VS15/ZWJ stay with the emoji cluster.
+            // ZWSP splits a composing pair so parley doesn't precompose.
             if cell.ch() != ' '
                 && cm.chars().next().is_some_and(|m| vtty_width::has_precomposed(cell.ch(), m))
             {
@@ -119,9 +107,7 @@ impl CellSpansBuilder {
         }
         let attrs = cell.attrs(styles);
         let style = attrs.to_span_style();
-        // `SGR 7` inverse is resolved at RGB level and not carried in the span
-        // style, but it must still split the span. Selection edges do not
-        // split spans here: they are handled by `shaping_splits` above.
+        // `SGR 7` inverse must still split the span.
         let inverse = attrs.inverse();
         if self.last_style == Some(style) && self.last_inverse == Some(inverse) {
             if let Some(sp) = self.spans.last_mut() {
@@ -138,9 +124,7 @@ impl CellSpansBuilder {
     /// buffers.
     #[must_use]
     pub fn finish(&self) -> (&str, &Spans, Option<Range<usize>>) {
-        // Expand the cursor range to the whole grapheme cluster so the
-        // isolation does not split a SpacingMark from its base, Thai `ทำ`'s `ำ`.
-        // Never shrink: a ZWJ family's cell already spans its whole cluster.
+        // Expand the cursor range to the whole grapheme, never shrink.
         let cursor_range = self.cursor_range.map(|r| {
             let start = grapheme_start(&self.text, r.start);
             let end = r.end.max(grapheme_end(&self.text, r.start));

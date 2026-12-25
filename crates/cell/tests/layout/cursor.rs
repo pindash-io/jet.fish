@@ -7,8 +7,7 @@ use jetfish_primitive::CURSOR_PAGE;
 
 use super::*;
 
-/// Blurred, unfocused block cursor reaches the layout as a hollow
-/// outline: four solid edges, no fill, no text inversion.
+/// The blurred block cursor is a hollow outline, no fill.
 #[test]
 fn blurred_block_cursor_is_hollow_outline() {
     let _g = atlas_guard();
@@ -28,14 +27,11 @@ fn blurred_block_cursor_is_hollow_outline() {
     let width = 80.0 * cw;
     let glyphs = layout_glyphs(&mut ct, width);
     let solids: Vec<_> = glyphs.iter().filter(|g| is_solid(g)).collect();
-    // Blurred block cursor = 4 hollow edges, the x text glyph is not inverted, so
-    // there is no fill rect over it.
+    // The blurred cursor has 4 hollow edges; the glyph is not inverted.
     assert_eq!(solids.len(), 4, "blurred block cursor must be 4 hollow edges, got {solids:?}");
 }
 
-/// Blurred split pane has the os window focused but is not the active
-/// pane: its block cursor stays hollow and steady, no blink, so only the
-/// one active pane blinks.
+/// A blurred pane's cursor stays hollow and steady; only the active pane blinks.
 #[test]
 fn inactive_split_pane_cursor_is_hollow_and_steady() {
     let _g = atlas_guard();
@@ -61,13 +57,7 @@ fn inactive_split_pane_cursor_is_hollow_and_steady() {
     assert_eq!(solids.len(), 4, "inactive split pane must be hollow, got {solids:?}");
 }
 
-/// Cursor blink phase produces two distinct cached layouts.
-///
-/// Blink-on adds the cursor-colored block, + inverts the text, blink-off
-/// replaces it with an invisible default-bg placeholder so the bottom glue
-/// stays stable across the blink. The double-buffered vertex upload relies on
-/// these two states being distinct so the blink flip can swap buffers instead
-/// of re-uploading.
+/// Blink on/off produces two distinct cached layouts.
 #[test]
 fn cursor_blink_phase_switches_between_two_distinct_layouts() {
     let _g = atlas_guard();
@@ -85,9 +75,7 @@ fn cursor_blink_phase_switches_between_two_distinct_layouts() {
     let mut ct = test_term(state, U16Vec2::new(80, 5), glam::Vec2::new(cw, cell_h), true);
     let width = 80.0 * cw;
 
-    // Save the shared phase so the test restores it, the subsequent cursor tests
-    // assume the cursor is visible, i.e. blink on. Restored on drop, so a failing
-    // assertion can't leak the flipped phase into the next test.
+    // Save/restore the shared blink phase so a failing assertion can't leak.
     let initial_phase = jetfish_globals::Phase::cursor_blink_on();
     let _restore = std::mem::DropGuard::new(initial_phase, |initial| {
         while jetfish_globals::Phase::cursor_blink_on() != initial {
@@ -103,8 +91,7 @@ fn cursor_blink_phase_switches_between_two_distinct_layouts() {
     let on_solids: Vec<_> = on.iter().filter(|g| is_solid(g)).map(|g| path(g).color).collect();
     let on_text: Vec<_> = on.iter().filter(|g| is_outline(g)).map(|g| glyph(g).color).collect();
 
-    // Blink off: the block is swapped for an invisible default-bg
-    // placeholder, same span, no fill.
+    // Blink off: an invisible default-bg placeholder, same span.
     while jetfish_globals::Phase::cursor_blink_on() {
         jetfish_globals::Phase::toggle_cursor_blink();
     }
@@ -124,8 +111,7 @@ fn cursor_blink_phase_switches_between_two_distinct_layouts() {
     assert_eq!(on_text.len(), off_text.len(), "blink must not change the text glyph count");
 }
 
-/// Blurred split pane turns the bar cursor hollow, a thin outline, like
-/// the block cursor, and it stops blinking. It never disappears.
+/// A blurred bar cursor is a hollow outline and stops blinking.
 #[test]
 fn inactive_split_pane_bar_cursor_turns_hollow() {
     let _g = atlas_guard();
@@ -149,9 +135,7 @@ fn inactive_split_pane_bar_cursor_turns_hollow() {
     let glyphs = layout_glyphs(&mut ct, width);
     let solids: Vec<_> = glyphs.iter().filter(|g| is_solid(g)).collect();
     assert_eq!(solids.len(), 4, "blurred bar cursor must be a hollow outline, got {solids:?}");
-    // The blurred bar falls back to the full-cell hollow outline, a 2px bar
-    // outline is visually indistinguishable from the solid bar, so the top edge
-    // must span the whole cell, not just the 2px bar width.
+    // The blurred bar's top edge spans the whole cell, not the 2px bar.
     assert_eq!(
         solids[0].size().x,
         cw,
@@ -159,9 +143,7 @@ fn inactive_split_pane_bar_cursor_turns_hollow() {
     );
 }
 
-/// `toggle_cursor_blink` must only mark the layout dirty: the host flips the
-/// shared phase once per tick, so a per-surface flip would toggle it N times
-/// and cancel out, the new-tab cursor never blinked.
+/// `toggle_cursor_blink` only marks the layout dirty, never flips per surface.
 #[test]
 fn toggle_cursor_blink_marks_dirty_without_flipping_the_shared_phase() {
     let _g = atlas_guard();
@@ -185,9 +167,7 @@ fn toggle_cursor_blink_marks_dirty_without_flipping_the_shared_phase() {
     );
 }
 
-/// Splitting resizes the old pane and deactivates it. The resize clears the
-/// layout cache, so the next render must still produce the hollow cursor:
-/// the deactivation must not be lost across the resize.
+/// Deactivation survives a resize; the cursor stays hollow.
 #[test]
 fn resize_after_deactivate_keeps_the_cursor_hollow() {
     let _g = atlas_guard();
@@ -251,8 +231,7 @@ fn cursor_on_trailing_blank_line_stays_in_view() {
     );
 }
 
-/// The cursor block must sit on the cursor page so it draws over the
-/// selection tint but under the text glyphs, the inverted glyph shows through.
+/// The cursor sits over the selection tint, under the text glyphs.
 #[test]
 fn cursor_block_draws_on_the_cursor_page() {
     let _g = atlas_guard();
@@ -285,9 +264,7 @@ fn cursor_block_draws_on_the_cursor_page() {
     );
 }
 
-/// The cursor over the `-` between two CJK cells must not drop the
-/// following CJK glyph: the cursor range is the arrow, not the ZWSP
-/// separator pushed before it.
+/// The cursor over the `-` keeps the following CJK glyph.
 #[test]
 fn cursor_on_the_arrow_keeps_the_following_cjk_glyph() {
     let _g = atlas_guard();
@@ -324,8 +301,7 @@ fn cursor_on_the_arrow_keeps_the_following_cjk_glyph() {
     );
 }
 
-/// The full CJK test case: `詠泳咏`-`怺栐咏水`. The cursor over the arrow keeps
-/// every glyph. The cursor range is the arrow cell, not the ZWSPs around it.
+/// The cursor over the arrow keeps every CJK glyph.
 #[test]
 fn cursor_on_the_arrow_keeps_the_full_cjk_string() {
     let _g = atlas_guard();
@@ -363,8 +339,7 @@ fn cursor_on_the_arrow_keeps_the_full_cjk_string() {
     }
 }
 
-/// Renders `input` and asserts the block cursor pins to `cell`, not to a
-/// packed glyph's advance.
+/// The block cursor pins to the cell grid, not a glyph's advance.
 fn assert_block_cursor_pins_to_cell(input: &str, cell: usize, what: &str) {
     let _g = atlas_guard();
     let Some((cw, cell_h)) = test_font() else {
@@ -395,8 +370,7 @@ fn assert_block_cursor_pins_to_cell(input: &str, cell: usize, what: &str) {
     );
 }
 
-/// The block cursor must pin to the cell grid, not to a packed glyph's
-/// advance: on a mono glyph, past a lone glyph, and after a trailing space.
+/// The block cursor pins to the cell grid across mono, lone, and space cases.
 #[test]
 fn block_cursor_pins_to_the_cell_grid() {
     for (what, input, cell) in [
@@ -408,10 +382,7 @@ fn block_cursor_pins_to_the_cell_grid() {
     }
 }
 
-/// nvim spell-check: a curly underline (`4:3` + `58:2::...`) under a word.
-/// The block cursor on the word recolors the wave under it to the cursor's
-/// text color (the inverted background) and lifts it over the block, so it
-/// stays visible instead of being covered by the cursor.
+/// The cursor recolors and lifts the spell-check wave over the block.
 #[test]
 fn spell_check_wave_follows_the_cursor() {
     let _g = atlas_guard();
@@ -423,8 +394,7 @@ fn spell_check_wave_follows_the_cursor() {
     state.set_rows(5);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    // nvim spell-check: `config` with a red curly underline, then the cursor
-    // steps back onto the `g`.
+    // A red curly underline under `config`, cursor steps onto the `g`.
     parser.advance(&mut state, b"\x1b[4:3m\x1b[58:2::197:59:83mconfig\x1b[0m\x1b[D");
     state.flush();
     assert_eq!(state.cursor_col(), 5, "cursor sits on the g");
@@ -461,10 +431,7 @@ fn spell_check_wave_follows_the_cursor() {
     }
 }
 
-/// The wave overhangs its cell bottom by a few pixels, so it must not be
-/// recolored by a cursor on the *next* row. Without the row match, the
-/// overhang overlaps the row below and the previous line's wave flips color
-/// as the cursor moves down.
+/// The wave's overhang is not recolored by a cursor on the next row.
 #[test]
 fn spell_check_wave_on_the_previous_row_stays_put() {
     let _g = atlas_guard();
@@ -476,8 +443,7 @@ fn spell_check_wave_on_the_previous_row_stays_put() {
     state.set_rows(5);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    // `config` with a red curly underline on row 0, then a newline puts the
-    // cursor on row 1, away from the wave.
+    // The cursor moves to row 1, away from the wave.
     parser.advance(&mut state, b"\x1b[4:3m\x1b[58:2::197:59:83mconfig\x1b[0m\n");
     state.flush();
     assert_eq!(state.cursor_row(), 1, "cursor on the next row");
@@ -501,9 +467,7 @@ fn spell_check_wave_on_the_previous_row_stays_put() {
     );
 }
 
-/// A bar or underline cursor does not invert the text, so the spell-check
-/// wave must keep its color instead of being recolored to the background
-/// (which would make it invisible).
+/// A bar/underline cursor keeps the spell-check wave's color.
 #[test]
 fn spell_check_wave_stays_under_a_bar_cursor() {
     let _g = atlas_guard();
@@ -515,8 +479,7 @@ fn spell_check_wave_stays_under_a_bar_cursor() {
     state.set_rows(5);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    // `config` with a red curly underline, a steady bar cursor, then the
-    // cursor steps onto the `g`.
+    // A steady bar cursor steps onto the `g` with the wave.
     parser.advance(&mut state, b"\x1b[4:3m\x1b[58:2::197:59:83mconfig\x1b[0m\x1b[6 q\x1b[D");
     state.flush();
     assert_eq!(state.cursor_col(), 5, "cursor sits on the g");
@@ -537,8 +500,7 @@ fn spell_check_wave_stays_under_a_bar_cursor() {
     assert!(waves.iter().all(|g| path(g).page_index == 0), "a bar cursor must not lift the wave");
 }
 
-/// A reverse-video cursor must keep a CJK glyph on its cell, whether the
-/// cursor lands before or on top of it.
+/// A reverse-video cursor keeps a CJK glyph on its cell.
 #[test]
 fn reverse_cursor_keeps_the_cjk_glyph() {
     for (what, input) in

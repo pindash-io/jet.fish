@@ -16,8 +16,7 @@ fn decode(data: &[u8]) -> Option<super::SixelImage> {
 
 #[test]
 fn decodes_simple_image() {
-    // `#0;2;100;0;0` defines color 0 as red, 100% r, then `~`, `0x7e`
-    // draws all 6 vertical pixels, a `1x6` red line.
+    // `#0;2;100;0;0` defines red; `~` draws a 1×6 line.
     let img = decode(b"#0;2;100;0;0~").unwrap();
     assert_eq!((img.width, img.height), (1, 6));
     assert_eq!(img.pixels.len(), 24);
@@ -35,12 +34,10 @@ fn clamps_oversized_dimensions() {
 
 #[test]
 fn decodes_repeat_and_newline() {
-    // Red and green palette entries, then `~!60~-!60~-` draws 61 green sixels
-    // on the first row and 60 on the second.
+    // 61 green sixels on row 0, 60 on row 1.
     let img = decode(b"#0;2;100;0;0#1;2;0;100;0~!60~-!60~-").unwrap();
     assert_eq!((img.width, img.height), (61, 18));
-    // Top-left is green; the bottom-right cell, col 60, second row is
-    // undrawn, transparent because the second row has only 60 sixels.
+    // Top-left is green; the bottom-right cell is transparent.
     assert_eq!(&img.pixels[0..4], &[0, 255, 0, 255]);
     let last = (17 * 61 + 60) * 4;
     assert_eq!(&img.pixels[last..last + 4], &[0, 0, 0, 0]);
@@ -48,8 +45,7 @@ fn decodes_repeat_and_newline() {
 
 #[test]
 fn honors_raster_attributes() {
-    // `"1;1;4;6` declares a `4x6` image with square `1:1` pixels, larger
-    // than the actual `~` data, one sixel, so the extra columns are black.
+    // A 4×6 declaration larger than the data: extra columns are black.
     let img = decode(b"\"1;1;4;6#0;2;100;0;0~").unwrap();
     assert_eq!((img.width, img.height), (4, 6));
     assert_eq!((img.aspect_x, img.aspect_y), (1, 1));
@@ -60,8 +56,7 @@ fn honors_raster_attributes() {
 
 #[test]
 fn undefined_color_zero_is_transparent() {
-    // yazi-style sixel, no `#0` definition, the transparent background is
-    // drawn with color 0. Drawing only `#0` sixels must yield `alpha=0`.
+    // No `#0` definition; color-0 sixels yield alpha=0.
     let img = decode(b"#1;2;100;0;0#0~").unwrap();
     assert_eq!((img.width, img.height), (1, 6));
     for px in img.pixels.chunks(4) {
@@ -71,8 +66,7 @@ fn undefined_color_zero_is_transparent() {
 
 #[test]
 fn p2_raster_attrs_skip_the_bounds_scan() {
-    // `"1;1;4;6` gives `width=4` and `height=6`. The payload draws no pixels, so
-    // the P2 path must not require the P1 bounds scan.
+    // The empty payload must not require the P1 bounds scan.
     let img = decode(b"\"1;1;4;6").unwrap();
     assert_eq!((img.width, img.height), (4, 6));
     assert_eq!((img.aspect_x, img.aspect_y), (1, 1));

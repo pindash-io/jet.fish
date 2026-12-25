@@ -77,9 +77,7 @@ impl CellTerm {
         (self.0.state.cursor_visible() as u8).hash(&mut hasher);
         (self.0.state.cursor_shape() as u8).hash(&mut hasher);
         self.0.ext.pointer.selection.hash(&mut hasher);
-        // Hover underline folds into the key; line/col join it, hashing only the
-        // URI would serve a stale underline when the cursor moved to the same
-        // URL on another row.
+        // Fold hover + line/col into the key, not just the URI.
         self.0.ext.pointer.hyperlink.hash(&mut hasher);
         self.0.ext.pointer.abs_line.hash(&mut hasher);
         self.0.ext.pointer.col.hash(&mut hasher);

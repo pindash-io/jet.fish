@@ -11,13 +11,12 @@ pub(super) const THAI: &str = "ฉันกินกระจกได้ แต
 /// Glyph shapes: `(cell_col, atlas_size)`.
 type Shapes = Vec<(u32, U16Vec2)>;
 
-/// Registers Thonburi if the system ships it. `false` means "skip".
+/// Registers Thonburi; `false` means skip.
 fn register_thonburi() -> bool {
     register_font("Thonburi")
 }
 
-/// Renders the prompt + Thai text with the cursor at `col`, returning the
-/// glyphs' `(cell_col, atlas_size)` and the cursor block x.
+/// Renders the prompt + Thai text, returning glyphs and the cursor x.
 fn thai_render(cursor_col: usize, focused: bool) -> Option<(Shapes, Option<f32>)> {
     if !register_thonburi() {
         return None;
@@ -50,8 +49,7 @@ fn thai_render(cursor_col: usize, focused: bool) -> Option<(Shapes, Option<f32>)
     Some((shapes, cursor))
 }
 
-/// The width model is write-time truth: 36 chars: 27 cells, the nine vowel /
-/// tone marks are zero-width.
+/// The width model: 36 chars pack to 27 cells (nine zero-width marks).
 #[test]
 fn thai_width_model_is_27_cells() {
     let mut screen = CellScreen::new(Grid::new(80, 0));
@@ -62,9 +60,7 @@ fn thai_width_model_is_27_cells() {
     assert_eq!(screen.cursor_col(), 27, "cursor must land after 27 cells");
 }
 
-/// A reverse-video selection on just the trailing `ำ` cell of the composed `ทำ`,
-/// a two-cell ligature must still highlight the whole glyph, not the
-/// trailing cell's mono-grid extent.
+/// A selection on the trailing cell highlights the whole `ทำ` ligature.
 #[test]
 fn thai_reverse_video_on_the_trailing_cell_covers_the_whole_glyph() {
     let _g = atlas_guard();
@@ -93,11 +89,7 @@ fn thai_reverse_video_on_the_trailing_cell_covers_the_whole_glyph() {
         .filter_map(|p| p.glyph())
         .find(|g| !g.mono && g.packed_end - g.pos.x >= cw * 1.5)
         .expect("the two-cell ทำ ligature");
-    // The `ทำ` ligature's packed ink sits left of its cell grid, so the
-    // reverse-video background pins to the cell grid, col 3 and lines up
-    // with the cursor, not the ligature's packed extent.
-    // The selection background matches the ligature's packed extent: the
-    // trailing cell shares the whole glyph's ink left and advance right.
+    // The selection bg matches the ligature's packed extent, not its ink.
     assert_eq!(ligature.cell_col as f32, 2.0);
     assert!(
         (path(bg).pos.x - ligature.pos.x).abs() <= 1.0,
@@ -111,8 +103,7 @@ fn thai_reverse_video_on_the_trailing_cell_covers_the_whole_glyph() {
     );
 }
 
-/// Moving the cursor through the text must not break the composed `ทำ`,
-/// `ท` + `ำ` cluster: the glyph count and sizes stay identical at every cell.
+/// The cursor does not break the composed `ทำ` cluster.
 #[test]
 fn thai_cursor_does_not_break_the_sara_am_cluster() {
     let _g = atlas_guard();
@@ -144,9 +135,7 @@ fn thai_cursor_past_the_text_hugs_the_packed_end() {
     );
 }
 
-/// Renders `❯ {text}` in the alt screen with `rv`, a byte range in reverse
-/// video, a TUI cursor, returning the outline glyphs' `(cell_col, pos.x,
-/// size.x)`.
+/// Renders `❯ {text}` in the alt screen, returning outline glyphs.
 fn thai_render_text_rv(text: &str, rv: Option<(usize, usize)>) -> Option<Vec<(u32, f32, f32)>> {
     if !register_thonburi() {
         return None;
@@ -172,9 +161,7 @@ fn thai_render_rv(rv: Option<(usize, usize)>) -> Option<Vec<(u32, f32, f32)>> {
     thai_render_text_rv(THAI, rv)
 }
 
-/// Renders `❯ {text}` with `rv`, a byte range in Pi's explicit reverse
-/// color, `SGR` 38;2/48;2, returning the outline glyphs' `(cell_col, pos.x,
-/// size.x)`.
+/// Renders `❯ {text}` with Pi's explicit reverse color.
 fn thai_render_text_color(text: &str, rv: Option<(usize, usize)>) -> Option<Vec<(u32, f32, f32)>> {
     if !register_thonburi() {
         return None;
@@ -201,9 +188,7 @@ fn thai_render_text_color(text: &str, rv: Option<(usize, usize)>) -> Option<Vec<
     Some(outline_shapes(&glyphs))
 }
 
-/// A reverse-video cursor on the composed `ทำ`, `ท` + `ำ`, one grapheme cluster
-/// via `GB9a`, must not split the ligature: the glyphs stay identical to the
-/// plain run, no dangling full-cell `ำ` and no desynced following text.
+/// A reverse-video cursor must not split the composed `ทำ` ligature.
 #[test]
 fn thai_reverse_video_keeps_the_sara_am_ligature() {
     let _g = atlas_guard();
@@ -229,8 +214,7 @@ fn thai_reverse_video_keeps_the_sara_am_ligature() {
     }
 }
 
-/// The decomposed `ท` + `ํ` + `า`, NIKHAHIT + SARA AA, as typed, rather than
-/// the precomposed `ำ`, must also survive a reverse-video cursor.
+/// The decomposed `ท`+`ํ`+`า` also survives a reverse-video cursor.
 #[test]
 fn thai_reverse_video_keeps_the_decomposed_sara_aa() {
     let _g = atlas_guard();
@@ -252,11 +236,7 @@ fn thai_reverse_video_keeps_the_decomposed_sara_aa() {
     assert_eq!(glyphs, plain, "reverse video on the base cell must not change the glyph shapes");
 }
 
-/// Pi's selection highlights a byte range in an explicit reverse color, and
-/// a single-cell highlight may land on the base of a combining-mark cluster,
-/// `ฉ` + `ั`, `ก` + `ิ` or the decomposed `ท` + `ํ` + `า`. Each per-char highlight must
-/// keep the glyphs identical to the plain run: a style-split run must not
-/// under-count its chars and shift the following cells.
+/// A per-char highlight on a cluster base keeps the glyphs identical.
 #[test]
 fn thai_reverse_video_per_char_keeps_the_layout() {
     let _g = atlas_guard();
@@ -280,10 +260,7 @@ fn thai_reverse_video_per_char_keeps_the_layout() {
     }
 }
 
-/// A row-wide block background, Pi pads its block to the full width with
-/// spaces, then applies the bg to the whole padded line, must reach the pane's
-/// right edge: the trailing padding cells sit on the mono grid, so the bg rect
-/// must not stop at the packed text's end.
+/// A row-wide block background reaches the pane's right edge.
 #[test]
 fn thai_block_background_reaches_the_pane_edge() {
     let _g = atlas_guard();
@@ -318,9 +295,7 @@ fn thai_block_background_reaches_the_pane_edge() {
     );
 }
 
-/// The `ให้`, `ห` and `ฉัน`, `ฉ` cells must shape as separate glyphs: the shaper
-/// must not merge them into a bogus two-cell cluster. The `ทำ` cluster itself
-/// is one two-cell ligature whose advance is its full cell span.
+/// `ห` and `ฉ` shape separately; only `ทำ` forms a two-cell ligature.
 #[test]
 fn thai_give_and_chan_cells_shape_separately() {
     let _g = atlas_guard();
@@ -348,8 +323,7 @@ fn thai_give_and_chan_cells_shape_separately() {
         .expect("the two-cell ทำ ligature");
     assert_eq!(ligature.cell_col, 2, "the ทำ ligature leads at cell 2");
 
-    // The following `ห` and `ฉ` are separate one-cell glyphs, not a merged
-    // two-cell glyph.
+    // The following `ห` and `ฉ` are separate one-cell glyphs.
     let cols: Vec<u32> = outline.iter().map(|g| g.cell_col).collect();
     assert!(
         cols.contains(&4) && cols.contains(&5),
@@ -357,8 +331,7 @@ fn thai_give_and_chan_cells_shape_separately() {
     );
 }
 
-/// A reverse-video cell whose glyph has a positive bearing matches the
-/// glyph's ink left edge, not the cell grid.
+/// A reverse-video cell with a positive bearing matches the ink left edge.
 #[test]
 fn thai_reverse_video_bg_left_matches_the_glyph_ink() {
     let _g = atlas_guard();
@@ -392,8 +365,7 @@ fn thai_reverse_video_bg_left_matches_the_glyph_ink() {
     );
 }
 
-/// A reverse-video cell on a packed, proportional glyph must match the
-/// glyph's packed extent, ink left edge, advance right edge.
+/// A reverse-video cell matches a packed glyph's extent.
 #[test]
 fn thai_reverse_video_on_a_packed_glyph_matches_the_ink() {
     let _g = atlas_guard();
@@ -436,9 +408,7 @@ fn thai_reverse_video_on_a_packed_glyph_matches_the_ink() {
     );
 }
 
-/// A reverse-video cell on the `ใ`, a glyph with a 2px left bearing must start
-/// at its advance origin, `packed_end - advance`, not its ink: starting at
-/// the ink would leave a 2px gap after the preceding `ทำ`.
+/// A reverse-video cell on `ใ` starts at its advance origin, not its ink.
 #[test]
 fn thai_reverse_video_on_sara_ai_starts_at_the_advance_origin() {
     let _g = atlas_guard();
@@ -474,8 +444,7 @@ fn thai_reverse_video_on_sara_ai_starts_at_the_advance_origin() {
     );
 }
 
-/// A cursor on the `ทำ` ligature's lead cell stays one cell wide, 17px, not
-/// the whole 34px ligature: the block follows the terminal's cell cursor.
+/// A cursor on the `ทำ` lead cell stays one cell wide.
 #[test]
 fn thai_cursor_on_the_ligatures_lead_cell_stays_one_cell() {
     let _g = atlas_guard();
@@ -515,9 +484,7 @@ fn thai_cursor_on_the_ligatures_lead_cell_stays_one_cell() {
     );
 }
 
-/// A cursor on the `ทำ` ligature's trailing `ำ` cell sits at the packed pen
-/// between the two cells, the lead origin plus one cell slice of the ligature's
-/// advance, not the ligature's lead or the mono grid.
+/// A cursor on the `ทำ` trailing cell sits at the packed pen between cells.
 #[test]
 fn thai_cursor_on_the_trailing_cell_sits_at_the_packed_pen() {
     let _g = atlas_guard();
@@ -528,8 +495,7 @@ fn thai_cursor_on_the_trailing_cell_sits_at_the_packed_pen() {
     let Some((_, Some(x))) = thai_render(21, true) else {
         return;
     };
-    // The `ทำ` ligature's lead cell is 20; cell 21 is one cell slice into its
-    // advance.
+    // Cell 21 is one slice into the `ทำ` ligature's advance.
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(5);
     state.set_cell_size(cw as usize, cell_h as usize);

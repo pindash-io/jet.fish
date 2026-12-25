@@ -138,9 +138,7 @@ impl CellScreen {
         let insert = self.buf.flags.contains(TermFlags::INSERT);
         let cols = self.shared.grid.x;
         let protected = self.decsdca > 0;
-        // For zero-width attachment, with a pending wrap the cursor is on the
-        // rightmost char, else the mark attaches to the cell before it.
-        // `grapheme_open` takes the left cell only when unpinned.
+        // Zero-width attach: pending-wrap pins the cursor to the rightmost char.
         let prefer_before = self.grapheme_open() && !self.scratch.contains(Flags::WRAP_PENDING);
         let zwj_open = self.zwj_open();
         let state = self.state_mut();
@@ -244,9 +242,7 @@ impl CellScreen {
         let mut buf = [0_u8; 4];
         let encoded = base_ch.encode_utf8(&mut buf);
         self.write_at_cursor(encoded, 1, base_attrs, false, None, true);
-        // `write_at_cursor` does not advance the cursor; park it past the
-        // re-written base so the VS16 write attaches to the base, col 0 and
-        // the widening advances to col 2.
+        // Park the cursor past the base so VS16 attaches to it.
         self.cursor.x = 1;
         true
     }

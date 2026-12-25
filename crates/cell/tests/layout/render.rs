@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! Shared "variation keeps the glyph layout stable" tests.
-//!
-//! Selecting, highlighting, or reverse-videoing a run must never change the
-//! glyph shapes. One corpus per script drives the same assertions, instead of
-//! a copy-pasted render + loop pair per script file.
 
 use super::*;
 
@@ -22,9 +18,7 @@ const RENDER_SCRIPTS: &[RenderCase] = &[
     RenderCase { name: "Thai", font: "Thonburi", text: thai::THAI },
 ];
 
-/// Renders `❯ {text}` in the alt screen, optionally highlighting the byte span
-/// `[s, e)` with a reverse-video color or selecting `[2, active]`, returning
-/// the outline glyph shapes. `None` when the font isn't installed.
+/// Renders `❯ {text}`, returning the outline shapes (`None` if no font).
 fn render_shapes(
     font: &str,
     text: &str,

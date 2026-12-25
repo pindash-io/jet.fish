@@ -127,9 +127,7 @@ pub(crate) fn write_mid_line_run(
         let mut combining = CompactString::default();
         jetfish_line::collect_combining(&mut iter, &mut combining);
         if skip_first {
-            // A 0-cell continuation appends to the base's combining; on the
-            // base's continuation advance to the grapheme end, at the base
-            // overwrite.
+            // A 0-cell continuation appends to the base's combining.
             skip_first = false;
             if let Some(lead) = skip_lead {
                 let cells = line.coerce_cells(arena, offset);

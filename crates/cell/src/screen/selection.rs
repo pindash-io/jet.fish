@@ -153,9 +153,7 @@ impl CellScreen {
             let Some(line) = self.lines.get(abs_line) else {
                 break;
             };
-            // A row whose predecessor soft-wraps into it is a continuation of
-            // the same logical line: copy it without a newline. Explicit rows
-            // still separate on `\n`.
+            // A soft-wrapped continuation copies without a newline.
             if abs_line != s.line && !self.lines[abs_line - 1].wrapped() {
                 out.push('\n');
             }

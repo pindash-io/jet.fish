@@ -44,9 +44,7 @@ define_class!(
 
 impl AppDelegate {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        // SAFETY: the `alloc`/`init` pair follows objc2's
-        // designated-initializer contract, and `mtm` pins the
-        // construction to the main thread.
+        // SAFETY: the alloc/init pair follows objc2's designated-initializer contract.
         unsafe { msg_send![super(Self::alloc(mtm).set_ivars(())), init] }
     }
 }

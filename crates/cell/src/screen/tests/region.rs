@@ -19,8 +19,7 @@ fn decstbm_scroll_region() {
 
 #[test]
 fn one_param_decs_lrm_sets_left_margin() {
-    // `CSI Pl s`, single param sets the left margin only. A param-less
-    // `CSI s` is ANSI sc, not `DECSLRM`.
+    // Single-param `CSI Pl s` sets the left margin; `CSI s` is ANSI sc.
     let s = parse(b"\x1b[?69h\x1b[5s", 80);
     assert_eq!(s.buf.margin.x, 4);
     assert_eq!(s.buf.margin.y, 79);
@@ -37,9 +36,7 @@ fn decslrm_tracks_margins() {
 
 #[test]
 fn lf_ri_at_region_boundary_outside_margins_do_not_scroll() {
-    // `DEC STD 070`: when `DECSLRM` is active the scroll region is a rectangle;
-    // lf/ri that hit the region boundary outside the horizontal margins do
-    // nothing, xterm `index` / vte `cursor_down_with_scrolling`.
+    // `lf`/`ri` outside the margins do nothing when `DECSLRM` is active.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     // Alt screen, fixed 3-row grid, scroll region rows 2..3, margins 2..8.
@@ -89,8 +86,7 @@ fn ri_scrolls_partial_region_down() {
 
 #[test]
 fn decsldrm_set_left_margin_only_keeps_the_right() {
-    // `CSI Pl s`, one param sets the left margin only; the right margin
-    // stays where the previous `DECSLRM` left it, xterm/`DEC STD 070`.
+    // One param sets the left margin; the right stays put.
     let mut screen = screen(10, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[3;9s\x1b[5s");
@@ -101,8 +97,7 @@ fn decsldrm_set_left_margin_only_keeps_the_right() {
 
 #[test]
 fn decsldrm_set_right_margin_only_keeps_the_left() {
-    // `CSI ; Pr s`, empty left + Pr sets the right margin only; the left
-    // margin stays where the previous `DECSLRM` left it, ncurses smgrp.
+    // `CSI ; Pr s` sets the right margin; the left stays put.
     let mut screen = screen(10, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[3;9s\x1b[;7s");
@@ -113,8 +108,7 @@ fn decsldrm_set_right_margin_only_keeps_the_left() {
 
 #[test]
 fn decstbm_homes_cursor_to_viewport_top() {
-    // `DECSTBM` homes the cursor to the viewport top, xterm _setCursor, not
-    // the first scrollback line.
+    // `DECSTBM` homes the cursor to the viewport top, not scrollback.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     // Fill 5 lines: scrollback 2 + viewport 3.
@@ -129,8 +123,7 @@ fn decstbm_homes_cursor_to_viewport_top() {
 
 #[test]
 fn su_sd_preserve_cursor_and_clamp() {
-    // su, `CSI S` / sd, `CSI T` scroll the region but preserve the cursor
-    // position, and clamp to the region height.
+    // su/sd scroll the region, preserving the cursor and clamping.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"a\r\nb\r\nc");
@@ -142,6 +135,5 @@ fn su_sd_preserve_cursor_and_clamp() {
     screen.flush();
     assert_eq!(screen.cursor_row(), 0, "SU preserves the cursor row");
     assert_eq!(screen.cursor_col(), 0, "SU preserves the cursor col");
-    // A huge su clamps to the region height, this would loop 100 times without the
-    // clamp: the test completing proves it didn't.
+    // A huge su clamps to the region height; no 100x loop.
 }

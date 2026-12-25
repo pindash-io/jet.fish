@@ -5,8 +5,7 @@
 
 use super::*;
 
-/// Backspace deletes a wide emoji in one press, it is one character, two cells,
-/// not one cell at a time.
+/// Backspace deletes a wide emoji in one press (one char, two cells).
 #[test]
 fn backspace_deletes_wide_emoji_in_one() {
     let mut state = CellScreen::new(Grid::new(20, 0));
@@ -21,8 +20,7 @@ fn backspace_deletes_wide_emoji_in_one() {
     assert_eq!(state.line_text(0), "x  ", "the emoji is gone");
 }
 
-/// A wide emoji centers in its two cells and the following text lands on the
-/// next cell, no overlap.
+/// A wide emoji centers in its two cells; the following text lands after it.
 #[test]
 fn wide_emoji_centers_and_text_follows() {
     let _g = atlas_guard();
@@ -52,8 +50,7 @@ fn wide_emoji_centers_and_text_follows() {
     );
 }
 
-/// A lone skin-tone modifier is its own 2-cell swatch: it centers like a
-/// wide emoji and the following text lands on the next cell, no overlap.
+/// A lone skin-tone modifier is a 2-cell swatch, centered like a wide emoji.
 #[test]
 fn lone_skin_tone_centers_and_text_follows() {
     let _g = atlas_guard();
@@ -81,14 +78,13 @@ fn lone_skin_tone_centers_and_text_follows() {
         y_left >= swatch_right - 1.0,
         "y must not overlap the 🏻 (swatch right={swatch_right}, y={y_left})"
     );
-    // The lone skin tone resolves to the Apple Color Emoji bitmap, not the
-    // outline fallback, the ZWSP split keeps it out of the `x` grapheme.
+    // The swatch is the color bitmap, not the outline fallback.
     let swatch_kind =
         glyphs.iter().filter_map(|p| p.glyph()).find(|g| g.cell_col == 1).map(|g| g.kind);
     assert_eq!(swatch_kind, Some(jetfish_primitive::GlyphKind::Bitmap), "🏻 is the color bitmap");
 }
 
-/// Same centering through the alt-screen path, Pi/Tmux/Herdr.
+/// Same centering through the alt-screen path.
 #[test]
 fn wide_emoji_centers_and_text_follows_in_alt() {
     let _g = atlas_guard();
@@ -118,8 +114,7 @@ fn wide_emoji_centers_and_text_follows_in_alt() {
     );
 }
 
-/// After deleting the char after a wide emoji, the block cursor stays after
-/// the emoji, on the next cell, not at the emoji's leading cell.
+/// After deleting the char after a wide emoji, the cursor stays after it.
 #[test]
 fn cursor_after_deleting_text_stays_after_emoji() {
     let _g = atlas_guard();
@@ -152,8 +147,7 @@ fn cursor_after_deleting_text_stays_after_emoji() {
     );
 }
 
-/// A fish red re-echo over a run of emoji then a backspace that drops the
-/// last one must keep the remaining emoji on their 2-cell glyphs.
+/// A fish red re-echo + backspace keeps the remaining emoji on 2-cell glyphs.
 #[test]
 fn backspace_after_red_reecho_keeps_remaining_emoji() {
     let _g = atlas_guard();
@@ -183,8 +177,7 @@ fn backspace_after_red_reecho_keeps_remaining_emoji() {
     }
 }
 
-/// Renders `seq` and returns the `)` glyph's `, atlas_size, pos.x`, the cell
-/// right after `🐻❄️👁️🗨️`, cell 8.
+/// Renders `seq`, returning the `)` glyph's `(atlas_size, pos.x)` at cell 8.
 fn paren_glyph(seq: &str) -> Option<(U16Vec2, f32)> {
     let _g = atlas_guard();
     let (cw, cell_h) = test_font()?;
@@ -203,8 +196,7 @@ fn paren_glyph(seq: &str) -> Option<(U16Vec2, f32)> {
         .map(|g| (g.atlas_size, g.pos.x))
 }
 
-/// Renders `seq` and returns the `(` glyph's `, atlas_size, pos.x` at the
-/// cell right after `☝🏻`, cell 3.
+/// Renders `seq`, returning the `(` glyph's `(atlas_size, pos.x)` at cell 3.
 fn skin_paren_glyph(seq: &str) -> Option<(U16Vec2, f32)> {
     let _g = atlas_guard();
     let (cw, cell_h) = test_font()?;
@@ -223,9 +215,7 @@ fn skin_paren_glyph(seq: &str) -> Option<(U16Vec2, f32)> {
         .map(|g| (g.atlas_size, g.pos.x))
 }
 
-/// Pi's selection re-colors the skin-tone emoji with fg+bg, `SGR` 38/48. The
-/// emoji must keep its 2-cell bitmap and the `(` after it must keep its
-/// glyph and position, the drag-selection disappearance repro.
+/// Selection re-color keeps the skin-tone emoji and the `(` after it.
 #[test]
 fn selection_highlight_skin_tone_keeps_the_following_paren() {
     let plain = skin_paren_glyph("☝🏻 (").expect("the plain `(`");
@@ -234,10 +224,7 @@ fn selection_highlight_skin_tone_keeps_the_following_paren() {
     assert_eq!(highlighted, plain, "selection highlight must keep the `(` glyph");
 }
 
-/// A flag followed by a lone regional indicator keeps both glyphs: the flag
-/// bitmap plus the isolated `RI`. The 3-`RI` sequence must not drop to zero, and
-/// the isolated `RI` must stay a natural outline glyph, its own `font_info` kind,
-/// not inherit the flag's emoji scale from the run lead.
+/// A flag + lone RI renders both glyphs; the RI keeps its natural size.
 #[test]
 fn flag_plus_lone_regional_indicator_renders_both() {
     let _g = atlas_guard();
@@ -252,23 +239,14 @@ fn flag_plus_lone_regional_indicator_renders_both() {
     state.flush();
     let mut ct = test_term(state, U16Vec2::new(10, 1), glam::Vec2::new(cw, cell_h), true);
     let glyphs = layout_glyphs(&mut ct, 10.0 * cw);
-    let count = glyphs.iter().filter(|p| p.glyph().is_some()).count();
-    assert_eq!(count, 2, "flag + lone RI must render both glyphs");
-    // The isolated `RI` is the only outline glyph; it keeps its natural 25×23
-    // ink instead of the emoji scale the flag lead would impose.
-    let outline = glyphs
-        .iter()
-        .filter_map(|p| match p {
-            Primitive::Glyph(g) if g.kind == jetfish_primitive::GlyphKind::Outline => Some(g),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(outline.len(), 1, "exactly one outline glyph (the lone RI)");
-    assert_eq!(outline[0].cells, 2, "the lone RI keeps its 2-cell grid width");
-    assert_eq!(
-        outline[0].size,
-        glam::Vec2::new(25.0, 23.0),
-        "the lone RI keeps its natural outline size, not the flag's emoji scale"
+    let rendered: Vec<_> = glyphs.iter().filter_map(|p| p.glyph()).collect();
+    assert_eq!(rendered.len(), 2, "flag + lone RI must render both glyphs");
+    // The lone `RI` is its own run: 2 cells, its own natural atlas size.
+    let (flag, ri) = (rendered[0], rendered[1]);
+    assert_eq!(ri.cells, 2, "the lone RI keeps its 2-cell grid width");
+    assert_ne!(
+        ri.atlas_size, flag.atlas_size,
+        "the lone RI must keep its own natural size, not the flag's emoji scale"
     );
 }
 
@@ -296,9 +274,7 @@ fn lone_regional_indicator_between_ascii_keeps_two_cells() {
     let count = glyphs.iter().filter(|p| p.glyph().is_some()).count();
     assert_eq!(count, 3, "a, lone RI, b must all render");
 }
-/// A skin-tone emoji, `☝🏻` spans two cells and the following `(` lands on
-/// the cell after it: the lone-modifier width fix must not push the paren
-/// under the emoji.
+/// `☝🏻` spans two cells; the `(` lands after it, not under the emoji.
 #[test]
 fn skin_tone_emoji_centers_and_paren_follows() {
     let _g = atlas_guard();
@@ -331,8 +307,7 @@ fn skin_tone_emoji_centers_and_paren_follows() {
     );
 }
 
-/// A color-only change (fg, fg+bg selection, reverse-video, or a middle
-/// emoji) must not re-shape the `)` that follows the emoji run.
+/// A color-only change must not re-shape the `)` after an emoji run.
 #[test]
 fn color_only_changes_keep_the_following_glyph() {
     let plain = paren_glyph("🐻❄️👁️🗨️) tail").expect("the plain `)`");

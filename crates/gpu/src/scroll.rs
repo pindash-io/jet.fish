@@ -69,26 +69,21 @@ impl Scrollbar {
             return None;
         }
         let scroll_y = scroll_y.clamp(0.0, max_scroll);
-        // Thumb width matches the system overlay scrollbar: logical points
-        // scaled by DPI, macOS 2x: 16px, the ~8pt system thumb.
+        // Thumb width = system overlay scrollbar, scaled by DPI.
         let thumb_w = SCROLLBAR_WIDTH * scale_factor;
         let margin = SCROLLBAR_MARGIN * scale_factor;
 
-        // The thumb maps the viewport's line range in content space, not the
-        // scrollable range, which jumped on a height resize. The scroll offset
-        // stays fractional, sub-cell, so the thumb tracks it smoothly.
+        // The thumb maps the viewport's line range, not the scrollable range.
         let total = (content_h / cell_h).floor().max(1.0);
         let rows = (viewport.y / cell_h).floor().max(1.0);
         let scroll_lines = scroll_y / cell_h;
         let view_start = (total - scroll_lines - rows).clamp(0.0, total);
         let view_end = (view_start + rows).min(total);
 
-        // Cap the minimum thumb at the viewport, or a very short window passes
-        // an inverted `min > max` to `clamp`.
+        // Cap the min thumb at the viewport, avoiding `min > max`.
         let thumb_h = (view_end - view_start) / total * viewport.y;
         let thumb_h = thumb_h.clamp(SCROLLBAR_MIN_THUMB.min(viewport.y), viewport.y);
-        // The thumb top is the viewport's top line as a fraction of the
-        // content; the min-thumb clamp can push the bottom past the edge.
+        // The thumb top is a fraction of the content; the clamp can push past.
         let thumb_y = (view_start / total * viewport.y).clamp(0.0, viewport.y - thumb_h);
         let x = viewport.x - thumb_w - margin;
         let track_h = viewport.y - thumb_h;
@@ -115,24 +110,20 @@ impl Scrollbar {
 /// The vertical glyph shift for a resize/scroll frame.
 #[must_use]
 pub fn compute_y_shift(s: YShift) -> f32 {
-    // No sub-cell scroll: the layout floors `scroll_y` to whole cells, so a
-    // fractional remainder would show a partial line.
+    // No sub-cell scroll: the layout floors `scroll_y` to whole cells.
     if s.viewport_cropped {
-        // Glyphs arrive in viewport coords: at the bottom an overflowing buffer
-        // is bottom-anchored, a fitting one top-anchored at `y=0`.
+        // Overflowing buffers bottom-anchor; fitting ones top-anchor at y=0.
         let grid_h = snapped_grid_h(s.viewport_h, s.cell_h);
         let scrolled = s.scroll_y >= s.cell_h;
         return match s.anchor {
             ScrollAnchor::Center => (s.viewport_h - s.text_bottom) * 0.5,
-            // ALT, and top anchor: fixed top-anchored grid, shift 0. Gluing it
-            // would step the whole grid a cell across a boundary.
+            // Alt + top anchor: fixed grid, shift 0; gluing would step it.
             ScrollAnchor::Top => 0.0,
             ScrollAnchor::Bottom | ScrollAnchor::Auto | ScrollAnchor::Off => {
                 if scrolled {
                     0.0
                 } else if s.content_overflows {
-                    // Glue the content's whole-cell bottom, not the grid: for a frame after
-                    // SIGWINCH the glyphs are the old rows, so gluing the grid jumps.
+                    // Glue the content's bottom, not the grid (post-SIGWINCH old rows).
                     let rem = (s.text_bottom / s.cell_h).fract();
                     let is_cell_bottom = rem < 0.01 || rem > 0.99;
                     let overflows_grid = s.text_bottom > grid_h + s.cell_h * 0.5;
@@ -143,8 +134,7 @@ pub fn compute_y_shift(s: YShift) -> f32 {
                         grid_h
                     };
                     let shift = s.viewport_h - glue_h;
-                    // Grid glue clamps at 0; content glue may go negative, which pins the
-                    // content's bottom and clips the top during a shrink transient.
+                    // Grid glue clamps at 0; content glue can go negative (shrink).
                     if glue_content { shift } else { shift.max(0.0) }
                 } else {
                     0.0
@@ -153,8 +143,7 @@ pub fn compute_y_shift(s: YShift) -> f32 {
         };
     }
     if s.text_bottom > s.viewport_h || s.scroll_y > 0.0 {
-        // Top-down: shift up so the window's bottom hugs the viewport, kept
-        // even when the cropped window is exactly viewport-sized.
+        // Top-down: shift up so the window's bottom hugs the viewport.
         return s.viewport_h - s.text_bottom;
     }
     0.0
@@ -173,13 +162,11 @@ pub fn anchored_scroll(
     top_resize: bool,
     cursor_abs: f32,
 ) -> f32 {
-    // A buffer that fits has no scrollable range: the offset stays 0 in every
-    // anchor mode, so a short buffer never sits at half height.
+    // A fitting buffer has no scrollable range; the offset stays 0.
     if max_scroll_y <= 0.0 {
         return 0.0;
     }
-    // `Off` fixes the content: only clamp the offset; the thumb is recalculated
-    // from the new viewport/content ratio.
+    // `Off` clamps the offset and recalculates the thumb.
     if anchor == ScrollAnchor::Off {
         return scroll_y.clamp(0.0, max_scroll_y);
     }
@@ -187,8 +174,7 @@ pub fn anchored_scroll(
         return max_scroll_y * 0.5;
     }
 
-    // A TUI box taller than the viewport keeps its top, `┌` is one row above the
-    // query line; for a shell cursor at the bottom this is 0.
+    // A tall TUI box keeps its top; a shell cursor is 0.
     let total_lines = max_scroll_y / cell_h + rows_new;
     let box_top = cursor_abs - 1.0;
     let follow = ((total_lines - rows_new - box_top).max(0.0) * cell_h).min(max_scroll_y);
@@ -206,8 +192,7 @@ pub fn anchored_scroll(
         return max_scroll_y;
     }
 
-    // Scrolled up a full cell: top-anchored regardless of the resize anchor,
-    // bottom-keeping here rendered top-anchored, jumping a cell per row step.
+    // Scrolled up a full cell: top-anchored regardless of the anchor.
     let keep_top = if scroll_y >= cell_h {
         true
     } else {
@@ -288,8 +273,7 @@ mod tests {
 
     #[test]
     fn auto_top_edge_resize_scrolled_up_keeps_top_anchored() {
-        // Scrolled up, even a top-edge drag keeps the top pinned, the old bottom-
-        // keeping made the viewport jump by a cell per row step.
+        // A top-edge drag keeps the top pinned (no per-row jump).
         assert_eq!(
             anchored_scroll(500.0, CELL, 25.0, 20.0, 1000.0, ScrollAnchor::Auto, true, f32::MAX),
             600.0
@@ -315,8 +299,7 @@ mod tests {
 
     #[test]
     fn scrolled_up_always_keeps_top_anchored() {
-        // Scrolled up a full cell, the top line must stay pinned: even for a
-        // top-edge resize, which would otherwise keep the bottom and jump.
+        // A top-edge resize keeps the top pinned, not the bottom.
         let frac = 500.0 % CELL;
         let lines = (500.0 / CELL).floor();
         let expected = (lines + 25.0 - 20.0) * CELL + frac;
@@ -348,8 +331,7 @@ mod tests {
 
     #[test]
     fn explicit_anchor_overrides_direction() {
-        // Scrolled up, `500 >= cell`, `Bottom` now also keeps the top pinned,
-        // top-anchored scrollback, so it matches `Top`.
+        // `Bottom` also keeps the top pinned for top-anchored scrollback.
         let expected = (500.0 / CELL).floor() - 5.0;
         assert_eq!(
             anchored_scroll(500.0, CELL, 25.0, 30.0, 1000.0, ScrollAnchor::Bottom, true, f32::MAX),
@@ -411,9 +393,7 @@ mod tests {
         use super::Scrollbar;
         let cell = 36.0;
         let content_h = 42.0 * cell;
-        // Simulate the handle_resize flow: recompute scroll, snap to cells,
-        // then rebuild the thumb. The thumb top must equal view_start / total
-        // of the new viewport.
+        // Simulate handle_resize; thumb top = view_start/total.
         let simulate = |scroll_y: f32, rows_old: f32, rows_new: f32, viewport_y: f32| {
             let max_scroll = super::snapped_scroll_max(content_h, viewport_y, cell);
             let y = anchored_scroll(
@@ -446,8 +426,7 @@ mod tests {
         let cell = 36.0;
         let content_h = 42.0 * cell;
         let viewport = Vec2::new(1360.0, 900.0);
-        // A sub-cell offset, 1.6 lines scrolled up: the thumb must sit at the
-        // fractional position and `scroll_from_thumb_top` must return it back.
+        // A sub-cell offset sits the thumb at the fractional position.
         let scroll_y = 57.86;
         let sb = Scrollbar::new(viewport, content_h, scroll_y, cell, 1.0).unwrap();
         let view_start = (42.0_f32 - 57.86 / 36.0 - 25.0).clamp(0.0, 42.0);
@@ -481,8 +460,7 @@ mod tests {
 
     #[test]
     fn overflowing_buffer_glues_to_the_whole_cell_bottom() {
-        // 25 rows of 34px inside 854px leave a 4px margin; the glue is that
-        // margin, so the prompt rides the viewport bottom.
+        // The 4px margin is the glue; the prompt rides the bottom.
         let vh = 854.0;
         let text_bottom = 850.0 - 8.0;
         assert_eq!(shift(text_bottom, vh, 0.0, ScrollAnchor::Auto, true), vh - 850.0);
@@ -490,16 +468,14 @@ mod tests {
 
     #[test]
     fn sub_cell_viewport_does_not_shift_the_grid_up() {
-        // A viewport shorter than one cell clamps the glue at zero instead of
-        // pushing the prompt off-screen through the one-row boundary.
+        // A sub-cell viewport clamps the glue at zero.
         let vh = 32.0;
         assert_eq!(shift(TEXT_CELL - 8.0, vh, 0.0, ScrollAnchor::Auto, true), 0.0);
     }
 
     #[test]
     fn shrink_transient_snaps_to_the_content_cell() {
-        // The last row of the old content has no cell background, so the ink
-        // stops a descent short of its cell; the glue snaps up to that cell.
+        // The glue snaps up to the last row's cell.
         let vh = 174.0;
         let ink = 170.0 + TEXT_CELL - 8.0;
         assert_eq!(shift(ink, vh, 0.0, ScrollAnchor::Auto, true), vh - (170.0 + TEXT_CELL));
@@ -507,16 +483,14 @@ mod tests {
 
     #[test]
     fn grow_transient_glues_the_old_content_cell() {
-        // The old content is a whole cell shorter than the new grid; gluing its
-        // own cell pins the prompt for the frame before the shell reflows.
+        // Gluing the old content's cell pins the prompt pre-reflow.
         let vh = 238.0;
         assert_eq!(shift(204.0, vh, 0.0, ScrollAnchor::Auto, true), vh - 204.0);
     }
 
     #[test]
     fn shrink_transient_with_a_cell_background_glues_negative() {
-        // A whole-cell-multiple overflow glues negatively, which pins the bottom
-        // and clips the top.
+        // A whole-cell overflow glues negatively, pinning bottom, clipping top.
         let vh = 552.0;
         assert_eq!(shift(578.0, vh, 0.0, ScrollAnchor::Auto, true), vh - 578.0);
     }
@@ -544,8 +518,7 @@ mod tests {
 
     #[test]
     fn top_anchor_never_shifts() {
-        // The alt screen is a fixed grid; chasing nvim's statusline would step
-        // the whole grid a cell across a boundary.
+        // The alt screen is a fixed grid; gluing would step it.
         for text_bottom in [850.0, 850.2] {
             assert_eq!(shift(text_bottom, 854.0, 0.0, ScrollAnchor::Top, true), 0.0);
         }
@@ -558,8 +531,7 @@ mod tests {
 
     #[test]
     fn glue_tracks_the_window_one_pixel_at_a_time() {
-        // Growing the window by one pixel must move the glued content by one
-        // pixel, not jump a whole cell when the row count steps.
+        // A 1px grow moves content 1px, not a whole cell.
         let before = shift(842.0, 854.0, 0.0, ScrollAnchor::Auto, true);
         let after = shift(842.0, 855.0, 0.0, ScrollAnchor::Auto, true);
         assert_eq!(after - before, 1.0);
@@ -567,15 +539,13 @@ mod tests {
 
     #[test]
     fn sub_cell_scroll_at_the_bottom_keeps_the_glue() {
-        // The layout floors the offset to whole cells, so a remainder under one
-        // cell must not join the glue.
+        // A sub-cell remainder must not join the glue.
         assert_eq!(shift(842.0, 854.0, 5.0, ScrollAnchor::Auto, true), 854.0 - 850.0);
     }
 
     #[test]
     fn cursor_blink_does_not_toggle_the_glue() {
-        // The glue follows the buffer overflowing, not the rendered ink, or a
-        // blinking block cursor would move the grid.
+        // The glue follows overflow, not ink (blink would move the grid).
         let grid_h = 850.0;
         let cursor_on = grid_h;
         let cursor_off = grid_h - TEXT_CELL - 8.0;
@@ -592,22 +562,19 @@ mod tests {
 
     #[test]
     fn overhanging_glyph_still_glues_the_margin() {
-        // A powerline separator overhangs its cell; the glue stays the leftover
-        // margin, never a margin minus a cell.
+        // An overhanging separator keeps the leftover margin.
         assert_eq!(shift(852.0, 854.0, 0.0, ScrollAnchor::Auto, true), 854.0 - 850.0);
     }
 
     #[test]
     fn fitting_buffer_with_a_block_cursor_stays_top_anchored() {
-        // The inverse of the blink case: ink reaching the cell bottom does not
-        // bottom-anchor a buffer that fits.
+        // Ink reaching the bottom doesn't anchor a fitting buffer.
         assert_eq!(shift(850.0, 854.0, 0.0, ScrollAnchor::Auto, false), 0.0);
     }
 
     #[test]
     fn scrolled_up_content_is_top_anchored() {
-        // A full cell, or more up renders the visible window at zero, so there
-        // is neither glue nor sub-cell shift.
+        // A full cell up renders at zero: no glue, no sub-cell shift.
         for anchor in [ScrollAnchor::Top, ScrollAnchor::Bottom] {
             for scroll_y in [TEXT_CELL, TEXT_CELL * 2.0 + 5.0] {
                 assert_eq!(

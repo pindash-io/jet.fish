@@ -1,22 +1,14 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! File-based random fuzzing.
-//!
-//! Write deterministic random vt streams to disk, read them back, and replay
-//! them through the cell screen: asserting no panic and deterministic
-//! snapshots, same seed: same draw. Exercises the file round-trip in
-//! addition to the in-memory fuzz suite.
+//! Deterministic random vt streams on disk, replayed with no panic.
 
 use jetfish_replay::{Chunk, draw, generate, replay};
 
-/// Unique-per-call suffix so concurrent tests, which run on parallel threads
-/// and reuse the same `(seed, len)` pairs, never write/read the same temp file:
-/// a shared path races and makes the round-trip non-deterministic.
+/// Unique-per-call suffix so concurrent tests never share a temp file.
 static FILE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Writes `seed`/`len` random bytes to a temp file, read them back, and replay
-/// through the cell screen. Returns the drawn snapshot.
+/// Writes random bytes to a temp file, replays them, returns the snapshot.
 fn replay_file(seed: u64, len: usize) -> String {
     let bytes = generate::random_bytes(seed, len);
     let seq = FILE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

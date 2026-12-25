@@ -8,15 +8,12 @@ use super::*;
 
 pub(super) const KHMER: &str = "ខ្ញុំអាចញុំកញ្ចក់បាន ដោយគ្មានបញ្ហារ";
 
-/// Registers Noto Sans Khmer if the system ships it. `false` means "skip".
+/// Registers Noto Sans Khmer; `false` means skip.
 fn register_khmer() -> bool {
     register_font("Noto Sans Khmer")
 }
 
-/// The Khmer run's width model: base consonants are one cell each, the
-/// signs, coeng, marks, and the spacing vowels `ា` `ោ` are zero cells, so the
-/// coeng cluster and the spacing vowels join their base like the shell's
-/// cursor model.
+/// The Khmer width model: signs, coeng, marks, and spacing vowels are 0 cells.
 #[test]
 fn khmer_width_model_matches_the_cells() {
     let mut screen = CellScreen::new(Grid::new(80, 0));
@@ -30,8 +27,7 @@ fn khmer_width_model_matches_the_cells() {
     assert_eq!(screen.cursor_col(), total, "cursor must match the cell width");
 }
 
-/// Renders `❯ {KHMER}` in the alt screen, returning the outline glyphs'
-/// `, cell_col, pos.x, size.x`.
+/// Renders `❯ {KHMER}`, returning the outline glyphs.
 fn khmer_render() -> Option<Vec<(u32, f32, f32)>> {
     if !register_khmer() {
         return None;
@@ -49,16 +45,14 @@ fn khmer_render() -> Option<Vec<(u32, f32, f32)>> {
     Some(outline_shapes(&glyphs))
 }
 
-/// The `្ញ` coeng cluster must shape as one syllable: the coeng-marked
-/// consonant stays a subscript, not a full-size base at the next cell.
+/// The coeng cluster shapes as one syllable (subscript, not full-size).
 #[test]
 fn khmer_coeng_cluster_shapes_together() {
     let _g = atlas_guard();
     let Some(glyphs) = khmer_render() else {
         return;
     };
-    // `ខ`, cell 2 + `្`, mark + `ញ`, sub + `ុំ`, marks is one cluster, so cell 3
-    // must not carry a full-size `ញ` base glyph.
+    // Cell 3 must not carry a full-size `ញ` base; it's part of the cluster.
     let sub = glyphs.iter().find(|g| g.0 == 3);
     assert!(
         sub.is_none(),
@@ -66,8 +60,7 @@ fn khmer_coeng_cluster_shapes_together() {
     );
 }
 
-/// The `ខ្ញុំ` cluster is one packed cell, the subscript takes no advance,
-/// so the following base hugs it instead of leaving a one-cell gap.
+/// The subscript takes no advance, so the next base hugs it.
 #[test]
 fn khmer_coeng_cluster_advances_one_packed_cell() {
     let _g = atlas_guard();
@@ -87,8 +80,7 @@ fn khmer_coeng_cluster_advances_one_packed_cell() {
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
     let outline: Vec<_> =
         glyphs.iter().filter_map(|p| p.glyph()).filter(|g| g.is_outline()).collect();
-    // `ខ` is the base at cell 2; its advance is one cell, not the two-cell
-    // width-model sum, the subscript and marks take no advance.
+    // The base `ខ` takes one cell; the subscript and marks take none.
     let kha = outline.iter().find(|g| g.cell_col == 2 && !g.mono).expect("the ខ base");
     assert!(
         kha.advance <= cw * 1.5,
@@ -97,8 +89,7 @@ fn khmer_coeng_cluster_advances_one_packed_cell() {
     );
 }
 
-/// A two-cell Khmer cluster, `អ` + the spacing `ា` spans two cells now that
-/// the spacing vowel is one cell, Mc is 1.
+/// `អ`+`ា` spans two cells; the spacing vowel is one cell.
 #[test]
 fn khmer_spacing_vowel_cluster_spans_two_cells() {
     let _g = atlas_guard();
@@ -123,9 +114,7 @@ fn khmer_spacing_vowel_cluster_spans_two_cells() {
     assert_eq!(qa.cells, 2, "the spacing-vowel cluster must span two cells");
 }
 
-/// `អា` is two cells in the width model, `អ` + the spacing `ា` each one cell
-/// (Mc is 1), even though the shaper compresses them into one ~1.5-cell
-/// ligature: the grid keeps two cells so the cursor lands after the cluster.
+/// `អា` keeps two grid cells even though the ligature is ~1.5 cells.
 #[test]
 fn khmer_spacing_vowel_aa_is_two_cells() {
     let _g = atlas_guard();
@@ -146,8 +135,7 @@ fn khmer_spacing_vowel_aa_is_two_cells() {
     let widths: Vec<usize> = cells.cells.iter().map(|c| c.width() as usize).collect();
     assert_eq!(widths, vec![1, 1, 1], "អ ា ច must each be one cell");
     assert_eq!(st.cursor_col(), 3, "អាច must be three cells");
-    // The shaper compresses `អ` + `ា` into one ligature narrower than its two
-    // cells; the grid still reserves the full two cells.
+    // The `អ`+`ា` ligature is narrower than its two reserved cells.
     let mut ct = test_term(st, U16Vec2::new(80, 1), glam::Vec2::new(cw, cell_h), false);
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
     let qa = glyphs
@@ -163,8 +151,7 @@ fn khmer_spacing_vowel_aa_is_two_cells() {
     );
 }
 
-/// A Khmer cluster mark keeps its shaper bearing: the subscript's ink sits
-/// under the base, not one cell left of it.
+/// The subscript's ink sits under the base, not one cell left.
 #[test]
 fn khmer_cluster_marks_keep_their_shaper_bearing() {
     let _g = atlas_guard();
@@ -198,9 +185,7 @@ fn khmer_cluster_marks_keep_their_shaper_bearing() {
     );
 }
 
-/// Renders `❯ {KHMER}` with the cursor moved to `col`, returning
-/// `(cursor_x, packed_origin_at_col)` where the origin is the leftmost
-/// non-mono glyph's advance origin at that cell, if any.
+/// Renders `❯ {KHMER}`, returning `(cursor_x, packed_origin_at_col)`.
 fn khmer_cursor_render(col: usize) -> Option<(f32, Option<f32>)> {
     if !register_khmer() {
         return None;
@@ -238,8 +223,7 @@ fn khmer_cursor_render(col: usize) -> Option<(f32, Option<f32>)> {
     Some((cursor_x, origin))
 }
 
-/// The cursor moves one cell per column: the Khmer clusters' packed advance
-/// must not make the block stick or jump backward as the column grows.
+/// The cursor moves one cell per column, never sticking or jumping back.
 #[test]
 fn khmer_cursor_moves_one_cell_per_column() {
     let _g = atlas_guard();
@@ -255,9 +239,7 @@ fn khmer_cursor_moves_one_cell_per_column() {
     }
 }
 
-/// On a packed, proportional Khmer glyph the cursor block pins its left
-/// edge to the glyph's advance origin, not the mono cell grid: the packed
-/// run drifts left of the grid as its fractional advances accumulate.
+/// On a packed glyph the cursor pins to the advance origin, not the grid.
 #[test]
 fn khmer_cursor_pins_to_the_packed_glyph_origin() {
     let _g = atlas_guard();
@@ -272,9 +254,7 @@ fn khmer_cursor_pins_to_the_packed_glyph_origin() {
     }
 }
 
-/// A Khmer spacing vowel, `ោ` in `ដោ` is a 0-cell mark at its base's advance,
-/// so the cluster stays one cell, matching the shell's cursor model while
-/// the vowel still renders after the base.
+/// `ោ` is a 0-cell mark, so the `ដោ` cluster stays one cell.
 #[test]
 fn khmer_spacing_vowel_joins_its_base() {
     let _g = atlas_guard();
@@ -310,8 +290,7 @@ fn khmer_spacing_vowel_joins_its_base() {
     );
 }
 
-/// The spacing vowel `ោ`, one cell, Mc keeps its own advance, so the
-/// following `យ` clears its ink instead of overlapping it.
+/// The spacing vowel keeps its advance; the next base clears its ink.
 #[test]
 fn khmer_sara_oo_clears_the_following_base() {
     let _g = atlas_guard();
@@ -341,8 +320,7 @@ fn khmer_sara_oo_clears_the_following_base() {
     );
 }
 
-/// A reverse-video highlight over the coeng subscript's own cell must cover
-/// the subscript's ink, not the empty grid cell beside it.
+/// A highlight over the subscript's cell covers its ink, not the empty cell.
 #[test]
 fn khmer_selection_highlight_covers_the_subscript_ink() {
     let _g = atlas_guard();
@@ -385,8 +363,7 @@ fn khmer_selection_highlight_covers_the_subscript_ink() {
     );
 }
 
-/// Renders `❯ {KHMER}` with the cursor at `col`, returning the outline
-/// glyphs' `, cell_col, pos.x, size.x`.
+/// Renders `❯ {KHMER}`, returning the outline glyphs.
 fn khmer_cursor_glyphs(col: usize) -> Option<Vec<(u32, f32, f32)>> {
     if !register_khmer() {
         return None;
@@ -412,8 +389,7 @@ fn khmer_cursor_glyphs(col: usize) -> Option<Vec<(u32, f32, f32)>> {
     Some(outline_shapes(&glyphs))
 }
 
-/// Moving the cursor through the text must not break the coeng clusters:
-/// the glyph shapes stay identical at every cell, like the other scripts.
+/// The cursor does not break the coeng clusters.
 #[test]
 fn khmer_cursor_does_not_break_the_coeng_clusters() {
     let _g = atlas_guard();
@@ -428,8 +404,7 @@ fn khmer_cursor_does_not_break_the_coeng_clusters() {
     }
 }
 
-/// The cursor on the coeng subscript's own cell hugs the subscript's ink,
-/// not the next base's empty cell.
+/// The cursor on a subscript's cell hugs its ink.
 #[test]
 fn khmer_cursor_on_the_subscript_cell_hugs_the_subscript() {
     let _g = atlas_guard();
@@ -471,8 +446,7 @@ fn khmer_cursor_on_the_subscript_cell_hugs_the_subscript() {
     );
 }
 
-/// The block cursor on a Khmer row stays the mono cell height: the grid is
-/// fixed, the taller marks are scaled into the cell, not the row height.
+/// The block cursor stays the mono cell height on a Khmer row.
 #[test]
 fn khmer_cursor_block_stays_the_mono_cell_height() {
     let _g = atlas_guard();
@@ -506,8 +480,7 @@ fn khmer_cursor_block_stays_the_mono_cell_height() {
     );
 }
 
-/// A reverse-video highlight over the `ដោ` cluster must cover the spacing
-/// vowel `ោ`'s ink, not just the `ដ` base.
+/// A highlight over `ដោ` covers the spacing vowel's ink too.
 #[test]
 fn khmer_selection_highlight_covers_the_spacing_vowel_ink() {
     let _g = atlas_guard();
@@ -543,8 +516,7 @@ fn khmer_selection_highlight_covers_the_spacing_vowel_ink() {
     );
 }
 
-/// A lone coeng after a space produces more glyphs than chars, the shaper
-/// splits the mark: the layout must degrade side-by-side, not panic.
+/// A lone coeng after a space degrades side-by-side, not panicking.
 #[test]
 fn khmer_leading_coeng_over_a_space_does_not_panic() {
     let _g = atlas_guard();
@@ -564,8 +536,7 @@ fn khmer_leading_coeng_over_a_space_does_not_panic() {
     let _ = layout_glyphs(&mut ct, 80.0 * cw);
 }
 
-/// The cursor past a trailing ligature hugs its packed end: a 1-cell
-/// ligature must not map its 1.5-cell advance onto a second, gap cell.
+/// The cursor past a trailing ligature hugs its packed end.
 #[test]
 fn khmer_cursor_past_a_trailing_ligature_hugs_the_packed_end() {
     let _g = atlas_guard();
@@ -611,8 +582,7 @@ fn khmer_ligature_maps_to_one_cell_in_the_selection() {
     let Some((cw, cell_h)) = test_font() else {
         return;
     };
-    // `អា` ligature packs to one cell; highlight the following `ច` so its ink
-    // owns its own cell instead of the ligature's advance-extent overflow.
+    // Highlight the following `ច`; its ink owns its own cell.
     let text = "អាច";
     let bytes = format!("{}[48;2;184;134;11m{}[49m", &text[..6], &text[6..]);
     let mut st = CellScreen::new(Grid::new(80, 0));
@@ -642,9 +612,7 @@ fn khmer_ligature_maps_to_one_cell_in_the_selection() {
     );
 }
 
-/// A lone coeng written through the colored re-echo, the fish syntax
-/// highlighting overwrite, keeps its glyph: the mid-line mark must not be
-/// dropped just because it follows a space.
+/// A lone coeng keeps its glyph through the colored re-echo.
 #[test]
 fn khmer_lone_coeng_keeps_its_glyph_after_the_colored_reecho() {
     let _g = atlas_guard();
@@ -660,8 +628,7 @@ fn khmer_lone_coeng_keeps_its_glyph_after_the_colored_reecho() {
     let mut p = vtty::Parser::new();
     p.advance(&mut st, "❯ the lone coeng \u{17D2} is".as_bytes());
     st.flush();
-    // The fish colored re-echo: cursor back to the text and rewrite with `SGR`
-    // color spans, the coeng sits in its own cyan span.
+    // The fish re-echo puts the coeng in its own cyan span.
     p.advance(
         &mut st,
         b"\x1b[18D\x1b[91mthe\x1b[39m \x1b[36mlone\x1b[39m \x1b[36mcoeng\x1b[39m \x1b[36m\xe1\x9f\x92\x1b[39m \x1b[36mis\x1b[39m",
@@ -674,8 +641,7 @@ fn khmer_lone_coeng_keeps_its_glyph_after_the_colored_reecho() {
     assert!(coeng.is_some(), "the lone coeng must keep a 0-cell glyph after the colored re-echo");
 }
 
-/// The cursor moving through a Khmer coeng cluster, `ខ្ញុំ` must keep the
-/// glyph positions stable, including inside the subscript cluster.
+/// The cursor through a coeng cluster keeps glyph positions stable.
 #[test]
 fn khmer_cursor_move_keeps_the_coeng_cluster_layout() {
     let _g = atlas_guard();
@@ -704,8 +670,7 @@ fn khmer_cursor_move_keeps_the_coeng_cluster_layout() {
             .filter(|g| g.is_outline())
             .map(|g| (g.cell_col, g.pos.x.to_bits(), g.size.x.to_bits()))
             .collect();
-        // The raster page sort reorders glyphs by atlas page, LRU slot order,
-        // so sort before comparing: the layout itself is what must be stable.
+        // Sort before comparing: atlas page order isn't the layout order.
         glyphs.sort_unstable();
         if cursor_col == 0 {
             baseline = glyphs.clone();

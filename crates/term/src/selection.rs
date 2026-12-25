@@ -99,9 +99,7 @@ impl Selection for CellTerm {
         if let Some(h) = line.hyperlink_at(col) {
             return Some((h.uri.to_string(), h.id.as_deref().map(str::to_string)));
         }
-        // Fall back to plain-text URL detection; the logical line is joined
-        // across the hard-wrap. A blank cell past the line's text must not
-        // report the trailing URL (`url_at` clamps to the last char).
+        // Fall back to plain-text URL detection on the joined logical line.
         let cells = self.line_cells_at(abs_line);
         let grid_width: usize = cells.cells.iter().map(|c| c.width() as usize).sum();
         if col >= grid_width {

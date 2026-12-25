@@ -163,9 +163,7 @@ impl PositionedGlyphs<'_, '_> {
         let g = p.g;
         let grid_advance = vtty_width::cell_advance(g.advance, self.cjk_cell_w);
         let (cells, block_char, kind, mark_char) = if p.kind != GlyphKind::Outline {
-            // `1:1` glyph`↔`char: the char's width. A ZWJ family, more glyphs than
-            // positive chars, no ligature, degrades to side-by-side members of 1 cell
-            // each.
+            // 1:1 glyph↔char: the char's width; ZWJ families degrade to 1-cell members.
             let cells = if g.advance > 0.0 {
                 let c = if self.cursor.positive_len >= self.total_glyphs {
                     self.cursor.positive_width().unwrap_or(1)
@@ -186,9 +184,7 @@ impl PositionedGlyphs<'_, '_> {
             } else {
                 0
             };
-            // A ligature, mask width None is a packed multi-char
-            // cluster, not a cell-aligned wide glyph: Khmer `អា` packs
-            // to its 26.6px shaper advance instead of two cells.
+            // A ligature (mask width None) is a packed cluster, not a wide glyph.
             let kind =
                 if w.is_none() { GlyphClass::Text } else { GlyphClass::new(cells, block_char, c) };
             (cells, block_char, kind, c)
@@ -196,26 +192,16 @@ impl PositionedGlyphs<'_, '_> {
         // A zero-cell glyph, combining mark anchors at its base's cell
         // start; the builder centers the mark horizontally over that cell.
         let snapped = self.cursor.snap(cells, self.cjk_cell_w);
-        // A mark the shaper positioned, a non-zero y offset belongs to
-        // its base's cluster, Tibetan vowels, subjoined consonants, `…`:
-        // keep the shaper's vertical offset instead of the manual mark
-        // lift. A ZWSP-split Latin diacritic has g.y == 0 and still uses
+        // A shaper-positioned mark keeps its y offset, not the manual lift.
         // `Mark`.
         let kind = match (kind, g.y != 0.0, self.cluster_non_ascii, mark_char) {
-            // A preposed/reordrant vowel, `े` `ै` `ो` `ौ`, `เ`, `ເ`, `ေ` is reordered
-            // left by the shaper: keep its natural bearing instead of
-            // centering it over the base's cell.
+            // A reordrant vowel keeps its natural bearing, not centered.
             (GlyphClass::Mark, _, _, Some(c)) if is_reordrant_vowel(c) => GlyphClass::ClusterMark,
             (GlyphClass::Mark, true, _, _) => GlyphClass::ShapedMark,
             (GlyphClass::Mark, false, true, _) => GlyphClass::ClusterMark,
             (k, _, _, _) => k,
         };
-        // The natural, proportional x for the quad: the accumulated
-        // font advances plus the glyph's cluster offset. parley puts a
-        // mark at its base's advance, so its ink bearing lands over
-        // the base. Box-drawing snaps its pen back to the grid so a
-        // cell-aligned glyph (emoji, box) re-aligns the grid; a reordrant
-        // vowel keeps its visual offset left of the base.
+        // The proportional x: font advances plus the cluster offset.
         let render_x = if kind == GlyphClass::BoxDrawing {
             snapped
         } else if mark_char.is_some_and(is_reordrant_vowel) {
@@ -223,13 +209,9 @@ impl PositionedGlyphs<'_, '_> {
         } else {
             *self.render_pen + g.x
         };
-        // A cell-aligned glyph (emoji, box, fill, icon, mark) advances by its
-        // whole cell span so the following text re-aligns; a 1-cell
-        // text/powerline glyph keeps its font advance.
+        // A cell-aligned glyph advances its cell span; text keeps its advance.
         let display_advance = if matches!(kind, GlyphClass::Text | GlyphClass::Powerline) {
-            // A text/powerline glyph advances its shaper advance: an Indic-script
-            // glyph keeps its packed advance; a monospace or fallback glyph fills
-            // the full cell.
+            // Indic glyphs keep their packed advance; others fill the cell.
             if mark_char.is_some_and(is_indic_script) && (g.advance - self.cjk_cell_w).abs() >= 0.5
             {
                 g.advance
@@ -237,16 +219,11 @@ impl PositionedGlyphs<'_, '_> {
                 self.cjk_cell_w
             }
         } else {
-            // A 0-cell sign, a Myanmar vowel, a Khmer coeng keeps its
-            // shaper's own advance so its glyphs sit at parley's positions;
-            // a cell-owning glyph (emoji, box, fill, icon) advances its cell
-            // span.
+            // A 0-cell sign keeps its shaper advance; cell-owning glyphs advance cells.
             if cells == 0 { g.advance } else { cells as f32 * self.cjk_cell_w }
         };
         *self.render_pen += display_advance;
-        // A 0-cell mark anchors at its base's cell-snapped origin, the width model's
-        // grid, so its cache key stays whole-pixel and stable across the ZWSP-split
-        // and fallback cases; a base records its cell-snapped x for the next mark.
+        // A 0-cell mark anchors at its base's cell-snapped origin.
         let pos_x = if cells == 0 {
             *self.last_snapped_x
         } else {
@@ -255,9 +232,7 @@ impl PositionedGlyphs<'_, '_> {
         };
         let cell_col =
             if self.cjk_cell_w > 0.0 { (snapped / self.cjk_cell_w).round() as u32 } else { 0 };
-        // A cell-aligned glyph, emoji, box-drawing, fills, icons, marks, is not
-        // proportional for the cursor; text/wide/powerline hug the packed ink. A
-        // 0-cell spacing sign, Khmer `ោ`, still advances, so it is proportional too.
+        // Cell-aligned glyphs aren't proportional; text/wide/powerline hug ink.
         let spacing_sign = cells == 0 && g.advance > 0.0;
         let mono = !matches!(kind, GlyphClass::Text | GlyphClass::Wide | GlyphClass::Powerline)
             && !spacing_sign;
@@ -296,16 +271,11 @@ impl PositionedGlyphs<'_, '_> {
             self.cursor.cluster_base = self.cursor.x.round();
             self.cluster_non_ascii =
                 self.text[cluster.text_range()].chars().next().is_some_and(|c| !c.is_ascii());
-            // A reordrant vowel occupies its own cluster but the shaper,
-            // reorder/pref places it visually left of the base cluster;
-            // its logical pen position is after the base, so capture the
-            // visual offset here for emit_pending to use.
+            // A reordrant vowel's visual offset is captured for emit_pending.
             let reordrant =
                 self.text[cluster.text_range()].chars().next().is_some_and(is_reordrant_vowel);
             let visual_x = if reordrant { cluster.visual_offset() } else { None };
-            // The cluster's kind from its first glyph, never the run lead, so a mixed-kind
-            // run, bitmap flag beside an outline regional indicator, picks its
-            // mask/positive cursor per glyph.
+            // The kind comes from the first glyph, never the run lead.
             let cluster_kind = self
                 .scratch_glyphs
                 .first()
@@ -322,16 +292,10 @@ impl PositionedGlyphs<'_, '_> {
                     self.cursor.advance_mask();
                     m
                 }));
-                // A ligature, one glyph for several chars, e.g. Thai `ท`+`ำ` spans the glyph's
-                // own advance: parley already packed the sub-cluster, Khmer subscripts take no
-                // cell, the Thai `ทำ` ligature spans two, so the write-time width sum would
-                // over-count.
+                // A ligature spans its own advance; parley already packed it.
                 let ligated = self.scratch_glyphs.len() < char_count;
                 self.cluster_ligated = ligated;
-                // A ligature, one glyph for several chars spans the glyph's
-                // own packed advance, but never more cells than the write-time
-                // width model consumed: a 0-cell spacing vowel folds into its
-                // base, and a coeng subscript still packs to one cell.
+                // A ligature spans its packed advance, never more than the width model.
                 let width_sum =
                     self.scratch_masks.iter().map(|&(w, _)| w.unwrap_or(0)).sum::<usize>();
                 self.pending.extend(self.scratch_glyphs.iter().copied().enumerate().map(

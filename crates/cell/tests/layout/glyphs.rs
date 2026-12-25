@@ -7,10 +7,7 @@ use jetfish_text::Raster;
 
 use super::*;
 
-/// Nerd Font icon, `` must be scaled to the cell grid height, not the
-/// per-line parley height: the parley line box grows when the line mixes
-/// the icon font with the text font, so `:` and `` used to rasterize
-/// the icon at different sizes. Both must produce the same quad size.
+/// A Nerd Font icon scales to the cell grid height, not the per-line height.
 #[test]
 fn nerd_icon_size_is_cell_grid_based_not_line_based() {
     let _g = atlas_guard();
@@ -33,8 +30,7 @@ fn nerd_icon_size_is_cell_grid_based_not_line_based() {
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let GlyphBatch { glyphs, .. } = ct.layout(width, 0.0, 5.0 * cell_h).unwrap();
 
-    // The icon is the mask glyph spanning a full cell, the ZWSP grapheme breaker
-    // is 1×0 and the `:` is narrower than a cell.
+    // The icon spans a full cell; the ZWSP is 1×0; the `:` is narrower.
     let icon = |row: usize| {
         glyphs
             .iter()
@@ -81,10 +77,7 @@ fn double_click_word_bounds_work_on_archived_lines() {
     assert_eq!(term.semantic_word_bounds(7, 0), Some((6, 10)));
 }
 
-/// Right-column braille dot, `⠸`, U+2838, has a large left bearing, so its
-/// ink origin is ~10px into the cell. The color pass must map it back to its
-/// own cell: `round, pos.x / cell_w` spilled it one cell right and re-colored
-/// it with the neighbour's default fg, near-black.
+/// `⠸` has a large left bearing; the color pass maps it back to its own cell.
 #[test]
 fn right_column_braille_dot_keeps_its_own_fg() {
     let _g = atlas_guard();
@@ -103,8 +96,7 @@ fn right_column_braille_dot_keeps_its_own_fg() {
 
     let mut ct = test_term(state, U16Vec2::new(80, 5), glam::Vec2::new(cw, cell_h), true);
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
-    // The spinner is the glyph whose ink starts in the first cell; its
-    // large left bearing, right-column braille must not spill it right.
+    // The spinner's large left bearing must not spill it right.
     let spinner = glyphs.iter().find(|g| is_outline(g) && g.pos().x < cw).expect("spinner glyph");
     assert_eq!(glyph(spinner).color, 0xa798_d7ff, "⠸ must keep the accent fg");
     // The message glyphs start past the space cell and carry the muted fg.
@@ -113,9 +105,7 @@ fn right_column_braille_dot_keeps_its_own_fg() {
     assert_eq!(glyph(message).color, 0x9da5_a9ff, "Working must keep the muted fg");
 }
 
-/// Color pass maps mask glyphs by their pen, `pos.x - bearing_x`. A
-/// normal text glyph with a small bearing and one in a later column must
-/// each resolve to their own cell's fg, not the neighbour's.
+/// The color pass maps each glyph to its own cell's fg, not the neighbour's.
 #[test]
 fn mask_glyph_color_maps_by_its_own_cell() {
     let _g = atlas_guard();
@@ -144,11 +134,7 @@ fn mask_glyph_color_maps_by_its_own_cell() {
     assert!(b.0 > a.0, "'b' must be to the right of 'a'");
 }
 
-/// Pi loader's full 10-frame braille spinner.
-///
-/// Every frame keeps its own accent fg, including the right-column-only `⠸`
-/// whose large left bearing previously spilled it one cell right into the
-/// neighbour's default fg.
+/// The 10-frame braille spinner keeps each frame's accent fg.
 #[test]
 fn spinner_frames_keep_their_own_fg() {
     let _g = atlas_guard();
@@ -172,10 +158,7 @@ fn spinner_frames_keep_their_own_fg() {
     }
 }
 
-/// Right-column-only frame, `⠸`, dots 4,5,6, rasterizes as three dot
-/// bands: top, middle, bottom, not a solid column. The glyph's `bearing_x`
-/// must also be large, no left-column ink, which is what re-anchors the
-/// color pass back to its own cell.
+/// `⠸` rasterizes as three dot bands with a large bearing, no left ink.
 #[test]
 fn right_column_braille_dot_rasterizes_three_dots() {
     let _g = atlas_guard();
@@ -194,8 +177,7 @@ fn right_column_braille_dot_rasterizes_three_dots() {
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
     let glyph = glyphs.iter().find(|g| is_outline(g)).map(glyph).expect("⠸ glyph");
 
-    // The glyph's cell column is stored explicitly, so the color pass
-    // re-anchors to cell 0 regardless of the ink origin.
+    // The color pass re-anchors to cell 0, not the ink origin.
     assert_eq!(glyph.cell_col, 0, "⠸ must belong to cell 0");
 
     // Atlas coverage: three dot bands in the slot

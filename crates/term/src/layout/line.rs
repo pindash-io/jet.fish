@@ -255,9 +255,7 @@ impl CellTerm {
         self.line_content_hash(abs).hash(&mut hasher);
         (abs == geom.cursor_abs).then_some(geom.cursor_col).hash(&mut hasher);
         self.selected_cols(abs).hash(&mut hasher);
-        // Every line of the hovered logical line may carry the underline, so
-        // key them all on the hover state; only the hovered line keys on the
-        // column (to tell two occurrences of the same URL apart).
+        // Key the whole logical line on hover; only the hovered line keys on column.
         let hovered_line = self.0.ext.pointer.hyperlink.is_some()
             && self.same_logical_line(abs, self.0.ext.pointer.abs_line);
         hovered_line.hash(&mut hasher);

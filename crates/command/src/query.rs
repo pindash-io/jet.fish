@@ -59,9 +59,7 @@ impl QueryContext {
             Query::DeviceAttrs(level) => match level {
                 2 => vtty::Reply::da2(0, 136, 0),
                 3 => vtty::Reply::da3(&[0, 0, 0, 0]),
-                // VT525 + the extensions jet.fish actually implements.
-                // 4 Sixel, 6 selective erase, `DECSCA`, 21 horizontal scroll,
-                // `DECSLRM`, 22 ANSI color.
+                // VT525 + the extensions jet.fish implements: Sixel, DECSCA, DECSLRM, ANSI.
                 _ => vtty::Reply::da1(&[65, 4, 6, 21, 22]),
             },
             Query::Version => vtty::Reply::xtversion(self.terminal_name, self.terminal_version),

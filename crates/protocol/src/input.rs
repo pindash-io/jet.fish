@@ -88,8 +88,7 @@ mod tests {
 
     use super::select_press_encoding;
 
-    /// `DECCKM`, `?1h`, must select the application-cursor form for a legacy
-    /// press. Kitty flags always win, and the `DECCKM`-off form is `CSI`.
+    /// `DECCKM` selects the application-cursor form; kitty flags win.
     #[test]
     fn press_encoding_respects_decckm() {
         assert_eq!(select_press_encoding(0, false), KeyEncoding::Legacy);

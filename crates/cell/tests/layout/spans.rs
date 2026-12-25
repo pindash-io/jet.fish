@@ -7,8 +7,7 @@ use jetfish_text::{FontManager, Raster};
 
 use super::*;
 
-/// `cell_spans` must return the byte range of the cursor cell in the shaped
-/// text, so `build_line_layout` can break the shaping run there.
+/// `cell_spans` returns the cursor cell's byte range to split the run there.
 #[test]
 fn cell_spans_returns_cursor_byte_range() {
     let screen = type_test_screen("λ ...".as_bytes());
@@ -25,9 +24,7 @@ fn cell_spans_returns_cursor_byte_range() {
     assert_eq!(&text[range], ".", "the cursor range must isolate exactly the middle dot");
 }
 
-/// Wide glyph is one materialized cell spanning two columns.  Cursor on its
-/// second cell must still isolate the whole glyph, the `✅😀S` alt-screen shift:
-/// a cursor on `😀`'s second cell used to miss its byte range.
+/// A cursor on a wide glyph's second cell still isolates the whole glyph.
 #[test]
 fn cell_spans_cursor_on_wide_glyph_second_cell() {
     let screen = type_test_screen("\u{2705}\u{1F600}S".as_bytes());
@@ -44,8 +41,7 @@ fn cell_spans_cursor_on_wide_glyph_second_cell() {
     assert_eq!(&text[cursor.unwrap()], "S");
 }
 
-/// Shaping hash must change when the cursor moves onto/off a line,
-/// otherwise the cached parley layout, with the old ligature is reused.
+/// The shaping hash changes when the cursor moves onto or off a line.
 #[test]
 fn shape_hash_varies_with_cursor_col() {
     let screen = type_test_screen("λ ...".as_bytes());
@@ -60,10 +56,7 @@ fn shape_hash_varies_with_cursor_col() {
     assert_ne!(on_middle, on_third);
 }
 
-/// ZWJ family with the cursor on either member, or neither must keep both
-/// members the same size: the cursor isolation, `FontFeatures` run break, must
-/// not split the family into a 2-cell first member + 1-cell second member, the
-/// `👨‍👩` first-bigger bug.
+/// The cursor must not split a ZWJ family into uneven members.
 #[test]
 fn zwj_family_cursor_does_not_overscale_first_member() {
     let _g = atlas_guard();
@@ -151,10 +144,7 @@ fn zwj_family_cursor_does_not_overscale_first_member() {
     }
 }
 
-/// Cell-screen repro.
-///
-/// `...` with the cursor on the middle dot must rasterize as three separate
-/// period glyphs, not the 32px `period_period_period.liga` ligature.
+/// `...` with the cursor on the middle dot rasterizes as three periods.
 #[test]
 fn dots_with_cursor_shape_into_separate_glyphs() {
     let _g = atlas_guard();
@@ -216,9 +206,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
     )
     .unwrap();
 
-    // The three dots are small mask glyphs, ≈6×4; the `λ` prompt char is a
-    // full-height mask, ≈16×21 and must be excluded. Filter by ink height,
-    // not y: the baseline moved when the line height changed.
+    // Filter the small dots by ink height; exclude the full-height λ.
     let dots: Vec<_> =
         glyphs.iter().filter(|g| is_outline(g) && g.size().y > 0.0 && g.size().y < 10.0).collect();
     assert_eq!(
@@ -236,8 +224,7 @@ fn dots_with_cursor_shape_into_separate_glyphs() {
     }
 }
 
-/// `❤ <space> ́` + del: destructive backspace erases the space cell that
-/// carries the combining accent, leaving the `❤` intact.
+/// Backspace erases the accent's space cell, leaving the `❤` intact.
 #[test]
 fn cell_spans_delete_accent_mark() {
     let mut screen = CellScreen::new(Grid::new(20, 0));
@@ -256,8 +243,7 @@ fn cell_spans_delete_accent_mark() {
     assert_eq!(cells.cells[0].ch(), '❤', "the heart must survive");
 }
 
-/// `佞🸏  ̠ｶ`: a combining minus on a space between a wide CJK and `ｶ`:
-/// the mark must render on the space's cell, left of `ｶ`, not under `ｶ`.
+/// A combining minus on a space renders on the space's cell, not under `ｶ`.
 #[test]
 fn cell_spans_wide_base_space_mark_stays_on_space() {
     let mut screen = CellScreen::new(Grid::new(20, 0));
@@ -270,9 +256,7 @@ fn cell_spans_wide_base_space_mark_stays_on_space() {
     // The mark combines with the space, not a following glyph.
     assert_eq!(cells.combining(3), Some("\u{0320}"));
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
-    // The combining minus is a thin mark, size.y > 0, < 10 on the
-    // second space, col 4, x≈73, before `ｶ`, col 5, `x=85`, not a full
-    // cell and not under `ｶ`., `🸏` is 1 cell, so both spaces stay visible.
+    // The combining minus is a thin mark on the second space, before `ｶ`.
     let mark = glyphs.iter().find(|g| is_outline(g) && g.size().y > 0.0 && g.size().y < 10.0);
     let mark = mark.expect("the combining minus must render as a thin mark");
     assert!(
@@ -283,8 +267,7 @@ fn cell_spans_wide_base_space_mark_stays_on_space() {
     );
 }
 
-/// `佞🸏  ̠ｶ` pasted in the ALT screen: the combining-minus must resolve
-/// the same as the main screen, Menlo fallback, not Lilex's .notdef.
+/// The alt screen resolves the combining minus the same as the main screen.
 #[test]
 fn cell_spans_alt_screen_combining_minus() {
     let mut screen = CellScreen::new(Grid::new(20, 1));
@@ -302,10 +285,7 @@ fn cell_spans_alt_screen_combining_minus() {
     assert!(mark.pos().x < 5.0 * cell_w, "alt screen: mark before ｶ");
 }
 
-/// `❤ <space> ́` pasted inside tmux, alt screen: the shell sends a
-/// backspace-based echo, `❤ \x08 \xcc\x81`, then `\x08\x08` + `SGR` `❤`,+
-/// ` \x08 \xcc\x81`), not the main screen's `\r\x1b[4C`. The accent must
-/// land on the space, not the `❤` or an offset cell.
+/// The tmux echo still lands the accent on the space, not an offset cell.
 #[test]
 fn cell_spans_tmux_alt_screen() {
     let mut screen = CellScreen::new(Grid::new(20, 1));
@@ -321,11 +301,9 @@ fn cell_spans_tmux_alt_screen() {
     // The accent must attach to the space, cell 3, not the `❤`, cell 2.
     assert_eq!(cells.combining(3), Some("\u{301}"));
     assert_eq!(cells.combining(2), None);
-    // Full rendering: the accent's quad must sit on the space's cell,
-    // not the `❤`'s cell.
+    // The accent's quad sits on the space's cell, not the `❤`'s.
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
-    // The `❤`, color glyph is at cell 2, x≈2·cell_w; the accent, Mask, 0-cell,
-    // must be right of it, cell 3, not on top of the `❤`.
+    // The accent is 0 cells right of the `❤` at cell 3, not on top of it.
     let heart = glyphs.iter().find(|g| is_color_glyph(g));
     let accent = glyphs.iter().find(|g| is_outline(g) && g.size().y > 4.0);
     if let (Some(h), Some(a)) = (heart, accent) {
@@ -333,9 +311,7 @@ fn cell_spans_tmux_alt_screen() {
     }
 }
 
-/// `# ❤ ́` prompt.
-///
-/// `#` + `SGR` `❤` + space + `BS` + space + `́` + `BS`.
+/// `# ❤ ́` prompt: the accent lands on the space.
 #[test]
 fn cell_spans_hash_prompt_accent() {
     let mut screen = CellScreen::new(Grid::new(20, 1));
@@ -346,15 +322,12 @@ fn cell_spans_hash_prompt_accent() {
     parser.advance(&mut screen, "\x08\x1b[31m#❤ \x08 \u{301}\x08\x08\x1b(B\x1b[m".as_bytes());
     screen.flush();
     let cells = screen.visible_cells_at(3);
-    // `#`, col 2, `❤`, col 3, space+`́`, col 4: the accent attaches to the
-    // space, not a fresh cell.
+    // The accent attaches to the space, not a fresh cell.
     assert_eq!(cells.combining(4), Some("\u{301}"), "accent must be on the space after ❤");
     assert_eq!(cells.combining(3), None);
 }
 
-/// tmux's fish prompt `λ ❤ ́❤ ́`, `SGR`-colored hearts + accents on the following
-/// spaces: the accent must render on the space immediately after its heart, not
-/// one cell right with a visible gap.
+/// Each accent renders on the space right after its heart, no gap.
 #[test]
 fn cell_spans_tmux_prompt_accent_pos() {
     let mut screen = CellScreen::new(Grid::new(20, 1));
@@ -367,17 +340,13 @@ fn cell_spans_tmux_prompt_accent_pos() {
     assert_eq!(cells.combining(3), Some("\u{301}"));
     assert_eq!(cells.combining(5), Some("\u{301}"));
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
-    // Both accents must be Mask glyphs; the first accent's ink must not be a full
-    // cell to the right of its heart, the acute's bearing_x is negative, so it
-    // anchors at/left of the space's cell.
+    // Both accents are masks; the acute anchors at/left of the space's cell.
     let accents: Vec<_> =
         glyphs.iter().filter(|g| is_outline(g) && g.size().y > 4.0 && g.size().y < 10.0).collect();
     assert_eq!(accents.len(), 2, "expected two accent glyphs");
     let heart = glyphs.iter().find(|g| is_color_glyph(g)).unwrap();
     let accent = accents[0];
-    // The mark anchors at the pen after its base, the space's advance = one cell
-    // past the heart, so the accent sits ~2 cells after the heart's start, not on
-    // the heart, not 3 cells out.
+    // The accent anchors one cell past the heart's advance, ~2 cells out.
     assert!(
         accent.pos().x >= heart.pos().x + cell_w && accent.pos().x < heart.pos().x + 2.0 * cell_w,
         "accent.x={} must be at the base's advance (heart.x={})",
@@ -386,9 +355,7 @@ fn cell_spans_tmux_prompt_accent_pos() {
     );
 }
 
-/// Fish echo colors each accent separately, `❤ ` default, then `́` cyan: the
-/// `SGR` between the space and the mark must not break the grapheme. Each accent
-/// attaches to its space, never the following `❤`.
+/// An `SGR` between a space and its mark does not break the grapheme.
 #[test]
 fn cell_spans_sgr_split_accents_attach_to_spaces() {
     let mut screen = CellScreen::new(Grid::new(20, 0));
@@ -411,10 +378,7 @@ fn cell_spans_sgr_split_accents_attach_to_spaces() {
     assert_eq!(cells.combining(4), None);
 }
 
-/// Composing base's combining mark must be split by a ZWSP placeholder
-/// parley otherwise composes e + U+0301 into the precomposed `é`, losing
-/// the mark's separate glyph. A non-composing base, `◌`, CJK, symbols must
-/// not be split: the ZWSP would break its GPOS mark anchor.
+/// A ZWSP splits a composing base's mark, but not a non-composing base's.
 #[test]
 fn cell_spans_ascii_mark_is_split() {
     let screen = type_test_screen("e\u{301} ESC S".as_bytes());
@@ -426,8 +390,7 @@ fn cell_spans_ascii_mark_is_split() {
     );
 }
 
-/// `!=` must stay two cells, `!` `=`: the `calt` programming ligature that
-/// fuses it into a single `≠` glyph is disabled in `build_line_layout`.
+/// `!=` stays two cells; the `calt` ligature is disabled.
 #[test]
 fn neq_ligature_stays_two_cells() {
     let (_, glyphs) = collect_mark_glyphs(b"!=");
@@ -435,9 +398,7 @@ fn neq_ligature_stays_two_cells() {
     assert_eq!(cells, vec![1, 1], "`!=` must shape as two 1-cell glyphs (`!` `=`), not a ligature");
 }
 
-/// Same-char foreground boundary, syntax highlighting only run-splits, so
-/// `..` + `.` stays a `period_period.liga` + a lone dot instead of three bare
-/// dots.
+/// A same-char fg boundary keeps `..` + `.`, not three bare dots.
 #[test]
 fn fg_boundary_keeps_two_dots_ligated() {
     let _g = atlas_guard();
@@ -486,9 +447,7 @@ fn cell_spans_paste_echo() {
     screen.flush();
     let cells = screen.visible_cells_at(0);
     let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
-    // The accent must survive both writes, raw paste + `SGR` echo and be
-    // attached to the space's cell, not dropped or written as a separate
-    // 1-cell char.
+    // The accent survives both writes, attached to the space's cell.
     assert!(text.contains('\u{301}'), "text={text:?}");
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
     // The accent must rasterize as a visible, non-1×0 Mask glyph.
@@ -496,9 +455,7 @@ fn cell_spans_paste_echo() {
     assert!(accent.is_some(), "no visible accent in {} glyphs", glyphs.len());
 }
 
-/// `❤ VS16 REP` renders two glyphs through the full cell-term path: the
-/// VS16'd `❤`, 2 cells, color and the `REP`'d `❤`, 1 cell, color. The `REP`'d
-/// `❤` must not be dropped, overlap the first, or vanish.
+/// `❤ VS16 REP` renders two glyphs; the `REP`'d one is not dropped.
 #[test]
 fn cell_spans_rep_emoji_renders() {
     let screen = type_test_screen("❤\u{fe0f}\x1b[b".as_bytes());
@@ -525,10 +482,7 @@ fn cell_spans_rep_emoji_text() {
     assert_eq!(text, "❤\u{fe0f}❤", "REP'd ❤ must be in the cell text");
 }
 
-/// Pi's selection redraw recolors the first emoji with a truecolor fg/bg
-/// swap and leaves the cursor on the next cell. The block cursor must not
-/// tint the next emoji, a color glyph: that was the "emoji jitter" during
-/// a plain drag in Pi.
+/// The block cursor must not tint the next emoji ("jitter").
 #[test]
 fn selection_redraw_does_not_tint_the_next_emoji() {
     let _g = atlas_guard();
@@ -548,8 +502,7 @@ fn selection_redraw_does_not_tint_the_next_emoji() {
     let width = 20.0 * cw;
     let _ = layout_glyphs(&mut ct, width);
 
-    // Select the first emoji the way pi does: redraw it with a truecolor
-    // fg/bg swap, leaving the cursor on the next emoji, `👩`.
+    // Redraw the first emoji with a fg/bg swap, cursor on the next.
     parser.advance(
         &mut ct.0.state,
         b"\x1b[1;1H\x1b[0;38;2;255;252;240;48;2;16;15;15m\xf0\x9f\x91\xa8\x1b[0m",
@@ -587,10 +540,7 @@ fn cell_spans_resolve_colors_and_text() {
     assert_eq!(red.style.bg, vtty::DEFAULT_BG_ID);
 }
 
-/// `/>` forms Lilex's `slash_greater` ligature, so a red `>` next to a black
-/// `/` must break it, otherwise the slash collapses into a zero-size spacer
-/// and the red arrow overlaps its cell. `-/>` with `-`/`>` red and `/` default
-/// must keep `/` a lone, full-height, default-colored glyph.
+/// A red `>` next to a black `/` breaks the `slash_greater` ligature.
 #[test]
 fn slash_keeps_its_own_color_between_red_punctuation() {
     let _g = atlas_guard();
@@ -614,8 +564,7 @@ fn slash_keeps_its_own_color_between_red_punctuation() {
     assert_eq!(spans[1].style.fg, vtty::DEFAULT_FG_ID, "`/` default");
     assert_eq!(spans[2].style.fg, ColorId(1), "`>` red");
 
-    // Three separate rendered glyphs; the middle slash is default-colored and
-    // full-height, not a collapsed `slash_greater` spacer.
+    // The middle slash is full-height, not a collapsed spacer.
     let mut ct = test_term(state, U16Vec2::new(20, 1), glam::Vec2::new(cw, cell_h), true);
     let glyphs = layout_glyphs(&mut ct, 20.0 * cw);
     let mut masks: Vec<_> = glyphs.iter().filter(|g| is_outline(g)).collect();
@@ -630,10 +579,7 @@ fn slash_keeps_its_own_color_between_red_punctuation() {
     );
 }
 
-/// A non-ASCII base cell preceded by an ASCII cell must not gain a ZWSP: the
-/// separator only belongs between two non-ASCII cells. The first Lao/Thai
-/// char after a space used to gain a ZWSP, isolating it on both sides and
-/// collapsing the run.
+/// A ZWSP only goes between two non-ASCII cells, not after an ASCII cell.
 #[test]
 fn zwsp_only_separates_two_non_ascii_cells() {
     let (text, _) = type_cell_spans("a ຂ".as_bytes());
@@ -649,9 +595,7 @@ fn zwsp_only_separates_two_non_ascii_cells() {
     assert_eq!(text, " │", "box-drawing after ASCII must not insert a ZWSP");
 }
 
-/// A Thai preposed vowel, `เ` must stay with its base, not gain a ZWSP: the
-/// `joins_following_base` rule drives the grapheme separator, and the Thai
-/// `เ`-`ไ` range was previously missing.
+/// A Thai preposed vowel stays with its base, no ZWSP.
 #[test]
 fn thai_preposed_vowel_keeps_its_base() {
     let (text, _) = type_cell_spans("เก".as_bytes());

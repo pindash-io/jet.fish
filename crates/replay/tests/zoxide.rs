@@ -8,10 +8,7 @@ use std::fmt::Write as _;
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
 
-/// Small split pane.
-///
-/// Narrow and short, so fzf's 45% height clamps to nearly the full pane and
-/// its partial overlay collides with the whole viewport.
+/// A small split pane, so fzf's overlay nearly fills it.
 const COLS: usize = 40;
 const ROWS: usize = 8;
 
@@ -95,19 +92,13 @@ fn zoxide_small_pane() {
     assert_eq!(got, expected, "zoxide session snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }
 
-/// Resize + TUI-exit repro.
-///
-/// A small pane grows before zi runs, then zi enters and exits. After exit
-/// the prompt must stay top-anchored: the old window-layer y-shift pushed the
-/// grid down by the sub-cell remainder. state that the window layer must draw
-/// at `y_shift = 0`.
+/// After a resize + TUI exit, the prompt stays top-anchored at `y_shift = 0`.
 #[test]
 fn zoxide_resize_then_exit_keeps_prompt_top_anchored() {
     let path = jetfish_replay::app_dir("zoxide").join("session.stdout");
     let zi = std::fs::read(&path).unwrap();
 
-    // Small pane with a two-line fish prompt at the top, `OSC 133` markers so the
-    // resize takes the prompt-anchored reflow path.
+    // A small pane with a two-line prompt; the resize reflows prompt-anchored.
     let mut screen = CellScreen::new(Grid::new(COLS, 0));
     screen.set_rows(ROWS);
     let mut parser = vtty::Parser::new();

@@ -43,11 +43,7 @@ fn push_span_style(
     default_bg: [f32; 4],
     bold_weight: f32,
 ) {
-    // `SGR 5` blink: while the phase is off the glyph is invisible, so paint
-    // it with the cell background. This is the only per-span brush: the
-    // color pass re-applies the resolved fg per cell, and a brush change
-    // would split the run, re-resolving the font, e.g. a fallback after
-    // a colored emoji.
+    // `SGR 5` blink: paint the glyph with the cell bg while the phase is off.
     if style.flags.intersects(SgrFlags::BLINK | SgrFlags::BLINK_RAPID)
         && !jetfish_globals::Phase::blink_on()
     {
@@ -84,18 +80,13 @@ fn push_default_styles(
         font.family,
     );
     builder.push_default(FontFamily::from(families.as_slice()));
-    // Ligatures and contextual alternates are a deliberate feature, but their
-    // OpenType feature filtering, `SetDigest::may_have` per lookup per glyph
-    // is the dominant shaping cost. `[font] ligatures = false` disables them
-    // for high-throughput streaming output.
+    // Ligature feature filtering is the dominant shaping cost.
     if !ligatures {
         builder.push_default(FontFeatures::from(&LIGATURES_OFF));
     }
     builder.push_default(FontWeight::new(font.weight));
     builder.push_default(StyleProperty::FontSize(font.size));
-    // `Absolute`, not `LineHeight::normal`: `normal` resolves per-run, so a
-    // fallback glyph with a taller ascent shifts that row's baseline and pushes
-    // its glyphs past the fixed cell. `Absolute` pins every row to the cell.
+    // `Absolute` pins every row to the cell; `normal` resolves per-run.
     builder.push_default(LineHeight::Absolute(cell_h / font.scale_factor));
     builder.push_default(StyleProperty::Brush(ColorBrush::new(vtty::rgba_to_u32(default_fg))));
 }
@@ -133,9 +124,7 @@ fn push_line_spans(
         if start >= end {
             continue;
         }
-        // Clamp to the layout text length: spans may cover the trailing
-        // newline byte that the fetch strips. parley panics on empty style
-        // ranges, analysis/mod.rs asserts start < end, so never push one.
+        // Clamp to the text length; spans may cover the stripped newline.
         let ls = layout_text.floor_char_boundary(start - mem_base_byte);
         let le = layout_text.ceil_char_boundary(end - mem_base_byte);
         if ls >= le {
@@ -146,11 +135,7 @@ fn push_line_spans(
             && let Some(pc) = p.last_char
         {
             if pc == fc {
-                // Lilex's `calt` ligates `||` into a zero-height first bar,
-                // so htop's differently-colored adjacent bars collapse.
-                // Disable the feature on both `|` spans: a run split alone
-                // still ligates within each same-colored block. Other
-                // same-char style boundaries only need the run split.
+                // `calt` ligates `||` into a zero-height bar; disable it on `|` spans.
                 if fc == '|' && p.style.bg == s.style.bg && p.style != s.style {
                     disable_ligatures.push(p.range);
                     disable_ligatures.push(Range { start: ls, end: le });
@@ -158,9 +143,7 @@ fn push_line_spans(
                     shaping_splits.push(ls);
                 }
             } else if ligature_pair(pc, fc) {
-                // Different-char ligature boundary, `-`|`>`, `!`|`=`: a
-                // run split keeps `calt` on both sides while breaking the
-                // cross-boundary ligature, Pi's `SGR` selection highlight.
+                // A different-char boundary breaks the cross-ligature, keeps `calt`.
                 shaping_splits.push(ls);
             }
         }
@@ -193,10 +176,7 @@ fn push_ligature_breaks(
     for r in disable_ligatures {
         push_ligatures_off(builder, *r);
     }
-    // Isolate the cursor cell so a ligature cannot form across it. Only the
-    // ASCII programming-ligature chars, `, ->`, `==`, `||`, `..` need this:
-    // turning `calt` off on a Thai/Tibetan cluster would split its required
-    // mark/base shaping and shift the following columns.
+    // Isolate the cursor so ASCII ligatures can't form across it.
     if let Some(cr) = cursor_range {
         let cs = layout_text.floor_char_boundary(cr.start.min(layout_text.len()));
         let ce = layout_text.ceil_char_boundary(cr.end.min(layout_text.len()));
@@ -232,10 +212,7 @@ pub fn build_line_layout(
     selection_splits: &[usize],
     ligatures: bool,
 ) {
-    // Register the mono font's ligature pairs once, so selection and `SGR` edge
-    // splitting matches the font actually being shaped, not the built-in pair
-    // table. `font` names the primary family, so a configured font is honoured
-    // too.
+    // Register the mono font's pairs so splitting matches the shaped font.
     if !ligature_pairs_registered() {
         let pairs = FontManager::mono_font(font.family.as_deref())
             .map(|f| extract_ligature_pairs(f.blob.as_ref()))
@@ -247,10 +224,7 @@ pub fn build_line_layout(
     let layout_text = if line.is_empty() { " " } else { line };
 
     let mut builder = layout_cx.ranged_builder(font_context, layout_text, font.scale_factor, true);
-    // The terminal's line is always LTR: the cell grid runs left-to-right,
-    // and RTL text is shaped, and reversed within that grid. `Auto` would
-    // infer RTL from a leading RTL char and right-align the whole line to
-    // the unconstrained shaping width, 1e9, producing garbage offsets.
+    // The line is always LTR; `Auto` would infer RTL and misalign.
     builder.set_base_direction(parley::BaseDirection::Ltr);
     push_default_styles(&mut builder, &font, cell_h, default_fg, ligatures);
     let (disable_ligatures, mut shaping_splits) = push_line_spans(
@@ -271,10 +245,7 @@ pub fn build_line_layout(
         cursor_range,
         &shaping_splits,
     );
-    // Shape only: the caller re-breaks at the current wrap width, cheap
-    // so a resize re-flows without re-shaping. `build_into` reuses the
-    // caller's `Layout` buffer, the cached per-line layout, avoiding a
-    // fresh `Layout` + its internal `Vec` allocations on every re-shape.
+    // Shape only; the caller re-breaks, so resize re-flows without re-shaping.
     let _shape_span = fastrace::local::LocalSpan::enter_with_local_parent("build_into_parley");
     builder.build_into(layout, layout_text);
 }

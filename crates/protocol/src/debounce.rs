@@ -84,9 +84,7 @@ mod tests {
 
     #[test]
     fn one_shot_large_bursts_are_streaming_but_settle_fast() {
-        // A one-shot large burst, paste, TUI redraw, picker frame is classified
-        // streaming, but the 16 ms settle repaints it one frame after it goes
-        // quiet. The settle, not the classifier, is what makes paste feel fast.
+        // The settle (not the classifier) repaints a large burst one frame after quiet.
         let d = Debounce::default();
         assert!(!d.is_interactive(Duration::from_millis(1), 1024));
         assert!(!d.is_interactive(Duration::from_millis(10), 4096));

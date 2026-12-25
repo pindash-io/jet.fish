@@ -33,8 +33,7 @@ fn osc_utf8_hyperlink_uri_with_multibyte_survives_any_split() {
 
 #[test]
 fn simd_transcode_long_run_of_same_box_char_never_emits_fffd() {
-    // The pi TUI's bottom border is a long run of identical `─`, E2 94 80,
-    // which exercises the SIMD 3-byte fast path, `0x924` across 52-byte blocks.
+    // A long run of `─` exercises the SIMD 3-byte fast path.
     let mut input = Vec::new();
     for _ in 0..200 {
         input.extend_from_slice("\u{2500}".as_bytes());
@@ -53,8 +52,7 @@ fn simd_transcode_long_run_of_same_box_char_never_emits_fffd() {
 
 #[test]
 fn simd_transcode_mixed_box_drawing_never_emits_fffd() {
-    // The Pi TUI mixes the light/heavy box borders, `│` `┃` `─` with the block
-    // logo, `▀` `█`. Exercise every split across the SIMD 52-byte blocks.
+    // Mixed box borders + block logo exercise every SIMD split.
     let unit = "\u{2502}\u{2503}\u{2500}\u{2580}\u{2588}";
     let mut input = Vec::new();
     for _ in 0..40 {

@@ -276,9 +276,7 @@ impl CellScreen {
         let state = self.0.state_mut();
         let text = &state.text;
         let offset = state.offset;
-        // One walk bulk-copies each range (memcpy, not `Iterator::flatten`, which
-        // pushed one `&u8` at a time and dominated the per-trim cost) and
-        // re-anchors it: live text is appended in line order, so each range is
+        // One walk bulk-copies (memcpy) each range and re-anchors it.
         // the next slice; grid lines own none.
         let mut pos = 0_usize;
         for line in &mut state.lines {

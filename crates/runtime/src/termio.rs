@@ -177,8 +177,7 @@ mod tests {
     use super::*;
     use crate::pty::{PtyConfig, spawn};
 
-    /// Accumulates chunks from `rx` until `needle` appears, the channel
-    /// disconnects, shell exited, or the deadline passes.
+    /// Accumulates chunks until `needle`, disconnect, exit, or deadline.
     fn collect_until(rx: &mpsc::Receiver<Vec<u8>>, needle: &str, timeout: Duration) -> String {
         let deadline = Instant::now() + timeout;
         let mut out = Vec::new();
@@ -201,15 +200,13 @@ mod tests {
         String::from_utf8_lossy(&out).into_owned()
     }
 
-    /// Multiple windows share one termio reader thread. Each must read only
-    /// its own PTY, write to its own shell, and flip its own `exited` flag.
+    /// Each window reads its own PTY and flips its own exited flag.
     #[test]
     fn multiple_windows_write_and_read_independently() {
         let n = 3;
         let mut windows = Vec::new();
         for i in 0..n {
-            // Each shell echoes a unique tag, then reads one line and echoes
-            // it back prefixed by that tag, then exits.
+            // Each shell echoes its unique tag back, then exits.
             let mut cmd = std::process::Command::new("/bin/sh");
             cmd.arg("-c").arg(format!("echo w{i}; IFS= read -r x; echo w{i}:$x"));
             let config = PtyConfig {
@@ -244,8 +241,7 @@ mod tests {
             }
         }
 
-        // 2. Write a unique line to each master; the shell echoes it back
-        //    with its own tag, proving the write/read path is per-window.
+        // 2. Each shell echoes its own tag back, proving per-window I/O.
         for (master, _, rx, _, i) in &mut windows {
             rustix::io::write(&*master, format!("hello-{i}\n").as_bytes()).unwrap();
             let out = collect_until(rx, &format!("w{i}:hello-{i}"), Duration::from_secs(5));
@@ -255,8 +251,7 @@ mod tests {
             );
         }
 
-        // 3. After the read+echo each shell exits; its exit flag flips
-        //    independently without disturbing the others.
+        // 3. Each shell's exit flag flips independently.
         let deadline = Instant::now() + Duration::from_secs(5);
         for (_, child, _, exited, i) in &windows {
             while !exited.load(Ordering::Relaxed) && Instant::now() < deadline {
@@ -270,8 +265,7 @@ mod tests {
         }
     }
 
-    /// Busy window, an infinite producer must not starve the others sharing
-    /// the termio reader, the drain yields after [`DRAIN_CHUNK_BUDGET`] chunks.
+    /// A busy window must not starve others; the drain yields.
     #[test]
     fn busy_window_does_not_block_other_windows_reads() {
         // A: `yes` streams forever, never hits EAGAIN.
@@ -291,9 +285,7 @@ mod tests {
         let (master_b, child_b) = spawn(&config, b).unwrap();
         let (rx_b, _) = register(&master_b, Arc::new(Mutex::new(None)), Some(1)).unwrap();
 
-        // Poll both: drain A so its unbounded channel does not grow without
-        // bound, and watch for B's marker. B must arrive promptly even
-        // though A never stops writing.
+        // Drain A's unbounded channel and watch B's marker; B arrives promptly.
         let deadline = Instant::now() + Duration::from_secs(3);
         let mut b_out = Vec::new();
         loop {
@@ -317,8 +309,7 @@ mod tests {
         let b_text = String::from_utf8_lossy(&b_out).into_owned();
         assert!(b_text.contains("markerB"), "window B was starved by window A: {b_text:?}");
 
-        // Clean up: kill A's session, the `yes` child lives in the shell's process
-        // group, then reap both direct children.
+        // Clean up: kill A's session, then reap both children.
         if let Some(pid) = i32::try_from(child_a).ok().and_then(rustix::process::Pid::from_raw) {
             let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
         }

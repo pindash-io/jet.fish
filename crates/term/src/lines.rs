@@ -113,8 +113,7 @@ mod tests {
         let mut parser = vtty::Parser::new();
         parser.advance(&mut screen, b"hello\n");
         let plain = screen.lines[0].content_hash(&screen.text, screen.offset, &screen.styles);
-        // Appending another line below must not change the first line's hash,
-        // the frozen-scrollback property: off-viewport rows stay cached.
+        // Appending below must not change the first line's hash (frozen scrollback).
         parser.advance(&mut screen, b"world\n");
         assert_eq!(
             plain,

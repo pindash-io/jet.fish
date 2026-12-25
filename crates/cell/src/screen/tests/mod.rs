@@ -17,8 +17,7 @@ use vtty::{ColorId, Parser};
 
 use super::*;
 
-/// The terminal identity the query fixtures report in `XTVERSION` /
-/// `XTGETTCAP` replies.
+/// The terminal identity reported in `XTVERSION`/`XTGETTCAP` replies.
 const IDENTITY: TerminalInfo =
     TerminalInfo::new("jetfish", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
 
@@ -49,8 +48,7 @@ fn send(s: &mut CellScreen, input: &[u8]) {
     s.flush();
 }
 
-/// Feed several byte chunks with one flush at the end.  Preserves the parser's
-/// cross-chunk buffering, a sequence split across chunks.
+/// Feed several chunks with one flush, preserving cross-chunk buffering.
 fn send_all(s: &mut CellScreen, chunks: &[&[u8]]) {
     let mut parser = Parser::new();
     for chunk in chunks {
@@ -59,8 +57,7 @@ fn send_all(s: &mut CellScreen, chunks: &[&[u8]]) {
     s.flush();
 }
 
-/// Fresh unbounded screen + parser, for tests that drive multiple `advance`
-/// calls with assertions in between, the manual half of [`parse`].
+/// Fresh unbounded screen + parser for manual multi-`advance` tests.
 fn fresh(cols: usize) -> (CellScreen, Parser) {
     (CellScreen::with_info(Grid::new(cols, 0), IDENTITY), Parser::new())
 }

@@ -233,14 +233,12 @@ mod tests {
 
     #[test]
     fn high_low_limits_clamp_to_region_or_screen() {
-        // The high limit, down or right stops at the region edge when at or
-        // inside it, and runs to the screen edge when past it.
+        // The high limit stops at the region edge, or runs to the screen edge.
         assert_eq!(high_limit(5, 10, 23), 10);
         assert_eq!(high_limit(12, 10, 23), 23);
         assert_eq!(high_limit(3, 9, 79), 9); // right: inside: margin
         assert_eq!(high_limit(10, 9, 79), 79); // right: outside: last col
-        // The low limit, up or left stops at the region edge when at or
-        // inside it, and runs to the screen edge when before it.
+        // The low limit stops at the region edge, or runs to the screen edge.
         assert_eq!(low_limit(15, 10, 0), 10);
         assert_eq!(low_limit(8, 10, 0), 0);
         assert_eq!(low_limit(5, 4, 0), 4); // left: inside: margin
@@ -259,8 +257,7 @@ mod tests {
 
     #[test]
     fn scroll_bounds_offsets_and_clamps() {
-        // On the main screen with scrollback, the viewport region is offset by
-        // nlines-rows.
+        // On main with scrollback, the region is offset by nlines-rows.
         let sb = scroll_bounds(30, 24, false, ScrollRegion::new(1, 22));
         assert_eq!(sb.to_array(), [7, 28]); // base 6 + [1, 22]
         // A fixed grid has no offset.

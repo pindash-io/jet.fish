@@ -9,8 +9,7 @@ use super::*;
 
 #[test]
 fn sixel_decodes_simple_image() {
-    // `#0;2;100;0;0` defines color 0 as red, 100% r, then `~`, `0x7e`
-    // draws all 6 vertical pixels: a 1×6 red line.
+    // Sixel: `#0;2;100;0;0` defines red; `~` draws a 1×6 line.
     let (mut s, mut p) = fresh(80);
     p.advance(&mut s, b"\x1bPq#0;2;100;0;0~\x1b\\");
     let Some(img) = s.image() else {
@@ -26,8 +25,7 @@ fn sixel_decodes_simple_image() {
 
 #[test]
 fn sixel_erased_by_printing_over_it() {
-    // Sixel images live in the cell grid: printing over their cells erases
-    // them, yazi clears the preview by writing spaces over the old image.
+    // Printing over sixel cells erases them.
     let (mut s, mut p) = fresh(80);
     p.advance(&mut s, b"\x1bPq#0;2;100;0;0~\x1b\\");
     assert!(s.image().is_some(), "sixel must be placed");
@@ -99,16 +97,14 @@ fn kitty_images_cleared_on_alt_exit_cache_survives() {
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
-    // 1049 clears the alt text on entry but keeps it across exit; the
-    // displayed images, however, are dropped on exit.
+    // 1049 clears the alt text on entry; images drop on exit.
     p.advance(&mut s, b"\x1b[?1049h");
     for id in 1..=5 {
         p.advance(&mut s, format!("\x1b_Ga=T,i={id},f=100,s=2,v=2;{b64}\x1b\\").as_bytes());
     }
     assert_eq!(s.0.alt.buf().images().count(), 5, "alt displays 5 images");
 
-    // Exiting drops the displayed images, but the shared upload cache
-    // survives for an `a=p` re-place.
+    // Exiting drops displayed images; the upload cache survives.
     p.advance(&mut s, b"\x1b[?1049l");
     assert_eq!(s.0.alt.buf().images().count(), 0, "alt exit clears displayed images");
     p.advance(&mut s, b"\x1b_Ga=p,i=3\x1b\\");
@@ -118,8 +114,7 @@ fn kitty_images_cleared_on_alt_exit_cache_survives() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_delete_clears_displayed_image() {
-    // yazi clears a kitty-graphics preview with an explicit `a=d`, delete,
-    // not by printing over it: `d=A` clears all, `d=i` deletes one id.
+    // yazi clears with `a=d`; `d=A` clears all, `d=i` one id.
     let (mut s, mut p) = fresh(80);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
     let seq = format!("\x1b_Ga=T,i=1,f=100,s=2,v=2;{}\x1b\\", b64);
@@ -138,9 +133,7 @@ fn kitty_delete_clears_displayed_image() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_multiple_placements_share_image_id() {
-    // KgpOld places a transmitted image cell-by-cell: many `a=p` with the
-    // same `i` but different `p`/source rects. Each placement must be stored
-    // separately, keyed by `p`, not overwrite the previous one.
+    // Each `a=p` placement is keyed by `p`, not overwriting the previous.
     let (mut s, mut p) = fresh(80);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
     // Transmit a 2×2 image as id 1, no display.
@@ -162,8 +155,7 @@ fn kitty_multiple_placements_share_image_id() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_graphics_decodes_png() {
-    // Modern kitty graphics, APC `_G`, `a=T`, with a real 2×2 RGBA png;
-    // the shared ImageParsers decode it straight to RGBA.
+    // `a=T` with a real 2×2 RGBA png decodes straight to RGBA.
     let (mut s, mut p) = fresh(80);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
     let seq = format!("\x1b_Ga=T,f=100,s=2,v=2;{}\x1b\\", b64);
@@ -179,9 +171,7 @@ fn kitty_graphics_decodes_png() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_graphics_reassembles_chunks() {
-    // Chunked transmission, kitty `m=` flag: the first chunk carries the
-    // header and `m=1`, the final chunk `m=0`; the base64 is concatenated
-    // before decoding, jcode chunks at 4096 bytes, any >~3 KB image.
+    // Chunked `m=1`/`m=0` base64 concatenates before decoding.
     let (mut s, mut p) = fresh(80);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
     let mid = b64.len() / 2;
@@ -200,10 +190,7 @@ fn kitty_graphics_reassembles_chunks() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_placeholder_blanks_its_cells() {
-    // yazi's KGP driver writes a `U+10EEEE` grid whose fg encodes the image
-    // id and underline color the placement id. Materializing the image must
-    // consume the placeholder cells: the grid's `SGR` background and the
-    // U+10EEEE tofu glyph must not render as quads behind the image.
+    // Materializing consumes the placeholder cells, not rendering tofu behind.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
@@ -213,8 +200,7 @@ fn kitty_u1_placeholder_blanks_its_cells() {
         format!("\x1b_Ga=T,C=1,U=1,f=100,s=2,v=2,i=1,p=7,c=2,r=1;{}\x1b\\", b64).as_bytes(),
     );
     assert!(s.image().is_none(), "U=1 transmits without displaying");
-    // The first placeholder cell: fg = image id 1, underline = placement id
-    // 7, plus two combining diacritics, the row/column tags.
+    // The first placeholder cell: fg = image id, underline = placement id.
     p.advance(&mut s, "\x1b[38;2;0;0;1m\x1b[58;2;0;0;7m\u{10EEEE}\u{305}\u{30D}".as_bytes());
     s.flush();
     let Some(img) = s.image() else {
@@ -224,13 +210,11 @@ fn kitty_u1_placeholder_blanks_its_cells() {
     assert_eq!(img.anchor.x, 0);
     assert_eq!(img.anchor.y, 0);
     assert_eq!(img.cell_size, UVec2::new(2, 1));
-    // The consumed cell is a blank space with default attrs, no tofu glyph, no `SGR`
-    // background, not the U+10EEEE placeholder text.
+    // The consumed cell is a blank space with default attrs, no tofu.
     let cells = s.visible_cells_at(0);
     assert_eq!(cells.cells[0].ch(), ' ');
     assert_eq!(cells.cells[0].style_id(), 0, "placeholder cell must be blanked");
-    // A second placeholder cell, the image is already placed is also blanked
-    // and still advances the cursor one cell.
+    // A second placeholder is also blanked and advances the cursor.
     p.advance(&mut s, "\u{10EEEE}\u{30D}\u{30E}".as_bytes());
     s.flush();
     let cells = s.visible_cells_at(0);
@@ -241,10 +225,7 @@ fn kitty_u1_placeholder_blanks_its_cells() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_delete_clears_by_image_id() {
-    // snacks.nvim sends `a=d,d=i,p=1,i=<image>` where `p=1` is its internal
-    // placement table index, not the `U=1` placement id. `d=i` deletes by
-    // image id, so the `U=1` materialized image, keyed by `i=`, must be
-    // removed even when the `p=` doesn't match.
+    // `d=i` deletes by image id, even when `p=` doesn't match.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
@@ -257,8 +238,7 @@ fn kitty_u1_delete_clears_by_image_id() {
     s.flush();
     assert_eq!(s.buf.images.len(), 1);
     assert!(s.buf.images.contains_key(&1), "U=1 is keyed by image id");
-    // snacks' delete carries `p=1`, its table index, not `p=11`. `d=i` must
-    // still delete the image by its `i=` id.
+    // `d=i` deletes by `i=` id, even when `p=` is its table index.
     p.advance(&mut s, b"\x1b_Ga=d,d=i,i=1,p=1\x1b\\");
     assert!(s.buf.images.is_empty(), "a=d,d=i must delete the U=1 image");
 }
@@ -266,9 +246,7 @@ fn kitty_u1_delete_clears_by_image_id() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_replace_rescales_in_place() {
-    // A window resize re-sends `a=p,U=1` with a new `c`/`r` box and a new
-    // cursor, but the image data is unchanged. The already-placed image must
-    // re-anchor and re-scale in place, no pixel re-decode.
+    // A resize re-anchors and re-scales the placed image, no re-decode.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
@@ -297,10 +275,7 @@ fn kitty_u1_replace_rescales_in_place() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_latest_placement_wins_on_resize() {
-    // snacks re-sends `a=p,U=1` with a new placement id and `c`/`r` on every
-    // resize frame and never emits `SGR` 58, the placement id decodes to 0.
-    // The image-id fallback must resolve the latest box, not an older
-    // accumulated placement.
+    // The image-id fallback resolves the latest box, not an older placement.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
@@ -312,8 +287,7 @@ fn kitty_u1_latest_placement_wins_on_resize() {
     p.advance(&mut s, "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes());
     s.flush();
     assert_eq!(s.buf.images[&1].cell_size, UVec2::new(2, 1));
-    // Two more `a=p` frames accumulate placements `p=22`, `4x2` then `p=33`, `3x1`
-    // without a delete in between.
+    // Two more `a=p` frames accumulate placements without a delete.
     p.advance(&mut s, b"\x1b_Ga=p,U=1,p=22,i=1,c=4,r=2,C=1\x1b\\");
     p.advance(&mut s, b"\x1b_Ga=p,U=1,p=33,i=1,c=3,r=1,C=1\x1b\\");
     p.advance(&mut s, "\x1b[38;2;0;0;1m\u{10EEEE}\u{305}\u{30D}".as_bytes());
@@ -328,9 +302,7 @@ fn kitty_u1_latest_placement_wins_on_resize() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_di_keeps_cache_for_replace() {
-    // snacks re-places an image without re-transmitting `t=f`: `a=d,d=i`,
-    // lowercase must delete the placement but keep the upload cache, so the
-    // navigate-back `a=p,U=1` + placeholder grid re-materializes the image.
+    // `d=i` deletes the placement but keeps the upload cache.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC";
@@ -343,12 +315,10 @@ fn kitty_u1_di_keeps_cache_for_replace() {
     p.advance(&mut s, "\x1b[38;2;0;0;1m\x1b[58;2;0;0;11m\u{10EEEE}\u{305}\u{30D}".as_bytes());
     s.flush();
     assert_eq!(s.buf.images.len(), 1);
-    // Delete the placement, lowercase `i`: the display clears but the
-    // upload cache must stay.
+    // Lowercase `d=i` clears the display but keeps the upload cache.
     p.advance(&mut s, b"\x1b_Ga=d,d=i,i=1\x1b\\");
     assert!(s.buf.images.is_empty(), "d=i clears the display");
-    // Re-place under a new placement id without re-transmitting: the cache
-    // still holds the image, so the grid re-materializes.
+    // Re-place under a new id: the cache re-materializes the grid.
     p.advance(&mut s, b"\x1b_Ga=p,U=1,p=34,i=1,c=2,r=1,C=1\x1b\\");
     p.advance(&mut s, "\x1b[38;2;0;0;1m\x1b[58;2;0;0;34m\u{10EEEE}\u{305}\u{30D}".as_bytes());
     s.flush();
@@ -359,10 +329,7 @@ fn kitty_u1_di_keeps_cache_for_replace() {
 #[test]
 #[cfg(feature = "kitty")]
 fn kitty_u1_placeholder_blanks_without_image() {
-    // snacks draws the U=1 placeholder grid even when the image's `t=f`
-    // conversion failed, the `# Image Conversion Failed` row. The cell must
-    // still be blanked: the U+10EEEE tofu glyph must never render, but the
-    // cell's background is kept, a transparent image blends against it.
+    // A failed conversion still blanks the tofu, keeping the cell background.
     let (mut s, mut p) = fresh(80);
     s.set_rows(24);
     // No transmit: the image id 1 is unknown.

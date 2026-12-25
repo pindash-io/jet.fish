@@ -7,8 +7,7 @@ use jetfish_text::FontManager;
 
 use super::*;
 
-/// U+0301, acute is an above mark, quad above the base. U+0323, dot below and
-/// U+0324, diaeresis below are below marks, quad below the base, at the bottom.
+/// Acute is an above mark; dot-below and diaeresis-below sit at the bottom.
 #[test]
 fn mark_quad_sits_above_or_below_its_base() {
     let _g = atlas_guard();
@@ -29,8 +28,7 @@ fn mark_quad_sits_above_or_below_its_base() {
 fn zwsp_split_mark_stays_over_its_base() {
     let _g = atlas_guard();
     let (cell_w, glyphs) = collect_mark_glyphs("the\u{301}".as_bytes());
-    // `e` is at cell 2; the mark, `id != 3, the ZWSP` must be 0 cells
-    // there, not 1 cell at cell 3.
+    // The mark is 0 cells over the `e` at cell 2, not 1 cell at cell 3.
     let mark = glyphs
         .iter()
         .find(|(id, _, c)| *c == 0 && *id != 3)
@@ -42,9 +40,7 @@ fn zwsp_split_mark_stays_over_its_base() {
     );
 }
 
-/// Mark on the space.
-///
-/// Mark's glyph is 0 cells, centered over the space's cell, cell 3.
+/// A mark on a space is 0 cells, centered over the space's cell.
 #[test]
 fn mark_on_space_glyph_centered() {
     let _g = atlas_guard();
@@ -54,9 +50,7 @@ fn mark_on_space_glyph_centered() {
     assert!((mark.1 - 3.0 * cell_w).abs() < 1.0, "mark must sit over the space (x={})", mark.1);
 }
 
-/// Mark on the letter 'e'.
-///
-/// Mark's glyph is 0 cells, centered over the e's cell, cell 2.
+/// A mark on a letter is 0 cells, centered over the letter's cell.
 #[test]
 fn mark_on_e_glyph_centered() {
     let _g = atlas_guard();
@@ -66,9 +60,7 @@ fn mark_on_e_glyph_centered() {
     assert!((mark.1 - 2.0 * cell_w).abs() < 1.0, "mark must sit over the e (x={})", mark.1);
 }
 
-/// Mark on a fallback-font base, `◌` dotted circle, must stay 0 cells and
-/// anchor over the base. The width lookup must slice the whole-line widths:
-/// over the run's sub-string alone the mark would look lone and widen to 1.
+/// A mark on a fallback base (`◌`) stays 0 cells, anchored over the base.
 #[test]
 fn mark_on_fallback_base_stays_zero_cell() {
     let _g = atlas_guard();
@@ -83,9 +75,7 @@ fn mark_on_fallback_base_stays_zero_cell() {
     );
 }
 
-/// Mark's quad must be centered over its base cell, quad width, not ink width.
-/// `build_runs_into` previously centered the ink, `slot.width - 1`, which left
-/// the mark 1px right of the `◌`.
+/// The mark quad centers over its base cell by quad width, not ink width.
 #[test]
 fn mark_quad_centering_matches_cursor_recenter() {
     let _g = atlas_guard();
@@ -94,13 +84,13 @@ fn mark_quad_centering_matches_cursor_recenter() {
     let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);
-    // The mark is the small, h < 10 mask glyph; the `◌` is tall, h > 10.
+    // The mark is the only zero-cell glyph.
     let mark = glyphs
         .iter()
-        .find(|g| is_outline(g) && g.size().y > 0.0 && g.size().y < 10.0)
+        .find(|g| is_outline(g) && g.size().y > 0.0 && g.glyph().is_some_and(|gl| gl.cells == 0))
         .expect("mark glyph");
     let mark = glyph(mark);
-    // Quad-centered over cell 0, the mark's natural position.
+    // Quad-centered over cell 0.
     let expected = ((cell_w - mark.size.x) * 0.5).round();
     assert_eq!(
         mark.pos.x, expected,
@@ -109,9 +99,7 @@ fn mark_quad_centering_matches_cursor_recenter() {
     );
 }
 
-/// Mark on a non-composing base without a GPOS anchor (`(`, punctuation) must
-/// be lifted so its ink bottom sits at the base's ink top, the shaper leaves it
-/// at x-height, overlapping a full-height base.
+/// A mark on a non-composing base (`(`) lifts to the base's ink top.
 #[test]
 fn mark_lifted_above_non_anchor_base() {
     let _g = atlas_guard();
@@ -135,10 +123,7 @@ fn mark_lifted_above_non_anchor_base() {
     );
 }
 
-/// ZWSP grapheme breaker, inserted between a letter base and its combining
-/// mark, must not paint anything: it shapes as the blank space glyph, 0 height,
-/// which used to render a spurious 1px space after the base. `build_runs_into`
-/// skips 0-cell, 0-height glyphs.
+/// The ZWSP breaker paints nothing (blank, 0 height); no spurious space.
 #[test]
 fn zwsp_grapheme_breaker_paints_nothing() {
     let _g = atlas_guard();
@@ -147,8 +132,7 @@ fn zwsp_grapheme_breaker_paints_nothing() {
     let (text, spans, _cursor) = cell_spans(&cells, &screen.styles, None, None);
 
     let (glyphs, _cell_w) = rasterize_test_line(&text, &spans);
-    // No Mask glyph may be 0-height: the ZWSP blank-space glyph is
-    // skipped, a real combining mark has ink, so its height is > 0.
+    // No mask glyph is 0-height: the ZWSP blank is skipped, marks have ink.
     assert!(
         glyphs
             .iter()
@@ -158,9 +142,6 @@ fn zwsp_grapheme_breaker_paints_nothing() {
 }
 
 /// Moving the cursor left of the mark must not re-anchor it.
-///
-/// Cursor-isolation split used to make the mark read the wrong width from
-/// the whole-line table and drift onto the previous cell.
 #[test]
 fn mark_stays_over_base_when_cursor_moves_left() {
     let _g = atlas_guard();
@@ -170,9 +151,7 @@ fn mark_stays_over_base_when_cursor_moves_left() {
     assert!((mark.1 - 3.0 * cell_w).abs() < 1.0, "mark must stay over the space (x={})", mark.1);
 }
 
-/// Mark must stay over its base when the base's `SGR` style is reused by
-/// a non-contiguous earlier span: style-index matching is ambiguous, so cell
-/// positions must own the char<->run mapping.
+/// The mark stays over its base even when an earlier span reuses its `SGR`.
 #[test]
 fn mark_stays_over_base_when_style_is_reused() {
     let _g = atlas_guard();
@@ -182,10 +161,7 @@ fn mark_stays_over_base_when_style_is_reused() {
     assert!((mark.1 - 2.0 * cell_w).abs() < 1.0, "mark must stay over the space (x={})", mark.1);
 }
 
-/// Mark-on-space / mark-on-letter glyph placement must hold on the
-/// ALT screen too, `\x1b[?1049h`, nvim: the mark stays 0-cell and
-/// centered over its base, and a cursor move onto the base does not
-/// drop it.
+/// Mark placement holds on the alt screen too: 0 cells, centered over the base.
 #[test]
 fn alt_screen_mark_glyph_centered_over_base() {
     let _g = atlas_guard();
@@ -195,8 +171,7 @@ fn alt_screen_mark_glyph_centered_over_base() {
         (b"\x1b[?1049hthe\xcc\x81".as_slice(), 2.0),
         (b"\x1b[?1049hthe \xcc\x81\x1b[3G".as_slice(), 3.0),
         (b"\x1b[?1049hthe\xcc\x81\x1b[3G".as_slice(), 2.0),
-        // fallback-font base, `◌` dotted circle: the mark must stay over
-        // it on the alt screen too, with the cursor on or after it.
+        // The mark stays over the fallback `◌` on the alt screen too.
         (b"\x1b[?1049h\xe2\x97\x8c\xcc\x81".as_slice(), 0.0),
         (b"\x1b[?1049h\xe2\x97\x8c\xcc\x81\x1b[1G".as_slice(), 0.0),
     ] {
@@ -212,10 +187,7 @@ fn alt_screen_mark_glyph_centered_over_base() {
     }
 }
 
-/// Wide grid char whose font advance is ~1 cell, a fallback-font. Hangul L
-/// jamo, must still advance its 2-cell grid width: the width model, not the
-/// font advance, owns the run boundary. `'ᄀ'` used to overlap the closing quote
-/// onto the jamo's second cell.
+/// A wide Hangul jamo keeps its 2-cell grid width despite a 1-cell advance.
 #[test]
 fn wide_grid_char_in_fallback_font_advances_two_cells() {
     let _g = atlas_guard();
@@ -232,10 +204,7 @@ fn wide_grid_char_in_fallback_font_advances_two_cells() {
     );
 }
 
-/// `thé -` with the cursor moved into the `e`: the space between the
-/// marked `e` and the arrow must survive, arrow at cell 4, not the space.
-/// A `lower_bound` on the cell map started the next run at the 0-width
-/// ZWSP+mark, so the space+arrow read 0 widths and anchored on the space.
+/// With the cursor moved into the `e`, the space + arrow after it survive.
 #[test]
 fn mark_on_e_arrow_space_survives_cursor_into_base() {
     let _g = atlas_guard();
@@ -244,8 +213,7 @@ fn mark_on_e_arrow_space_survives_cursor_into_base() {
     let mark = glyphs.iter().find(|(id, _, c)| *c == 0 && *id != 3).expect("mark glyph");
     assert_eq!(mark.2, 0, "mark must be 0 cells");
     assert!((mark.1 - 2.0 * cell_w).abs() < 1.0, "mark must stay over the e (x={})", mark.1);
-    // The positive-cell glyphs are t h e space arrow at cells
-    // 0 1 2 3 4: no two may share a cell, arrow overlapping the space.
+    // The glyphs t h e space arrow sit at cells 0-4; none overlap.
     let mut cols: Vec<usize> = glyphs
         .iter()
         .filter(|(_, _, c)| *c > 0)
@@ -255,10 +223,7 @@ fn mark_on_e_arrow_space_survives_cursor_into_base() {
     assert_eq!(cols, vec![0, 1, 2, 3, 4], "space at cell 3, arrow at cell 4 (no overlap)");
 }
 
-/// Mark typed with a different `SGR` color must still be 0 cells.
-///
-/// Each run's glyph index must be offset by the whole-line count, or the mark
-/// reads the wrong width and becomes a 1-cell standalone at the next cell.
+/// A mark with a different `SGR` color is still 0 cells.
 #[test]
 fn colored_mark_stays_zero_cell_over_the_space() {
     let _g = atlas_guard();
@@ -307,8 +272,7 @@ fn colored_mark_stays_zero_cell_over_the_space() {
         .into_iter()
         .filter_map(Result::ok)
         .collect::<Vec<_>>();
-    // The mark, gid 368 must be 0 cells, anchored at the space's cell,
-    // x is 3 * cell_w, not the next cell, 4 * cell_w.
+    // The mark is 0 cells, anchored at the space's cell, not the next.
     for r in &runs {
         for g in r.glyphs() {
             let (id, x, cells) = (g.id, g.pos.x, g.cells);

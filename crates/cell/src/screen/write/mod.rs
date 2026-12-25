@@ -22,9 +22,7 @@ mod run;
 impl CellScreen {
     #[inline]
     pub(crate) fn cur_line(&mut self) -> &mut Line {
-        // Aggressive cursor movement, nvim's startup can leave `cursor.y`
-        // past the last line; pad on access instead of panicking. The hot
-        // path checks the length once and indexes directly.
+        // Pad on access instead of panicking past the last line.
         let y = self.cursor.y;
         if y < self.lines.len() {
             return &mut self.lines[y];
@@ -92,9 +90,7 @@ impl CellScreen {
         if !vtty_width::is_zwj_target(first) {
             return 0;
         }
-        // The whole continuation prefix merges: the first char plus its
-        // trailing 0-width selectors. The DFA's first width already folds
-        // them into the base, so read only the first entry.
+        // The continuation prefix merges; read only the first DFA width.
         jetfish_line::first_cell_width(text).unwrap_or(0)
     }
 

@@ -25,15 +25,10 @@ use jetfish_text::{FontManager, Raster};
 use rayon::iter::ParallelIterator;
 use vtty::{ColorId, CursorStyle, SgrFlags, UnderlineStyle};
 
-/// Serializes the tests that touch the process-wide shared glyph atlas,
-/// `Raster::shared()` or `rasterize_and_build_gpu_glyphs`: they would
-/// otherwise race on the global raster queue / atlas state.
+/// Serializes tests that touch the shared glyph atlas / raster queue.
 pub(super) static ATLAS_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-/// Acquires [`ATLAS_TEST_LOCK`] for the test's scope and drains the shared
-/// raster queue when the guard drops, so a test that enqueued glyph runs and
-/// then returned early still flushes them before the next test starts. The
-/// lock serializes access. The drop drain keeps the queue empty across tests.
+/// Acquires [`ATLAS_TEST_LOCK`] and drains the raster queue on drop.
 #[must_use]
 pub(super) fn atlas_guard()
 -> std::mem::DropGuard<std::sync::MutexGuard<'static, ()>, fn(std::sync::MutexGuard<'static, ()>)> {
@@ -43,19 +38,13 @@ pub(super) fn atlas_guard()
     })
 }
 
-/// The process-wide registry of families already registered into the shared
-/// collection, so each blob is registered exactly once across the parallel
-/// tests.
+/// Registry of families already registered into the shared collection.
 fn registered_fonts() -> &'static Mutex<HashSet<String>> {
     static REGISTERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     REGISTERED.get_or_init(|| Mutex::new(HashSet::default()))
 }
 
-/// Registers `family` from the system fonts into the shared collection once,
-/// returning `false` when the family isn't installed. Idempotent: re-registering
-/// the same blob per test raced the shared fontique collection against
-/// concurrent shaping, and the duplicate entries made font resolution
-/// non-deterministic, flaky glyph-shape assertions.
+/// Registers `family` once, `false` when not installed.
 pub(super) fn register_font(family: &str) -> bool {
     let mut registered = registered_fonts().lock().unwrap();
     if registered.contains(family) {
@@ -69,26 +58,38 @@ pub(super) fn register_font(family: &str) -> bool {
     true
 }
 
-/// Loads the test font and measures its cell metrics, `None` when the font
-/// isn't installed: the test returns early. Vendored Lilex Nerd Font Mono
-/// subset.
+/// Loads the test font and returns its cell metrics, `None` if absent.
 pub(super) const TEST_FONT: &[u8] =
     include_bytes!("../../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
 
 pub(super) const TEST_FAMILY: &str = "Lilex Nerd Font Mono";
 
-/// Registers the vendored test font blob into the shared collection once.
-///
-/// Idempotent: re-registering the same blob per test duplicates the family in
-/// the shared fontique collection, making font resolution (and the fallback
-/// for glyphs the subset lacks, like `◌`) non-deterministic, flaky glyph-shape
-/// assertions.
+/// The vendored CJK subset (Noto Sans CJK SC).
+pub(super) const CJK_FONT: &[u8] =
+    include_bytes!("../../../../assets/fonts/noto_cjk/NotoSansCJKsc-Regular-subset.otf");
+/// The vendored color-emoji subset (Noto Color Emoji).
+pub(super) const EMOJI_FONT: &[u8] =
+    include_bytes!("../../../../assets/fonts/noto_emoji/NotoColorEmoji-Subset.ttf");
+/// The vendored Noto Sans subset (combining marks + superscripts).
+pub(super) const SANS_FONT: &[u8] =
+    include_bytes!("../../../../assets/fonts/noto_sans/NotoSans-Regular-subset.ttf");
+
+/// Registers the vendored blobs once and appends them to monospace fallback.
 pub(super) fn register_test_font() {
     let mut registered = registered_fonts().lock().unwrap();
     if registered.contains(TEST_FAMILY) {
         return;
     }
-    FontManager::shared().context().collection.register_fonts(TEST_FONT.to_vec().into(), None);
+    let mut context = FontManager::shared().context();
+    let mut families = Vec::new();
+    for blob in [TEST_FONT, CJK_FONT, EMOJI_FONT, SANS_FONT] {
+        for (id, _) in context.collection.register_fonts(blob.to_vec().into(), None) {
+            families.push(id);
+        }
+    }
+    context
+        .collection
+        .append_generic_families(parley::fontique::GenericFamily::Monospace, families.into_iter());
     registered.insert(TEST_FAMILY.to_string());
 }
 
@@ -97,10 +98,7 @@ pub(super) fn is_outline(p: &Primitive) -> bool {
     p.glyph().is_some_and(GlyphPrimitive::is_outline)
 }
 
-/// Collects the outline glyphs' `, cell_col, pos.x, size.x` in cell-column
-/// order. The raster batches glyphs by atlas page, whose LRU slot order is non-
-/// deterministic across tests, and between the plain and highlighted runs
-/// inside one test, so shape comparisons must not depend on it.
+/// Collects outline glyphs `(cell_col, pos.x, size.x)` in cell order.
 pub(super) fn outline_shapes(glyphs: &[Primitive]) -> Vec<(u32, f32, f32)> {
     let mut shapes: Vec<(u32, f32, f32)> = glyphs
         .iter()
@@ -117,8 +115,7 @@ pub(super) fn is_color_glyph(p: &Primitive) -> bool {
     p.glyph().is_some_and(|g| !g.is_outline())
 }
 
-/// Returns `true` if `p` is a solid rect (background, underline, cursor, …),
-/// i.e. the path shader's rect kind. Curly/rounded shapes are not solid.
+/// True if `p` is a solid rect (bg, underline, cursor), not curly.
 pub(super) fn is_solid(p: &Primitive) -> bool {
     p.path().is_some_and(|p| p.shape.kind() == 0)
 }
@@ -165,10 +162,7 @@ pub(super) fn test_shaping() -> ShapingState {
     )
 }
 
-/// Builds a `CellTerm` on a fresh test state.
-///
-/// Shared terminal font / layout / atlas resources, a null PTY, no
-/// scrollback.
+/// Builds a `CellTerm` on fresh state with shared resources.
 pub(super) fn test_term(
     mut state: CellScreen,
     grid: U16Vec2,
@@ -177,8 +171,7 @@ pub(super) fn test_term(
 ) -> CellTerm {
     state.set_cell_size(cell_size.x as usize, cell_size.y as usize);
     state.set_cols(grid.x as usize);
-    // `set_rows` reflows even when the height is unchanged, which would
-    // re-anchor a prepared buffer; only resize when the state lacks rows.
+    // Only resize when the state lacks rows; `set_rows` re-anchors.
     if state.0.shared.grid.y != grid.y as usize {
         state.set_rows(grid.y as usize);
     }
@@ -224,8 +217,7 @@ pub(super) fn test_term(
     CellTerm(term)
 }
 
-/// Rasterizes a test line, `cell_spans`: parley layout: atlas, and returns
-/// the resolved glyphs plus the measured cell width.
+/// Rasterizes a test line, returning the glyphs plus the cell width.
 pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>, f32) {
     let bytes = TEST_FONT;
     let font_manager = FontManager::shared();
@@ -283,17 +275,14 @@ pub(super) fn rasterize_test_line(text: &str, spans: &Spans) -> (Vec<Primitive>,
     (glyphs, cell_w)
 }
 
-/// Warms the atlas, the first layout enqueues missing glyphs, drains the
-/// raster queue, then re-layouts and returns the resolved glyphs: the
-/// two-pass warm-up every render test needs.
+/// Warm-up: enqueue, drain, then re-layout and return the glyphs.
 pub(super) fn layout_glyphs(ct: &mut CellTerm, width: f32) -> Arc<Vec<Primitive>> {
     let _ = ct.layout(width, 0.0, 1000.0).unwrap();
     let _ = Raster::shared().drain(1);
     ct.layout(width, 0.0, 1000.0).unwrap().glyphs
 }
 
-/// Asserts `glyphs` match `baseline` one glyph at a time, so a divergence
-/// reports the exact cell and glyph that moved.
+/// Asserts `glyphs` match `baseline` glyph-by-glyph, reporting the cell.
 pub(super) fn assert_glyphs_match(
     baseline: &[(u32, f32, f32)],
     glyphs: &[(u32, f32, f32)],
@@ -317,8 +306,7 @@ pub(super) fn type_test_screen(input: &[u8]) -> CellScreen {
     screen
 }
 
-/// Types `input` into a 1-row test screen and returns its `cell_spans`
-/// text + spans.
+/// Types `input` into a 1-row screen, returning its text + spans.
 pub(super) fn type_cell_spans(input: &[u8]) -> (String, Spans) {
     let screen = type_test_screen(input);
     let cells = screen.visible_cells_at(0);
@@ -369,10 +357,7 @@ pub(super) fn collect_mark_glyphs(bytes: &[u8]) -> (f32, Vec<(u32, f32, u8)>) {
     (cell_w, glyphs)
 }
 
-/// Builds the Mask quads for a one-line input, returning `, cell_w, [, pos.x,
-/// pos.y, ...]` in glyph order, base first, mark after. Goes through
-/// `build_runs_into` so the mark's quad y, the lift correction, is what the
-/// tests compare.
+/// Builds Mask quads via `build_runs_into`.
 pub(super) fn build_mark_quads(bytes: &[u8]) -> (f32, Vec<(f32, f32)>) {
     let (text, spans) = type_cell_spans(bytes);
     let (glyphs, cell_w) = rasterize_test_line(&text, &spans);

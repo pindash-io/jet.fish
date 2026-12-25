@@ -204,10 +204,7 @@ pub fn upload_atlas(
     let w = pixmaps.first().map_or(1, |p| p.width() as u32);
     let h = pixmaps.first().map_or(1, |p| p.height() as u32);
 
-    // Reuse the texture only when it matches the page size AND has enough
-    // layers; the empty-atlas 1×1 stand-in must be replaced once the first
-    // real page, e.g. 512×512 arrives, or the full-page upload below would
-    // write into a 1×1 texture and stall the GPU.
+    // Reuse the texture only when the page size and layers match.
     let tex = if texture
         .as_ref()
         .is_some_and(|t| t.width() == w && t.height() == h && t.depth_or_array_layers() >= layers)
@@ -231,10 +228,7 @@ pub fn upload_atlas(
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
-            // Explicitly declare the binding view dimension as a 2D array, so a
-            // single-layer, empty/1-page atlas still accepts the `D2Array`
-            // view below; otherwise it would be inferred as `D2` and the view
-            // creation would fail validation.
+            // Declare the view as a D2Array so a 1-page atlas still validates.
             texture_binding_view_dimension: None,
         });
         for (page, p) in pixmaps.iter().enumerate() {
@@ -324,9 +318,7 @@ fn create_pipeline(
         immediate_size: 0,
     });
 
-    // Straight, non-premultiplied alpha: the shaders emit `fg.rgb` unmultiplied,
-    // so colour blends by `SrcAlpha` while the alpha channel, already a coverage
-    // value, blends by `One`. That pair is exactly `ALPHA_BLENDING`.
+    // Straight alpha; the shaders emit unmultiplied `fg.rgb`.
     let blend = wgpu::BlendState::ALPHA_BLENDING;
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

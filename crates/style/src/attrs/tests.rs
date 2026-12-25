@@ -17,9 +17,7 @@ fn apply_rect_attr_sets_and_toggles() {
     assert!(!a.underline() && !a.blink() && !a.inverse());
 }
 
-/// `SGR 6`, `BLINK_RAPID`, is parse-only.
-///
-/// Must not leak into the packed underline-style bits at `9..11`.
+/// `SGR 6` is parse-only; it must not leak into the underline-style bits.
 #[test]
 fn apply_flags_masks_parse_only_bits() {
     let a = Attrs::DEFAULT.apply_flags(SgrFlags::BLINK_RAPID, true);
@@ -58,8 +56,7 @@ fn clearing_underline_drops_its_style_but_keeps_its_color() {
     assert!(!off.underline());
     // `SGR 24` drops the style, so a later `SGR 4` does not resume curly.
     assert_eq!(off.underline_style(), UnderlineStyle::None);
-    // `SGR 24` leaves `SGR 58` alone. They are separate attributes, and the
-    // colour is simply unused until underline returns.
+    // `SGR 24` leaves `SGR 58` alone; they're separate attributes.
     assert_eq!(off.underline_color(), Some(ColorId(3)));
     assert_eq!(
         off.with_underline_color(None).underline_color(),

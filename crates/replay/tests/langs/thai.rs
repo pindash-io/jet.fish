@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Replays captured Thai, Thonburi prompts: the composed/decomposed sara-am
-//! clusters, tone/vowel marks, and a reverse-video selection over the run.
+//! Replays captured Thonburi prompts: sara-am clusters, tone/vowel marks.
 
 const COLS: usize = 80;
 const ROWS: usize = 5;

@@ -125,10 +125,7 @@ impl CellTerm {
                     fg,
                     geom.default_bg,
                 );
-                // Underlines under the block follow the inverted text
-                // (default bg) and lift over the block so they stay visible.
-                // Bar/underline/inactive cursors don't invert the text, so
-                // their underlines keep their color.
+                // Underlines lift over the block; bar/underline keep their color.
                 recolor_underline_under_cursor(
                     decorations,
                     row,

@@ -195,8 +195,7 @@ mod tests {
         assert_eq!(GlyphKind::Bitmap as u32, 2);
         assert_eq!(size_of::<GlyphKind>(), 4, "the vertex field is one u32");
 
-        // Bitmap rasterizes to the same straight-alpha `RGBA` as `Colr`, so the
-        // shader takes the same branch for both.
+        // Bitmap rasterizes like Colr; the shader shares a branch.
         assert_eq!(GlyphKind::Outline.kind(), 0);
         assert_eq!(GlyphKind::Colr.kind(), 1);
         assert_eq!(GlyphKind::Bitmap.kind(), 1);

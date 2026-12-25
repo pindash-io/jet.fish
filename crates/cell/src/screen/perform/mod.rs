@@ -224,9 +224,7 @@ impl Perform for CellScreen {
     /// `csi_dispatch` dispatch, the `final_byte`/grapheme checks for a stream
     /// of no-op resets.
     fn print_sgr(&mut self, params: &[i32], bytes: &[u8]) {
-        // Only the empty-pending case takes the direct path: a buffered run
-        // must flush through `csi_dispatch` first, or a reset (`0m`) would
-        // recolor the buffered text with the default pen.
+        // Only empty-pending takes the direct path; buffered text flushes first.
         if self.pending.is_empty()
             && let Some(pen) = self.compute_sgr_pen(params)
         {
@@ -250,9 +248,7 @@ impl Perform for CellScreen {
         if grapheme_open {
             self.close_grapheme();
         }
-        // With no buffered text, the direct fast paths apply without the flush:
-        // `CUP` moves, a direct `SGR` sets the pen from the raw params, relative
-        // motion/erase/single modes dispatch in place.
+        // With no buffered text, the direct fast paths apply without flush.
         if self.pending.is_empty() {
             match final_byte {
                 b'H' | b'f' if ints.is_empty() => {
@@ -366,9 +362,7 @@ impl Perform for CellScreen {
             return;
         };
         let code = *code;
-        // Extension hooks claim first; fall through to the built-in handler.
-        // Check the `OSC` number here so the common 0/1/52/1337 shapes skip the
-        // ProgramStatus parse inside `route_osc_7501`.
+        // Extension hooks claim first; the common OSC shapes skip the parse.
         if code == b"7501" && self.route_osc_7501(params) {
             return;
         }

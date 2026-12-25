@@ -18,9 +18,7 @@ fn crlf_and_autowrap() {
 
 #[test]
 fn cr_clears_wrap_pending() {
-    // Fill the last column, wrap pending, then cr: the next char must
-    // land on column 0 of the same line, not wrap. fish's
-    // `abandon_line_string`, Ctrl-C prompt clearing depends on this.
+    // Wrap-pending + `\r`: the next char lands on column 0, not wrapping.
     let s = parse(b"12345\rX", 5);
     assert_eq!(s.line_text(0), "X2345");
     assert_eq!(s.line_count(), 1);
@@ -28,9 +26,7 @@ fn cr_clears_wrap_pending() {
 
 #[test]
 fn cub_left_arrow_moves_cursor_over_accent() {
-    // The left arrow sends `CSI` D, `CUB`. After pasting `❤ ́❤ ́❤ ́`, 6 cells, the
-    // cursor sits at col 6; one `CUB` must land it on col 5, the last space
-    // carrying the accent, not stay put.
+    // One `CUB` moves the cursor left one cell, onto the accent's space.
     let s = parse("❤ \u{301}❤ \u{301}❤ \u{301}\x1b[D".as_bytes(), 20);
     assert_eq!(s.cursor_col(), 5, "CUB must move the cursor left one cell");
     // The accent on the space at col 5 must still be there.
@@ -40,8 +36,7 @@ fn cub_left_arrow_moves_cursor_over_accent() {
 
 #[test]
 fn bs_clears_wrap_pending() {
-    // Backspace at the last column clears the pending wrap, fish uses `\x08` for
-    // CursorLeft, then the char overwrites at col-1.
+    // Backspace at the last column clears pending wrap; the char overwrites col-1.
     let s = parse(b"12345\x08X", 5);
     assert_eq!(s.line_text(0), "123X5");
     assert_eq!(s.line_count(), 1);
@@ -49,8 +44,7 @@ fn bs_clears_wrap_pending() {
 
 #[test]
 fn reverse_wrap_moves_to_previous_row() {
-    // `DEC 45` + `DECAWM`: bs at the left margin wraps up to the previous
-    // row's right margin, vtdn.dev mode45 semantics.
+    // `DEC 45`: bs wraps up to the previous row's right margin.
     let (mut screen, mut p) = fresh(5);
     p.advance(&mut screen, b"\x1b[?45h\x1b[?7h");
     // "12345" fills row 0 and wraps to row 1; "abc" at row 1 cols 0-2.
@@ -101,8 +95,7 @@ fn c1_hts_sets_tab_stop() {
 
 #[test]
 fn reverse_wrap_stops_at_unwrapped_row() {
-    // `DEC 45`: bs at the left margin only crosses a soft-wrapped row boundary,
-    // reverse wrap. `abc\r\n` leaves row 0 unwrapped.
+    // `DEC 45`: bs crosses only a soft-wrapped boundary.
     let (mut screen, mut p) = fresh(5);
     p.advance(&mut screen, b"\x1b[?45h\x1b[?7h");
     p.advance(&mut screen, b"abc\r\n");
@@ -117,8 +110,7 @@ fn reverse_wrap_stops_at_unwrapped_row() {
 
 #[test]
 fn extended_reverse_wrap_crosses_unwrapped_row() {
-    // `DEC 1045` (`XTREVWRAP2`): bs at the left margin crosses any row, wrapped
-    // or not, landing on the previous row's right margin.
+    // `DEC 1045`: bs crosses any row, landing on the previous right margin.
     let (mut screen, mut p) = fresh(5);
     p.advance(&mut screen, b"\x1b[?1045h\x1b[?7h");
     p.advance(&mut screen, b"abc\r\n");
@@ -186,8 +178,7 @@ fn rep_repeats_last_char() {
 
 #[test]
 fn rep_persists_across_control_commands() {
-    // `REP` repeats the last printed char even after intervening control commands,
-    // xterm persists the repeat-char memory; only a new print or reset updates it.
+    // `REP` persists the repeat-char memory across control commands.
     let s = parse(b"a\x1b[1m\x1b[1;2H\x1b[3b", 80);
     assert_eq!(s.line_text(0), "aaaa");
 }
@@ -228,8 +219,7 @@ fn hpa_backtick_aliases_cha() {
 
 #[test]
 fn cht_cbt_noop_outside_margin_limit() {
-    // `CHT`/`CBT` do nothing when the cursor is already at/outside the `DECSLRM`
-    // limit.
+    // `CHT`/`CBT` do nothing at/outside the `DECSLRM` limit.
     let (mut screen, mut parser) = fresh(10);
     parser.advance(&mut screen, b"\x1b[?69h\x1b[4;8s"); // margins 4..8
     screen.flush();
@@ -245,8 +235,7 @@ fn cht_cbt_noop_outside_margin_limit() {
 
 #[test]
 fn decst8c_sets_tabs_every_8() {
-    // `CSI ?5W` (`DECST8C`) sets tab stops every 8 columns: ultraviolet emits
-    // it. `CHT` from col 0 then lands on col 8, 0-based.
+    // `CSI ?5W` sets tab stops every 8 columns.
     let (mut s, mut p) = fresh(40);
     p.advance(&mut s, b"\x1b[?5W\x1b[I");
     assert_eq!(s.cursor_col(), 8);
@@ -258,8 +247,7 @@ fn decst8c_sets_tabs_every_8() {
 
 #[test]
 fn vpa_resets_pending_wrap() {
-    // `VPA`, `CSI d` is an explicit cursor move and must clear the pending-wrap
-    // flag, so the next printable does not wrap to a new line.
+    // `VPA` clears pending-wrap, so the next printable doesn't wrap.
     let mut screen = screen(3, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"abc"); // fills row 0 (cols 0..2): wrap_pending
@@ -277,8 +265,7 @@ fn vpa_resets_pending_wrap() {
 
 #[test]
 fn cuf_stops_at_decsldrm_right_margin() {
-    // cuf, `CSI C` respects the `DECSLRM` right margin when inside the region,
-    // right-margin relative.
+    // cuf respects the `DECSLRM` right margin.
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[2;6s"); // `DECSLRM` left 2, right 6
@@ -291,8 +278,7 @@ fn cuf_stops_at_decsldrm_right_margin() {
 
 #[test]
 fn carriage_return_respects_decsldrm_left_margin() {
-    // cr moves to the `DECSLRM` left margin when the cursor is within the
-    // region, not always to column 0.
+    // cr moves to the `DECSLRM` left margin, not always column 0.
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s"); // `DECSLRM` left 4, right 8
@@ -309,8 +295,7 @@ fn carriage_return_respects_decsldrm_left_margin() {
 
 #[test]
 fn cub_and_bs_stop_at_decsldrm_left_margin() {
-    // `CUB`/`BS` clamp to the `DECSLRM` left margin when the cursor starts inside
-    // it, and to the screen edge when it starts left of it, xterm semantics.
+    // `CUB`/`BS` clamp to the left margin, or the screen edge.
     let mut screen = screen(20, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[5;10s"); // `DECSLRM` left 5, right 10
@@ -330,9 +315,7 @@ fn cub_and_bs_stop_at_decsldrm_left_margin() {
 
 #[test]
 fn ri_above_region_does_not_scroll() {
-    // `RI` from above the scroll region moves up to the screen top and never
-    // scrolls, `DEC STD 070` / xterm: scrolling only happens at the region top with
-    // the cursor inside the `DECSLRM` margins.
+    // `RI` from above the region never scrolls; only the region top does.
     let mut screen = screen(10, 6);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[4;5r"); // `DECSTBM` rows 4-5
@@ -348,8 +331,7 @@ fn ri_above_region_does_not_scroll() {
 
 #[test]
 fn cup_under_decom_is_relative_to_left_margin() {
-    // Under `DECOM` + `DECSLRM`, cup's column is relative to the left margin,
-    // left-margin relative, not absolute.
+    // Under `DECOM`+`DECSLRM`, cup's column is left-margin relative.
     let mut screen = screen(10, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[?6h"); // `DECSLRM` 4..8 + `DECOM`
@@ -362,8 +344,7 @@ fn cup_under_decom_is_relative_to_left_margin() {
 
 #[test]
 fn tab_stops_at_decsldrm_right_margin() {
-    // ht, `\t` stops at the `DECSLRM` right margin when no tab stop lies within
-    // the region.
+    // ht stops at the `DECSLRM` right margin when no tab stop lies within.
     let mut screen = screen(20, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s"); // `DECSLRM` left 4, right 8
@@ -376,8 +357,7 @@ fn tab_stops_at_decsldrm_right_margin() {
 
 #[test]
 fn cnl_moves_to_decsldrm_left_margin() {
-    // `CNL`, `CSI E` = index + cr, so it lands on the `DECSLRM` left margin,
-    // index + carriageReturn.
+    // `CNL` = index + cr, landing on the left margin.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s"); // `DECSLRM` left 4, right 8
@@ -390,8 +370,7 @@ fn cnl_moves_to_decsldrm_left_margin() {
 
 #[test]
 fn cha_under_decom_is_relative_to_left_margin() {
-    // cha, `CSI G` / `HPA` are relative to the `DECSLRM` left margin under `DECOM`,
-    // left-margin relative.
+    // cha/`HPA` are relative to the `DECSLRM` left margin under `DECOM`.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[?6h"); // `DECSLRM` 4..8 + `DECOM`
@@ -403,8 +382,7 @@ fn cha_under_decom_is_relative_to_left_margin() {
 
 #[test]
 fn print_wraps_at_decsldrm_right_margin() {
-    // Printing must wrap at the `DECSLRM` right margin, not at the screen
-    // edge.
+    // Printing wraps at the `DECSLRM` right margin, not the screen edge.
     let mut screen = screen(10, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[4G"); // `DECSLRM` 4..8, `CHA` to left margin
@@ -430,8 +408,7 @@ fn cup_under_decom_clamps_to_region_bottom() {
 
 #[test]
 fn cup_decom_clamps_column_to_right_margin() {
-    // cup/cha under `DECOM` clamp the column to the `DECSLRM` right margin,
-    // right-margin clamp.
+    // cup/cha under `DECOM` clamp to the `DECSLRM` right margin.
     let mut screen = screen(10, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[?6h"); // `DECSLRM` 4..8 + `DECOM`
@@ -443,9 +420,7 @@ fn cup_decom_clamps_column_to_right_margin() {
 
 #[test]
 fn a_line_longer_than_the_screen_keeps_its_tail() {
-    // 157 columns, 189 characters: row 0 holds the first 157, row 1 the
-    // remaining 32, then the newline lands the next output on row 2. A tail
-    // that goes missing here is text loss at the autowrap boundary.
+    // 157 columns, 189 chars: row 0 holds 157, row 1 the remaining 32.
     const COLS: usize = 157;
     const TAIL: usize = 32;
     let line: String = (0..COLS + TAIL).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
@@ -460,8 +435,7 @@ fn a_line_longer_than_the_screen_keeps_its_tail() {
 
 #[test]
 fn a_full_row_followed_by_a_newline_leaves_the_next_row_free() {
-    // Exactly `cols` characters: the cursor sits one past the margin, so the
-    // next print wraps. A newline first must not consume that row.
+    // One past the margin: the next print wraps; a newline doesn't consume the row.
     let mut s = screen(8, 4);
     send(&mut s, b"abcdefgh");
     send(&mut s, b"\r\nZ");
@@ -471,10 +445,7 @@ fn a_full_row_followed_by_a_newline_leaves_the_next_row_free() {
 
 #[test]
 fn an_erase_and_newline_after_a_wrapped_tail_do_not_cover_it() {
-    // What the alacritty recording does at the end of a long line:
-    // `EL 0` then `\r\r\n` then the command output. When the line's tail has
-    // already wrapped onto the next row, the newline must move down from
-    // *there*, or the output overwrites the tail.
+    // After `EL 0` + `\r\r\n`, the newline moves down from the wrapped tail.
     const COLS: usize = 157;
     let line: String = (0..COLS + 32).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
     let mut s = screen(COLS, 24);
@@ -490,9 +461,7 @@ fn an_erase_and_newline_after_a_wrapped_tail_do_not_cover_it() {
     );
 }
 
-/// Arrow-left/right move the terminal cursor one cell at a time, tmux/fish
-/// behavior: a composed cluster like `ทำ` is two cells, so the cursor visits
-/// each cell, never skipping the trailing mark.
+/// Arrow-left/right move one cell at a time, visiting each cell of `ทำ`.
 fn assert_arrow_steps_one_cell(text: &str) {
     let mut s = parse(text.as_bytes(), 80);
     let total = line_cell_width(text);

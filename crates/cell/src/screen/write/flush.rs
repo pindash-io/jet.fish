@@ -53,9 +53,7 @@ impl CellScreen {
                 // Elide control chars, `cell_width` is `None`.
             }
             if !text.is_empty() {
-                // Trailing 0-width marks after a space need per-char processing
-                // only from the second mark; a single mark folds into the bulk
-                // `put_run`.
+                // Only the second 0-width mark needs per-char processing.
                 let trimmed = text.trim_end_matches(|c| vtty_width::cell_width(c) == Some(0));
                 let marks = &text[trimmed.len()..];
                 if trimmed.len() < text.len()

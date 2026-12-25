@@ -8,14 +8,12 @@ use super::*;
 
 pub(super) const LAO: &str = "ຂອ້ຍກິນແກ້ວໄດ້ໂດຍທີ່ມັນບໍ່ໄດ້ເຮັດໃຫ້ຂອ້ຍເຈັບ.";
 
-/// Registers Lao Sangam MN if the system ships it. `false` means "skip".
+/// Registers Lao Sangam MN; `false` means skip.
 fn register_lao_sangam_mn() -> bool {
     register_font("Lao Sangam MN")
 }
 
-/// The cursor past a Lao run that ends in a monospace `.` must still hug the
-/// packed text end, not the mono grid: the `.` is monospace, but it sits on
-/// the packed pen after the proportional Lao glyphs.
+/// The cursor past a Lao run hugs the packed text end, not the mono grid.
 #[test]
 fn lao_cursor_past_the_text_hugs_the_packed_end() {
     let _g = atlas_guard();
@@ -50,9 +48,7 @@ fn lao_cursor_past_the_text_hugs_the_packed_end() {
     );
 }
 
-/// Renders the Pi source line `const LAO: &str = "..."` with syntax colors and
-/// an optional selection highlight, a bg span over the string's byte range,
-/// returning the Lao outline glyphs' `, cell_col, pos.x, size.x`.
+/// Renders the Lao source line, returning the outline glyphs.
 fn lao_render_line(sel: Option<(usize, usize)>) -> Option<Vec<(u32, f32, f32)>> {
     if !register_lao_sangam_mn() {
         return None;
@@ -84,8 +80,7 @@ fn lao_render_line(sel: Option<(usize, usize)>) -> Option<Vec<(u32, f32, f32)>> 
     )
 }
 
-/// A selection over the Lao string in the source line must keep the glyph
-/// positions monotonic, never stacked.
+/// A selection over the Lao string keeps glyph positions monotonic.
 #[test]
 fn lao_selection_in_the_source_line_keeps_the_layout() {
     let _g = atlas_guard();
@@ -108,8 +103,7 @@ fn lao_selection_in_the_source_line_keeps_the_layout() {
     }
 }
 
-/// Renders the Lao string with Pi's exact selection highlight: `SGR` 7 reverse
-/// video around a byte range, re-applied after each inner `SGR` code.
+/// Renders the Lao string with Pi's `SGR 7` selection highlight.
 #[test]
 fn lao_reverse_video_selection_keeps_the_layout() {
     let _g = atlas_guard();
@@ -141,7 +135,7 @@ fn lao_reverse_video_selection_keeps_the_layout() {
             if e <= s {
                 continue;
             }
-            // Pi's applySelectionHighlight: \x1b[7m ... \x1b[27m with 7m re-applied after each m
+            // Pi's selection: `SGR 7` re-applied after each inner code.
             let sel = format!("\x1b[7m\x1b[38;2;104;130;16m\x1b[7m{}\x1b[27m", &LAO[s..e]);
             let line = format!("❯ \x1b[38;2;104;130;16m{}{}\x1b[0m{}", &LAO[..s], sel, &LAO[e..]);
             let mut st = CellScreen::new(Grid::new(80, 0));
@@ -165,11 +159,7 @@ fn lao_reverse_video_selection_keeps_the_layout() {
     }
 }
 
-/// The Pi paragraph shape: ASCII prose, a box-drawing border, then a
-/// selection edge right before the Lao text. A spurious ZWSP before the
-/// border or the first Lao char used to misalign the run and stack/collapse
-/// the Lao glyphs. The border and the Lao base must each stay mapped to
-/// their own cell and advance monotonically.
+/// A selection edge before Lao text keeps each glyph on its own cell.
 #[test]
 fn lao_after_ascii_border_and_selection_keeps_positions() {
     let _g = atlas_guard();
@@ -216,8 +206,7 @@ fn lao_sara_aa_then_ascii_keeps_the_following_glyphs() {
     state.set_rows(1);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    // `ກາ` is `ກ` + `າ`, U+0EB2, a postposed spacing vowel that must join its
-    // base; the ASCII after it must still emit.
+    // `ກາ` joins `ກ` + the postposed `າ`; the ASCII after still emits.
     parser.advance(&mut state, "❯ ກາ abc".as_bytes());
     state.flush();
     let mut ct = test_term(state, U16Vec2::new(80, 1), glam::Vec2::new(cw, cell_h), false);
@@ -244,16 +233,13 @@ fn lao_preposed_base_marks_and_postposed_keep_glyphs() {
     state.set_rows(1);
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
-    // `ເຂົ້າ` is one Lao syllable, preposed `ເ` + base `ຂ` + below `ົ` + tone `້`
-    // + postposed `າ`; it must not be ZWSP-split, so the following ASCII still
-    // emits at the full-cell grid.
+    // The `ເຂົ້າ` syllable must not be ZWSP-split; the next ASCII stays on-grid.
     parser.advance(&mut state, "❯ ເຂົ້າ abc".as_bytes());
     state.flush();
     let mut ct = test_term(state, U16Vec2::new(80, 1), glam::Vec2::new(cw, cell_h), false);
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
     let outline: Vec<_> = glyphs.iter().filter(|p| is_outline(p)).collect();
-    // `ເຂົ້າ` shapes to four glyphs, `ເ`, `ຂ`+`ົ`, `້`, `າ` for its five chars, so
-    // the line emits 10 outline glyphs total: `❯` space `ເ` `ຂ` `ົ` `້` `າ` space a b c.
+    // `ເຂົ້າ` shapes to four glyphs for its five chars (10 outlines total).
     assert_eq!(
         outline.len(),
         10,
@@ -265,9 +251,7 @@ fn lao_preposed_base_marks_and_postposed_keep_glyphs() {
     );
 }
 
-/// Renders `text`, with an optional cursor column or cell selection and
-/// returns `(cell_width, outline)` where `outline` is the glyphs'
-/// `, cell_col, pos.x, size.x`, sorted so two layouts compare glyph-by-glyph.
+/// Renders `text`, returning sorted outline glyphs.
 #[allow(clippy::type_complexity, reason = "test helper returns glyph triples plus the text length")]
 fn lao_outline(
     text: &str,
@@ -303,14 +287,12 @@ fn lao_outline(
         .filter(|g| g.is_outline())
         .map(|g| (g.cell_col, g.pos.x, g.size.x))
         .collect();
-    // The raster page sort reorders glyphs by atlas page, LRU slot order, so
-    // sort by cell then x: the layout itself is what must be stable.
+    // Sort by cell then x; atlas page order isn't the layout order.
     glyphs.sort_by_key(|a| (a.0, a.1.to_bits()));
     Some((ncols, glyphs))
 }
 
-/// The cursor moving through a `ົ`, below + `້`, tone cluster must keep the
-/// glyph positions stable, including inside the cluster and past the text.
+/// The cursor through a below+tone cluster keeps glyph positions stable.
 #[test]
 fn lao_cursor_move_keeps_the_below_tone_cluster_layout() {
     let _g = atlas_guard();
@@ -330,9 +312,7 @@ fn lao_cursor_move_keeps_the_below_tone_cluster_layout() {
     }
 }
 
-/// A moving cell selection over a `ົ`, below + `້`, tone cluster must keep
-/// the glyph shapes identical to the unselected run: selection only recolors,
-/// it must not re-shape or stack the clusters.
+/// A selection over a below+tone cluster only recolors, never re-shapes.
 #[test]
 fn lao_selection_keeps_the_below_tone_cluster_layout() {
     let _g = atlas_guard();

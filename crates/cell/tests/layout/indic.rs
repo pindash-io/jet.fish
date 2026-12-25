@@ -1,15 +1,11 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Shared width-model and no-panic tests for the scripts with combining marks.
-//!
-//! One corpus per script drives the same two assertions, instead of a
-//! copy-pasted pair per script file.
+//! Shared width-model/no-panic tests for combining-mark scripts.
 
 use super::*;
 
-/// One script corpus: the font to register, the sentence, and the packed
-/// cell count its width model produces.
+/// One script corpus: font, sentence, and packed cell count.
 struct ScriptCase {
     name: &'static str,
     font: &'static str,
@@ -56,8 +52,7 @@ const SCRIPTS: &[ScriptCase] = &[
     },
 ];
 
-/// Each script's width model packs its corpus to `cells`, and the cursor lands
-/// on the same column as the summed cell widths.
+/// Each script packs to `cells`; the cursor matches the summed widths.
 #[test]
 fn indic_width_models_match_the_cells() {
     for case in SCRIPTS {
@@ -79,9 +74,7 @@ fn indic_width_models_match_the_cells() {
     }
 }
 
-/// Each script's sentence shapes through the real layout path without
-/// panicking, even where a lone mark over a space yields more glyphs than
-/// chars.
+/// Each sentence shapes without panicking, even with a lone mark.
 #[test]
 fn indic_sentences_do_not_panic() {
     for case in SCRIPTS {

@@ -164,9 +164,7 @@ mod tests {
 
     #[test]
     fn keeps_parentheses_in_the_path() {
-        // A `(` in the middle of the path is not a delimiter: the URL starts at the
-        // scheme and keeps the balanced-paren path, only the trailing `)` is prose-
-        // punctuation-trimmed, as before).
+        // A `(` mid-path isn't a delimiter; only the trailing `)` is trimmed.
         let text = "https://en.wikipedia.org/wiki/Hello_(world)";
         let (start, _, url) = url_at(text, 10).unwrap();
         assert_eq!(start, 0, "the URL starts at the scheme, not the `(`");
@@ -189,8 +187,7 @@ mod tests {
 
     #[test]
     fn rejects_prose_colon_tokens() {
-        // `note:this` parses as an opaque URL; the `://` requirement must reject
-        // it so prose after a colon is not a hover link.
+        // `note:this` is rejected so prose after a colon isn't a link.
         assert_eq!(url_at("note:this", 3), None);
         assert_eq!(url_at("mailto:user@example.com", 3), None);
     }

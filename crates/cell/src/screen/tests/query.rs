@@ -9,8 +9,7 @@ use super::*;
 
 #[test]
 fn scp_sets_character_path() {
-    // `CSI Ps;Ps sp k`: set character path, bidi. rtl = 2, ltr = 1,
-    // default 0; an out-of-range path is ignored.
+    // `CSI Ps;Ps sp k` sets bidi path: rtl 2, ltr 1, default 0.
     let s = parse(b"\x1b[2;1 k", 80);
     assert_eq!(s.char_path(), 2);
     let s = parse(b"\x1b[1 k", 80);
@@ -24,8 +23,7 @@ fn xtwinoops_push_pop_title_and_report_text_pixels() {
     // `CSI 22 t` pushes the current title; `CSI 23 t` pops it back.
     let s = parse(b"\x1b]0;first\x07\x1b[22t\x1b]0;second\x07\x1b[23t", 80);
     assert_eq!(s.title(), Some("first"));
-    // `CSI 16 t` reports the cell size in pixels, `CSI 6;h;w t`; with
-    // the default 1×1 cell, that is `CSI 6;1;1 t` at cols 80.
+    // `CSI 16 t` reports `CSI 6;h;w t`, the cell size in pixels.
     let mut s = parse(b"\x1b[16t", 80);
     assert_eq!(s.take_pending_reply().as_deref(), Some(b"\x1b[6;1;1t".as_slice()));
 }
@@ -96,8 +94,7 @@ fn xtgettcap_queries_are_answered() {
     screen.flush();
     assert_eq!(screen.shared.pending_reply.take().as_deref(), Some(&b"\x1bP1+r616d\x1b\\"[..]));
 
-    // Truecolor, `RGB` and underline styles, `Smulx`: the two nvim
-    // probes: are answered with their terminfo values.
+    // Truecolor and underline styles answer nvim's probes.
     parser.advance(&mut screen, b"\x1bP+q524742\x1b\\"); // hex "RGB"
     screen.flush();
     assert_eq!(
@@ -156,8 +153,7 @@ fn xtgettcap_multi_cap_splits() {
 
 #[test]
 fn burst_queries_accumulate_replies() {
-    // asciinema's `INSPECT_QUERY` sends XTVERSION + `OSC 10/11` + `OSC 4` +
-    // da in one chunk; every reply must survive, not just the last.
+    // Every reply in asciinema's burst survives, not just the last.
     let (mut screen, mut parser) = fresh(80);
     parser.advance(&mut screen, b"\x1b[>0q\x1b]10;?\x07\x1b]11;?\x07\x1b]4;0;?\x07\x1b[c");
     screen.flush();
@@ -185,8 +181,7 @@ fn csi_8_t_requests_resize() {
 
 #[test]
 fn modify_other_keys_query_is_not_sgr() {
-    // crush sends `CSI ? 4 m`, xterm modifyOtherKeys query: it must reply,
-    // not be treated as `SGR` 4, underline.
+    // `CSI ?4m` is modifyOtherKeys, not `SGR 4` underline.
     let s = parse(b"\x1b[?4m", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[>4;0m"[..]));
     // After enabling via the `>` set form, the query reports on, 1.
@@ -202,8 +197,7 @@ fn modify_other_keys_query_is_not_sgr() {
 
 #[test]
 fn crush_capability_bundle_replies() {
-    // crush's QueryCmd writes DA1 + modifyOtherKeys query + `DECRQM`, 1004
-    // in one burst; a "smart" terminal also gets XTVERSION + pixel size.
+    // crush's burst: DA1 + modifyOtherKeys + `DECRQM` 1004.
     let s = parse(b"\x1b[c\x1b[?4m\x1b[?1004$p\x1b[>q\x1b[14t", 80);
     assert_eq!(
         s.shared.pending_reply.as_deref(),
@@ -215,8 +209,7 @@ fn crush_capability_bundle_replies() {
             .as_bytes()
         )
     );
-    // Pixel size, `CSI 14` t: with a `9x18` cell, 80 cols, 24 rows -
-    // the reply uses code 4, `CSI 4;18*24;9*80` t = `CSI 4;432;720` t.
+    // `CSI 14t` replies `CSI 4;432;720t` at `9x18`, 80×24.
     let mut s = screen(80, 24);
     s.set_cell_size(9, 18);
     send(&mut s, b"\x1b[14t");
@@ -239,8 +232,7 @@ fn in_band_resize_report_format() {
 
 #[test]
 fn decxcpr_extended_cursor_position() {
-    // `CSI ?6n` (`DECXCPR`) replies with the `?` prefix so ultraviolet can
-    // disambiguate it from the plain-`CPR`/modified-F3 ambiguity.
+    // `DECXCPR` replies with the `?` prefix to disambiguate.
     let mut s = screen(80, 24);
     send(&mut s, b"\x1b[2;3H\x1b[?6n");
     assert_eq!(s.take_pending_reply().as_deref(), Some(b"\x1b[?2;3R".as_slice()));
@@ -252,8 +244,7 @@ fn decxcpr_extended_cursor_position() {
 
 #[test]
 fn cpr_reports_viewport_row_not_absolute_line() {
-    // With scrollback, `cursor_y` is the absolute line; `CPR` must report the
-    // viewport-relative 1-based row instead.
+    // `CPR` reports the viewport-relative row, not the absolute line.
     let mut s = screen(80, 3);
     // Fill 5 lines: scrollback 2 + viewport 3.
     send(&mut s, b"a\r\nb\r\nc\r\nd\r\ne");
@@ -268,8 +259,7 @@ fn cpr_reports_viewport_row_not_absolute_line() {
 
 #[test]
 fn cpr_under_decom_reports_scroll_region_relative() {
-    // Origin mode makes `CPR` relative to the scroll region's top-left, not
-    // the viewport.
+    // Origin mode makes `CPR` region-relative, not viewport-relative.
     let mut s = screen(80, 6);
     let mut p = Parser::new();
     // Scroll region rows 3..5, `DECSLRM` cols 5..10, origin mode.
@@ -285,9 +275,7 @@ fn cpr_under_decom_reports_scroll_region_relative() {
 
 #[test]
 fn device_attributes_answer_their_own_query() {
-    // DA1, `CSI c` and DA2, `CSI > c` are separate questions with separate
-    // answers: tmux sends both at startup and treats a DA2 answered in DA1
-    // form as the shell printing the leftovers.
+    // DA1 and DA2 are separate questions with separate answers.
     let mut s = parse(b"\x1b[c", 80);
     assert_eq!(
         s.take_pending_reply().as_deref(),
@@ -313,9 +301,7 @@ fn device_attributes_answer_their_own_query() {
 
 #[test]
 fn device_attributes_with_a_marker_or_parameter_stay_unanswered() {
-    // DA2 is defined for `Ps = 0`. Probing forms carry a marker or a
-    // parameter and must produce no reply at all, since a reply here is read by
-    // the shell as typed input.
+    // Probing DA2 forms produce no reply; a reply reads as typed input.
     for seq in [&b"\x1b[>1c"[..], &b"\x1b[>999c"[..], &b"\x1b[?c"[..], &b"\x1b[?1;2c"[..]] {
         let mut s = parse(seq, 80);
         assert_eq!(s.take_pending_reply(), None, "{seq:?} must not be answered");
@@ -328,8 +314,7 @@ fn device_attributes_with_a_marker_or_parameter_stay_unanswered() {
 
 #[test]
 fn device_attribute_replies_carry_no_nul() {
-    // `sizeof` instead of `sizeof - 1` once appended the string's terminator,
-    // and the child read that `0x00` as Ctrl-Space.
+    // `sizeof` (not `-1`) once appended the terminator, read as Ctrl-Space.
     for seq in [&b"\x1b[c"[..], b"\x1b[>c", b"\x1b[=c"] {
         let mut s = parse(seq, 80);
         let reply = s.take_pending_reply().expect("a DA reply");
@@ -349,9 +334,7 @@ fn sgr_reply_params(reply: &str) -> Vec<&str> {
 
 #[test]
 fn decrqss_sgr_reports_every_attribute_it_stores() {
-    // `DCS $ q m` is how an application saves the pen, nvim probes it before
-    // setting undercurl. An attribute the terminal stores but does not report is
-    // silently lost when the reply is played back.
+    // `DCS $ q m` saves the pen; an unreported attribute is lost on replay.
     for (set, code) in [
         (&b"\x1b[1m"[..], "1"),
         (b"\x1b[2m", "2"),
@@ -383,8 +366,7 @@ fn decrqss_sgr_reports_every_attribute_it_stores() {
 
 #[test]
 fn operating_status_reports_ok() {
-    // `CSI 5 n` asks "are you there": a terminal answers `CSI 0 n`. vim and
-    // tmux send it at startup, and an unanswered probe stalls them.
+    // `CSI 5n` asks "are you there"; an unanswered probe stalls vim/tmux.
     let mut s = parse(b"\x1b[5n", 80);
     assert_eq!(
         s.take_pending_reply().as_deref(),
@@ -392,8 +374,7 @@ fn operating_status_reports_ok() {
         "operating status is 0 (ready)"
     );
 
-    // The cursor-position report is the other status query, and it must not
-    // be confused with it.
+    // The cursor-position report must not be confused with the other query.
     let mut s = parse(b"\x1b[6n", 80);
     assert_eq!(s.take_pending_reply().as_deref(), Some(b"\x1b[1;1R".as_slice()));
 
@@ -404,11 +385,7 @@ fn operating_status_reports_ok() {
 
 #[test]
 fn queries_do_not_change_the_screen() {
-    // A query is a read: it must answer and leave the screen, the cursor and
-    // the pen exactly as they were. Anything else corrupts a program that
-    // probes mid-frame.
-    // Ends with a non-default pen still active: a query that resets it shows
-    // up in the comparison below.
+    // A query answers but leaves the screen, cursor, and pen unchanged.
     let seed = b"ab\xe4\xb8\xadc\r\n\x1b[1;31;44mde\x1b[0m fg\r\nhijk\x1b[1;35m";
     let queries: &[&[u8]] = &[
         b"\x1b[c",              // DA1
@@ -438,8 +415,7 @@ fn queries_do_not_change_the_screen() {
 
         let reply = s.take_pending_reply();
         let Some(reply) = reply else { unreachable!("{query:?} was not answered") };
-        // A reply is `CSI`/`DCS` plus printable ASCII: a stray NUL is read by the
-        // child as Ctrl-Space.
+        // A reply is `CSI`/`DCS` plus printable ASCII; a NUL reads as Ctrl-Space.
         assert!(
             reply.iter().all(|&b| (0x20..=0x7e).contains(&b) || b == 0x1b),
             "{query:?} replied with a non-printable byte: {reply:?}"
@@ -455,10 +431,7 @@ fn queries_do_not_change_the_screen() {
 
 #[test]
 fn the_decrqss_sgr_reply_reproduces_the_pen() {
-    // Setting `SGR`, asking for it and applying the answer must land on the same
-    // pen: the reply is a complete encoding of the state, not a summary. This
-    // catches an attribute that is reported in the wrong form as well as one
-    // that is missing.
+    // The reply is a complete pen encoding; the round-trip lands identically.
     let cases: &[&[u8]] = &[
         b"\x1b[1m",
         b"\x1b[2m",

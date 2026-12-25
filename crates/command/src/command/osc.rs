@@ -98,9 +98,7 @@ impl Osc<'_> {
             b"0" | b"1" | b"2" => {
                 OscCommand::SetTitle(CompactString::from_utf8_lossy(body.first()?)).into()
             }
-            // Color coverage, `4/104` palette, `10-12/110-112` defaults,
-            // `17/19/117/119` highlight. Ignored, unsupported, `5/105`
-            // `DECPCTERM`, `6`, `13-16/113-116` pointer/Tektronix, `18/118`.
+            // Color coverage: palette, defaults, highlight; pointer/Tektronix ignored.
             b"4" => match body {
                 [_, b"?", ..] => Query::PaletteColor(parse_num(body, 0)?).into(),
                 _ => {
@@ -152,9 +150,7 @@ impl Osc<'_> {
             // `OSC 99`, kitty, desktop notifications.
             b"99" => OscCommand::Notification(Notification::parse_osc99(body)?).into(),
             b"104" => ColorCommand::ResetPalette(parse_num(body, 0)).into(),
-            // `OSC 113/114`, mouse fg/bg and `115/116`, tektronix fg/bg reset
-            // colors jetfish does not track, ignored.
-            // `OSC 133`, shell integration marker.
+            // `OSC 113-116` pointer/Tektronix colors ignored; 133 is shell integration.
             b"133" => OscCommand::ShellIntegration(ShellPrompt::parse(body)?).into(),
             // `OSC 777`, urxvt `notify`, desktop notifications.
             b"777" => OscCommand::Notification(Notification::parse_osc777(body)?).into(),

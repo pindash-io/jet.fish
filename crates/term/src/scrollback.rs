@@ -90,10 +90,7 @@ mod tests {
 
     #[test]
     fn scroll_line_count_keeps_one_blank_below_a_content_cursor() {
-        // `Ctrl+U` kills the wrapped tail: the cursor moves up onto content and the
-        // cleared row below becomes a trailing blank. The scrollable count must
-        // keep that one blank so the view doesn't scroll back a row as the line
-        // clears.
+        // `Ctrl+U` keeps one trailing blank so the view doesn't scroll back.
         let (mut term, _tx) = bench_term();
         let p = &mut term.0.parser;
         let s = &mut term.0.state;

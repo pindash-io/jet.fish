@@ -334,8 +334,7 @@ mod tests {
 
     #[test]
     fn bracketed_paste_wraps_multiline_text() {
-        // The core fix: multi-line pastes stay inside the `ESC[200~...201~`
-        // frame, so the child keeps them in its input buffer.
+        // Multi-line pastes stay inside the bracketed-paste frame.
         assert_eq!(paste_bytes("line1\nline2", true), b"\x1b[200~line1\nline2\x1b[201~");
     }
 

@@ -110,8 +110,7 @@ mod tests {
             reverse_colors(DEFAULT_FG_ID, DEFAULT_BG_ID, true),
             (DEFAULT_BG_ID, DEFAULT_FG_ID)
         );
-        // ... while an indexed or RGB color is left as it is, so reverse video
-        // does not recolour a palette the theme chose deliberately.
+        // Indexed/RGB colors are untouched by reverse video.
         let red = ColorId(1);
         let blue = ColorId(4);
         assert_eq!(reverse_colors(red, blue, true), (red, blue));

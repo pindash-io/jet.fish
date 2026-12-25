@@ -40,9 +40,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
     let mut height = declared_h.unwrap_or(0);
     let mut pixels = vec![0_u8; (width * height * 4) as usize];
 
-    // `color` is `RGBA`. An undefined `#0` draws transparent pixels, the
-    // terminal background shows through, as yazi's encoder expects. Cache
-    // that per `#`.
+    // `color` is RGBA; an undefined `#0` draws transparent pixels.
     let mut color = [255_u8; 4]; // default: white, opaque
     let mut bg_is_color = false;
     let mut col = 0_u32;
@@ -133,9 +131,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
         }
     }
 
-    // A declared dimension wins; otherwise the drawn bounds supply it. The
-    // buffer grew to the drawn bounds during decode; `resize` pads the
-    // trailing transparent rows a final `-` left undrawn.
+    // A declared dimension wins; else the drawn bounds supply it.
     if (declared_w.is_none() || declared_h.is_none()) && max_col == 0 {
         // An attribute-less payload with no drawn pixels is empty/invalid.
         return None;

@@ -56,9 +56,7 @@ impl Print {
                 continue;
             }
             let c = char::from_u32(cp).unwrap_or(char::REPLACEMENT_CHARACTER);
-            // `single_shift` was checked above, so the locked charset is active.
-            // The ASCII charset passes non-ASCII code points through
-            // unchanged, so skip the lookup.
+            // The locked charset is active; ASCII passes non-ASCII through.
             let mapped = if ascii_charset { c } else { s.buf.scs.map_locked(c) };
             // CJK, kana and fullwidth chars are width 2 and standalone, so they skip the
             // composite lookup and the lookahead, the dominant non-ASCII hot path.
@@ -361,14 +359,10 @@ impl CellScreen {
         // A VS16 widening on the rightmost column wraps the grapheme to the
         // next line.
         if mapped == '\u{FE0F}' {
-            // The rightmost drop/rewrap applies only when the VS16 attaches at
-            // the cursor; with the grapheme open it attaches before, so the
-            // rightmost cell is not its base.
+            // The rightmost drop applies only when VS16 attaches at the cursor.
             let prefer_before = self.grapheme_open() && !self.scratch.contains(Flags::WRAP_PENDING);
             if !prefer_before {
-                // For a VS16 on the rightmost column, a width-1 target
-                // drops with autowrap off, a wide base attaches, and
-                // autowrap on rewraps.
+                // A VS16 on the rightmost column: drop/attach/rewrap by autowrap.
                 if self.vs16_drops_at_rightmost() {
                     return;
                 }
@@ -399,9 +393,7 @@ impl CellScreen {
         // VS15 narrows: the delta is negative and the cursor retreats.
         let mut widening = self.cur_line().len() as isize - (before + gap) as isize;
         if widening == 0 && sum_before != 0 {
-            // On the overwrite path, the length did not change, but the
-            // base widened/narrowed, so recover the delta from the width
-            // sum change at the cursor.
+            // On overwrite, recover the delta from the width-sum change.
             widening = sum(self, x) - sum_before;
         }
         // A plain mark that wrote a standalone cell advances the cursor past
@@ -409,9 +401,7 @@ impl CellScreen {
         if !jetfish_line::is_vs_selector(mapped) && written > 0 {
             widening = written as isize;
         }
-        // Clamp to the grid: a VS16 widening a base on the rightmost column must
-        // not push the cursor past the last cell; set pending-wrap so the next
-        // char wraps into the rewritten base.
+        // Clamp VS16 widening to the grid, setting pending-wrap.
         let new_x = (x as isize + widening).max(0) as usize;
         self.cursor.x = new_x.min(self.last_col());
         if new_x > self.last_col()

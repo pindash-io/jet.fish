@@ -1,13 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Snapshot regression tests.
-//!
-//! Replay each vt scenario and compare the drawn screen against a committed
-//! reference snapshot.
-//!
-//! Regenerate with:
-//!   `UPDATE_SNAPSHOTS=1` cargo test -p `jetfish_replay` --test snapshot
+//! Snapshot regression tests; regenerate with `UPDATE_SNAPSHOTS=1`.
 
 use std::path::{Path, PathBuf};
 

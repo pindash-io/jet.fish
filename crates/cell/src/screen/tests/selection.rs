@@ -21,9 +21,7 @@ fn semantic_line_bounds_include_wrapped_continuations() {
 
 #[test]
 fn semantic_word_bounds_are_inclusive() {
-    // Double-click word selection returns the inclusive last cell, matching the
-    // click handler's `active = right`: it must not include the trailing
-    // space/escape char.
+    // Word selection returns the inclusive last cell, no trailing space.
     let mut screen = screen(20, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"hello world");
@@ -38,8 +36,7 @@ fn semantic_word_bounds_are_inclusive() {
 
 #[test]
 fn rectangle_selection_extracts_column_wise() {
-    // `Alt+drag` rectangle copy: each row contributes only its columns
-    // [left..=right].
+    // `Alt+drag` rectangle copy: each row contributes [left..=right].
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"abcdef\r\nghijkl\r\nmnopqr");

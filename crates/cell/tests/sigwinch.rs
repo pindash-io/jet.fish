@@ -7,9 +7,7 @@
 
 use std::os::fd::{AsFd, OwnedFd};
 
-/// Owns a spawned test shell + its PTY master. On drop the master closes
-/// first, so the child's `read` loop sees EOF and exits on its own. SIGKILL
-/// is only a fallback when it does not exit promptly.
+/// Owns the shell + PTY master; on drop the master closes first.
 struct ChildGuard {
     master: Option<OwnedFd>,
     pid: u32,
@@ -45,9 +43,7 @@ impl Drop for ChildGuard {
     }
 }
 
-/// Spawns the child over a PTY, or `None` when the os has no pseudo-terminal,
-/// sandboxed CI/agents return ENXIO from `openpt`: the test skips instead
-/// of failing.
+/// Spawns the child over a PTY, or `None` when there is no pseudo-terminal.
 fn spawn_child(cmd: std::process::Command) -> Option<ChildGuard> {
     let config = jetfish_runtime::pty::PtyConfig {
         winsize: rustix::termios::Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
@@ -73,9 +69,7 @@ fn read_until(fd: &impl AsFd, marker: &str, timeout: std::time::Duration) -> Opt
             Ok(0) => break,
             Ok(n) => {
                 buf.extend_from_slice(&chunk[..n]);
-                // Early return once the marker appears. Search only the tail, the new bytes
-                // plus enough overlap for a marker straddling a chunk boundary, and compare
-                // bytes: every marker is ASCII, so no per-chunk UTF-8 conversion.
+                // Return once the marker appears; markers are ASCII, so compare bytes.
                 let tail = buf.len().saturating_sub(n + marker.len() - 1);
                 if buf[tail..].windows(marker.len()).any(|w| w == marker.as_bytes()) {
                     return Some(String::from_utf8_lossy(&buf).into_owned());
@@ -95,8 +89,7 @@ fn read_until(fd: &impl AsFd, marker: &str, timeout: std::time::Duration) -> Opt
 
 #[test]
 fn resize_sends_sigwinch_with_new_size() {
-    // Child traps winch and reports its size; stays alive so the signal can
-    // land on its foreground process group.
+    // Child traps WINCH and reports its size; stays alive for the signal.
     let child_cmd = "trap 'stty size' WINCH; echo READY; while read line; do :; done";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
@@ -132,8 +125,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     use jetfish_geometry::{Font, Grid};
     use jetfish_term::{CellTerm, CellTermExt};
 
-    // Child traps winch and reports its size, so the test observes the
-    // kernel winsize, `tcsetwinsize` landing on the foreground group.
+    // The child reports its size, so the test sees the kernel winsize.
     let child_cmd = "trap 'stty size' WINCH; echo READY; while read line; do :; done";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
@@ -144,11 +136,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "child ready: {ready:?}");
 
-    // Drive the engine's `resize` over the same master, with the alt screen
-    // active and `DEC 2048` in-band resize enabled. The in-band report must be
-    // an extra notification, not a replacement for the kernel winsize:
-    // `TIOCGWINSZ` stays stale otherwise, and a re-entered nvim/tmux reads
-    // the old size it was launched with.
+    // The in-band resize is extra, not a replacement for the kernel winsize.
     let pty = child.as_fd().try_clone_to_owned().expect("dup master fd");
     let mut state = CellScreen::new(Grid::new(80, 24));
     state.set_cell_size(17, 36);
@@ -174,9 +162,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     // Resize to 120×40 cells, cell is 17×36 physical px at scale 2.
     term.resize(glam::Vec2::new(120.0 * 17.0, 40.0 * 36.0));
 
-    // The child's winch trap prints `stty size`: "40 120". Search for the
-    // space-separated form: the in-band report, `48;40;120;…t` also contains
-    // "120" but with semicolons.
+    // Search the space-separated "40 120", not the in-band `48;40;120;…t`.
     let out = read_until(&child, "40 120", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("40 120") || out.contains("120 40"),
@@ -186,10 +172,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
 
 #[test]
 fn child_stdio_is_the_controlling_terminal() {
-    // Job control, tcsetpgrp on fd 0 requires stdin to be the controlling
-    // terminal; `tty` reports "not a tty" when none is set. This is the
-    // precondition for SIGWINCH reaching a foreground job, nvim, not the
-    // shell's own process group.
+    // tcsetpgrp needs stdin to be the controlling terminal.
     let child_cmd = "tty; test -t 0 && echo STDIN_TTY; echo READY";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
@@ -204,13 +187,10 @@ fn child_stdio_is_the_controlling_terminal() {
 
 #[test]
 fn foreground_job_receives_sigwinch() {
-    // An interactive shell runs a foreground job, nvim in its own process
-    // group and makes that group the slave's foreground group via job
-    // control, `set -m`. Master-side SIGWINCH must land on the job, not the
-    // shell's own group.
+    // Master-side SIGWINCH must land on the foreground job, not the shell.
     let child_cmd =
         "set -m; bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
-    let mut cmd = std::process::Command::new("/bin/sh");
+    let mut cmd = std::process::Command::new("bash");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;
@@ -234,9 +214,7 @@ fn foreground_job_receives_sigwinch() {
 
 #[test]
 fn fish_foreground_job_receives_sigwinch() {
-    // The user's `$SHELL` is fish. Verify fish also runs a foreground job,
-    // nvim in its own process group and delivers master-side SIGWINCH to it.
-    // `fish` isn't installed everywhere, so locate it and skip when absent.
+    // Verify fish forwards SIGWINCH to a foreground job; skip when fish is absent.
     let Some(fish) = ["/opt/homebrew/bin/fish", "/usr/local/bin/fish", "/usr/bin/fish"]
         .into_iter()
         .find(|p| std::path::Path::new(p).is_file())
@@ -268,9 +246,7 @@ fn fish_foreground_job_receives_sigwinch() {
     assert!(out.contains("JOB_WINCH"), "fish foreground job received SIGWINCH: {out:?}");
 }
 
-/// SIGWINCH children block on a `read` loop, so closing the master must
-/// make them exit on their own, a normal exit, not require the drop guard's
-/// SIGKILL fallback.
+/// Closing the master exits the read-loop child on its own, without SIGKILL.
 #[test]
 fn child_exits_when_the_master_closes() {
     use rustix::process::{Pid, Signal, WaitOptions, kill_process, waitpid};
@@ -305,9 +281,7 @@ fn child_exits_when_the_master_closes() {
     loop {
         match waitpid(Some(pid), WaitOptions::NOHANG) {
             Ok(Some((_, status))) => {
-                // The child must exit on its own when the master closes: a
-                // normal exit, read EOF or the standard SIGHUP hangup:
-                // never our SIGKILL fallback.
+                // The child exits on its own, never via SIGKILL.
                 assert!(
                     status.terminating_signal() != Some(libc::SIGKILL),
                     "child exited on master close without the SIGKILL fallback: {status:?}"

@@ -36,8 +36,7 @@ fn rgb_to_rgba_simd_matches_scalar() {
         state ^= state << 17;
         (state & 0xff) as u8
     };
-    // Every tail length, then larger sizes that run the simd main loop
-    // many times.
+    // Every tail length, then sizes that run the SIMD main loop.
     let mut sizes: Vec<usize> = (0..=20).collect();
     sizes.extend([64, 256, 1024, 4096, 100_000]);
     for n in sizes {
@@ -106,8 +105,7 @@ fn gray_alpha_to_rgba_simd_matches_scalar() {
 
 #[test]
 fn decode_png_preserves_transparent_background() {
-    // cowboy.png is an `RGBA` sprite with a transparent background; the
-    // transparent pixels must decode as `alpha=0`, not opaque black.
+    // Transparent pixels decode as alpha=0, not opaque black.
     let png = include_bytes!("../../fixtures/cowboy.png");
     let (w, h, rgba) = decode_png(png).unwrap();
     assert_eq!((w, h), (80, 80));

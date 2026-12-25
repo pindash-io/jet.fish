@@ -15,10 +15,7 @@ use crate::rasterize_and_build_gpu_glyphs;
 /// Serializes tests that touch the process-wide raster queue + atlas.
 static QUEUE_LOCK: Mutex<()> = Mutex::new(());
 
-/// `...` must render as three cell-mapped periods when the cursor sits on a
-/// dot, not the `period_period_period.liga` glyph: the ligature breaks the
-/// cell-glyph mapping the block-cursor inversion depends on
-/// against the cursor block.
+/// `...` renders as three periods when the cursor sits on a dot.
 #[test]
 fn cursor_breaks_dots_ligature() {
     let _g = QUEUE_LOCK.lock().unwrap();

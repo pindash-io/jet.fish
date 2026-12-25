@@ -5,9 +5,7 @@
 
 use super::*;
 
-/// Selection covering part of a multi-cell ligature, `...` must break it
-/// into three cell-mapped periods: the per-cell highlight maps onto
-/// individual glyphs, so a partial `...` must not stay one glyph.
+/// A partial selection breaks a multi-cell ligature into cell-mapped glyphs.
 #[test]
 fn selection_breaks_dots_ligature() {
     let _g = atlas_guard();
@@ -31,9 +29,7 @@ fn selection_breaks_dots_ligature() {
     let masks: Vec<_> = ligature.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
     assert_eq!(masks.len(), 1, "unselected `...` must be one ligature");
 
-    // Select the first two dots: the selection splits at its edges, so the
-    // two selected dots stay one `period_period.liga` and the lone trailing
-    // dot is separate.
+    // The selected dots stay one ligature; the trailing dot is separate.
     ct.set_selection(SelectionState::Linear {
         anchor: CellPoint { col: 0, line: 0 },
         active: CellPoint { col: 1, line: 0 },
@@ -53,11 +49,7 @@ fn selection_breaks_dots_ligature() {
     );
 }
 
-/// Selecting a middle cell must isolate only that cell.
-///
-/// Unselected dots before and after it keep their own ligatures, `..`,+
-/// `.` + `..`) instead of the whole rest of the line being shaped with
-/// ligatures disabled.
+/// Selecting a middle cell isolates only that cell; neighbors keep ligatures.
 #[test]
 fn selection_keeps_unselected_ligatures_on_both_sides() {
     let _g = atlas_guard();
@@ -88,11 +80,7 @@ fn selection_keeps_unselected_ligatures_on_both_sides() {
     assert!(masks[2].size().x > cw, "trailing dots keep their ligature");
 }
 
-/// Per-line shape cache must also key on inverse.
-///
-/// Applying `SGR` 7 to two of three dots after the un-inverted `...` was
-/// already laid out must invalidate the cached ligature and re-shape into
-/// `..` + `.`.
+/// The shape cache also keys on inverse; `SGR 7` re-shapes the ligature.
 #[test]
 fn inverse_change_invalidates_the_cached_dots_ligature() {
     let _g = atlas_guard();
@@ -165,9 +153,7 @@ fn selection_does_not_shift_non_ligature_glyphs() {
     );
 }
 
-/// Selecting `---` must split the shaping run at the selection boundary while
-/// keeping `calt` on both sides, no calt-off: `--->`-to-`---` + `>`, and
-/// `---->`-to-`---` + `->`. Each range then shapes its own arrow ligature.
+/// Selecting `---` splits the run but keeps `calt` on both sides.
 #[test]
 fn selection_splits_arrow_at_the_boundary() {
     use core::range::Range;
@@ -191,11 +177,7 @@ fn selection_splits_arrow_at_the_boundary() {
     }
 }
 
-/// Selecting the leading `#` of a `#`-prefixed ligature must split the shaping
-/// run at the `#`/next boundary. Lilex's `calt` replaces a leading `#` with an
-/// *empty* glyph and hands the combined 2-cell outline to the following
-/// character (`{` `[` `:` `=` `!` `(` `?` `#`), so an unbroken pair makes the
-/// `#` vanish at a selection edge.
+/// Selecting the leading `#` splits the run; `calt` must not vanish the `#`.
 #[test]
 fn selection_splits_hash_ligatures_at_the_boundary() {
     use core::range::Range;
@@ -228,9 +210,7 @@ fn selection_splits_hash_ligatures_at_the_boundary() {
     }
 }
 
-/// A `SGR` 48, copy-mode selection over `中-` must leave the following `泳`
-/// unselected and unstyled: the selection background stops at the `-`, not
-/// the `泳`'s packed ink.
+/// A `SGR 48` selection over `中-` stops before the `泳`.
 #[test]
 fn sgr48_selection_keeps_the_following_cjk_glyph() {
     let _g = atlas_guard();
@@ -242,8 +222,7 @@ fn sgr48_selection_keeps_the_following_cjk_glyph() {
     state.set_cell_size(cw as usize, cell_h as usize);
     let mut parser = vtty::Parser::new();
     parser.advance(&mut state, "中→泳".as_bytes());
-    // Pi's copy-mode selection: re-paint `中`- with a pink background, the
-    // cursor, and the `泳` stays after it.
+    // Pi's selection: re-paint `中`- with pink, the `泳` stays after.
     parser.advance(
         &mut state,
         b"\x1b[1;1H\x1b[38;2;255;252;240;48;2;184;70;132m\xe4\xb8\xad\x1b[1;3H\xe2\x86\x92\x1b[1;5H\x1b[49m",
@@ -279,9 +258,7 @@ fn sgr48_selection_keeps_the_following_cjk_glyph() {
     );
 }
 
-/// Moving a `SGR` 48 selection from `中-` to include `泳` must repaint the
-/// `泳` background: the assembled-glyph cache must not keep the stale
-/// unselected background.
+/// Extending the selection to `泳` repaints its background, no stale cache.
 #[test]
 fn sgr48_selection_move_repaints_the_cjk_glyph() {
     let _g = atlas_guard();
@@ -326,8 +303,7 @@ fn sgr48_selection_move_repaints_the_cjk_glyph() {
     assert_eq!(unselected, 0, "unselected 泳 must keep the default background");
 }
 
-/// The full CJK test case: selecting through the arrow, `詠泳咏`- must keep
-/// every following glyph clean and unselected.
+/// Selecting through the arrow keeps every following CJK glyph clean.
 #[test]
 fn sgr48_selection_over_the_full_cjk_string_keeps_every_glyph() {
     let _g = atlas_guard();
@@ -370,9 +346,7 @@ fn sgr48_selection_over_the_full_cjk_string_keeps_every_glyph() {
     }
 }
 
-/// With a prefix before the CJK run, the style split around the arrow emits
-/// the ZWSP after it as its own run. That run must consume its own zero-width
-/// mark, or the following `泳` lands two cells late.
+/// The ZWSP after the arrow consumes its own zero-width mark.
 #[test]
 fn sgr48_selection_with_prefix_keeps_the_following_cjk_on_cell() {
     let _g = atlas_guard();
@@ -409,9 +383,7 @@ fn sgr48_selection_with_prefix_keeps_the_following_cjk_on_cell() {
     assert_eq!(you.bg_color, 0, "the 泳 glyph must keep the default background");
 }
 
-/// Pi's drag re-echo changes the foreground of the selected run and stops at
-/// the arrow with a trailing color reset. The style split around -<-> must keep
-/// the following CJK run intact, not collapse it to empty glyphs.
+/// Drag re-echo keeps the following CJK run intact, not collapsed.
 #[test]
 fn sgr48_fg_change_over_the_arrow_keeps_the_following_cjk() {
     let _g = atlas_guard();
@@ -442,10 +414,7 @@ fn sgr48_fg_change_over_the_arrow_keeps_the_following_cjk() {
     );
 }
 
-/// Renders `input` in a 12x1 screen (optionally the alt buffer) with an
-/// optional linear selection, asserting the result splits into a 2-char
-/// ligature followed by a lone char: the first outline glyph is wider than
-/// one cell and the second fits one cell.
+/// Renders `input`, asserting a 2-char ligature followed by a lone char.
 fn assert_ligature_split(input: &str, alt: bool, selection: Option<(u16, u16)>, what: &str) {
     let _g = atlas_guard();
     let Some((cw, cell_h)) = test_font() else {
@@ -474,8 +443,7 @@ fn assert_ligature_split(input: &str, alt: bool, selection: Option<(u16, u16)>, 
     assert!(masks[1].size().x <= cw, "{what}: second glyph must be the lone char");
 }
 
-/// Selecting or styling part of a ligature run splits it at the edge: a
-/// 2-char ligature stays on the styled side and the remainder is a lone char.
+/// Selecting part of a ligature run splits it at the edge.
 #[test]
 fn selection_and_styling_split_ligatures_at_the_edge() {
     for (what, alt, input, selection) in [

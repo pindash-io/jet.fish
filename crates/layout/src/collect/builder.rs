@@ -43,9 +43,7 @@ impl RunGrid {
                         0
                     },
                 };
-                // Advance by the run's chars, not its glyphs, a ligature merges chars into one
-                // glyph, a dropped char yields no glyph, and an emoji cluster carries
-                // interleaved 0-width VS16s; the width model owns the char count.
+                // Advance by chars, not glyphs: ligatures merge, dropped chars yield none.
                 let glyph_count = gr.glyphs().count();
                 let remaining = widths.len().saturating_sub(ci);
                 // One cluster walk computes both the source char count and the
@@ -62,9 +60,7 @@ impl RunGrid {
                 let char_count = if glyph_count == shaping_glyphs && cluster_chars <= remaining {
                     cluster_chars
                 } else {
-                    // Style-split run: its clusters span the whole shaping run, so consume this
-                    // run's positive-width chars, one per positive-advance glyph, plus its own
-                    // trailing 0-width marks.
+                    // A style-split run consumes one char per positive-advance glyph.
                     let positive = gr.glyphs().filter(|g| g.advance > 0.0).count();
                     let mut n = 0;
                     let mut pos = 0;
@@ -114,10 +110,7 @@ impl<'a> GlyphRunBuilder<'a> {
         // fallback `ᄀ` has a ~1-cell font advance but a 2-cell grid width.
         let mut widths = vtty_width::cell_widths(text);
         let chars = text.chars();
-        // A ZWSP, U+200B breaker splits a composing base + mark so parley does not
-        // compose them, `e`+U+0301: `é`. The mark anchors over its base, 0 cells, but
-        // the whole-text DFA sees a lone mark, 1 cell because ZWSP is not a base, so
-        // zero it.
+        // A ZWSP breaker keeps the mark from precomposing with its base.
         let mut prev = None;
         for (i, c) in chars.enumerate() {
             if prev == Some('\u{200B}') && vtty_width::cell_width(c) == Some(0) {
@@ -133,9 +126,7 @@ impl<'a> GlyphRunBuilder<'a> {
                     && matches!(GlyphClass::new(1, 0, Some(c)), GlyphClass::Text)
             });
         let grids = RunGrid::grids(&line, text, &widths, cjk_cell_w);
-        // The line's common baseline, snapped once: a per-run fractional
-        // baseline wobbles `±`1px on resize and splits ASCII from fallback
-        // glyphs onto different rows.
+        // The line's common baseline, snapped once, not per-run.
         let line_baseline =
             glyph_runs(line).map(|gr| gr.baseline()).fold(0.0_f32, f32::max).round();
         Self {
@@ -165,9 +156,7 @@ impl<'a> GlyphRunBuilder<'a> {
         let run = glyph_run.run();
         let font = run.font();
         let font_size = run.font_size();
-        // Reuse the cached parsed font when the run uses the same font, a line's style
-        // runs usually share one, so the per-glyph kind cache persists across the
-        // line's runs instead of re-probing per run.
+        // Reuse the cached parsed font across a line's runs.
         let font_id = font.data.id();
         let font_info = match self.font_info.take() {
             Some((id, fi)) if id == font_id => fi,
@@ -180,9 +169,7 @@ impl<'a> GlyphRunBuilder<'a> {
             .collect::<Vec<_>>();
 
         let run_start = if self.cjk_cell_w > 0.0 {
-            // Both LTR and RTL runs pin to the cell grid: the shaping line
-            // is unconstrained, 1e9 wide, so an RTL run's `offset` is the
-            // right edge of that huge line, not a cell position.
+            // LTR/RTL runs pin to the cell grid, not the 1e9 shaping line.
             self.grids[self.run_idx].start_x
         } else {
             glyph_run.offset()
@@ -193,9 +180,7 @@ impl<'a> GlyphRunBuilder<'a> {
         let metrics = FontManager::block_metrics(font.data.data(), font_size)?;
         let brush = glyph_run.style().brush.packed();
         let baseline = self.line_baseline;
-        // A shaping run can mix bitmap and outline glyphs, a flag ligature plus a lone
-        // regional-indicator letter in Apple Color Emoji: split so each `GlyphRunInfo`
-        // rasterizes a homogeneous kind.
+        // A run can mix bitmap and outline glyphs; split for a homogeneous kind.
         let mut infos = Vec::new();
         let mut seg: Vec<PositionedGlyph> = Vec::new();
         let mut seg_kind: Option<GlyphKind> = None;
@@ -254,10 +239,7 @@ impl<'a> GlyphRunBuilder<'a> {
                 })
                 .collect();
         }
-        // Fast path: a pure single-cell, LTR, monospace run maps glyphs `1:1`
-        // to cells. Skipping the width model + cluster cursor cuts the
-        // dominant per-line cost, the streaming case's hot path. Falls back
-        // below on a ligature or a proportional, fallback-font glyph.
+        // Fast path: pure single-cell LTR monospace maps glyphs 1:1.
         if self.simple && !glyph_run.run().is_rtl() {
             let glyphs: Vec<_> = glyph_run.positioned_glyphs().collect();
             let start_cell = self.grids[self.run_idx - 1].start_cell;
@@ -272,9 +254,7 @@ impl<'a> GlyphRunBuilder<'a> {
                 let mut out = Vec::with_capacity(glyphs.len());
                 for (i, pg) in glyphs.iter().enumerate() {
                     let snapped = run_start + i as f32 * self.cjk_cell_w;
-                    // The packed x is the cell-based pen, not the font
-                    // advance, `pg.x`: a monospace glyph's sub-pixel advance
-                    // must not drift the cursor/selection grid.
+                    // The packed x is the cell pen, not the font advance.
                     let render_x = snapped;
                     out.push(PositionedGlyph {
                         id: pg.id,
@@ -298,21 +278,13 @@ impl<'a> GlyphRunBuilder<'a> {
             }
         }
         let baseline = self.line_baseline;
-        // The width model owns the color/bitmap run's per-glyph cell count:
-        // each positive-advance glyph takes the model's per-char width in
-        // order, never the font advance.
+        // The width model owns the color/bitmap run's per-glyph cell count.
         let start_cell = self.grids[self.run_idx - 1].start_cell;
         let total_cells = self.widths.iter().sum();
         let end_cell = self.grids.get(self.run_idx).map_or(total_cells, |g| g.start_cell);
-        // Skip leading 0-width chars, ZWSP breaker + a mark at the cell
-        // boundary: they belong to the previous run's base. A 0-cell run,
-        // trailing marks has no positive char: start at the boundary
-        // char.
+        // Skip leading 0-width chars; they belong to the previous base.
         let widths = vtty_width::TextWidths::new(self.text, &self.widths);
-        // For RTL the shaping runs are in visual order, reversed, so the
-        // cell grid's logical char range does not match the run's cluster
-        // byte ranges. Derive the run's own char range from its text range
-        // instead; the QUAD position still comes from the cell grid,
+        // RTL runs are in visual order; derive the char range from the text.
         // `run_start`, which is the left-to-right display order.
         let run = glyph_run.run();
         let (start_char, end_char) = if run.is_rtl() {
@@ -329,27 +301,18 @@ impl<'a> GlyphRunBuilder<'a> {
             let ec = widths.char_end(end_cell);
             (sc, ec)
         };
-        // Slice the whole-line widths by the char range, not `cell_widths`
-        // over the run's sub-string, or a mark after an internal ZWSP
-        // re-widens without its base.
+        // Slice the whole-line widths by char range, not the sub-string.
         let positive: Vec<usize> =
             self.widths[start_char..end_char].iter().filter(|&&w| w > 0).copied().collect();
-        // Borrow the mask-run widths to spot a width-0 mark whose font advance is a
-        // full cell, Lilex's U+0320. Both cursors are always built: a mixed-kind run,
-        // Apple Color Emoji's bitmap flag beside an outline regional-indicator letter,
-        // consumes each per glyph, never from the run lead.
+        // Borrow mask-run widths to spot a 0-width mark with a full-cell advance.
         let mask_widths: &[usize] = &self.widths[start_char..end_char];
         // The run's chars, aligned `1:1` with `gi`, to flag Nerd Font icons.
         let run_chars =
             self.text.chars().skip(start_char).take(end_char.saturating_sub(start_char));
-        // The run's total glyph count, incl. zero-advance ZWJ continuations; counting
-        // only positive-advance glyphs would miscount a no-ligature ZWJ family as
-        // `1:1` and over-scale it.
+        // Count all glyphs, incl. zero-advance ZWJ continuations.
         let total_glyphs = glyph_run.glyphs().count();
         let cursor = RunCursor::new(run_start, positive, mask_widths, run_chars);
-        // Narrow the run's clusters to this glyph run's char range, style is ambiguous
-        // when a style recurs non-contiguously; cell positions own the char`↔`run
-        // mapping.
+        // Narrow clusters to this run's char range; cell positions own the map.
         let start_byte =
             self.text.char_indices().nth(start_char).map_or(self.text.len(), |(b, _)| b);
         let end_byte = self.text.char_indices().nth(end_char).map_or(self.text.len(), |(b, _)| b);
@@ -392,22 +355,14 @@ pub fn collect_glyph_runs<'a>(
     cjk_cell_w: f32,
     text: &'a str,
 ) -> impl Iterator<Item = Result<GlyphRunInfo>> + 'a {
-    // Collect visible lines first, a cheap scan, then build run metadata
-    // lazily per line as the caller drains. The per-call line count is
-    // bounded by the viewport, not the scrollback.
+    // Collect visible lines first, then build run metadata lazily.
     //
-    // Sequential: the terminal's hot path reshapes ONE line at a time, so a
-    // rayon `par_iter` spawn here cost more than the work it parallelizes.
-    // A full-screen relayout iterates many lines, but each is cheap enough
-    // that the sequential collect still beats the spawn + work-steal.
+    // Sequential: one line at a time, cheaper than a rayon spawn.
     let lines: Vec<_> = layout
         .lines()
         .filter(move |line| {
             let m = line.metrics();
-            // Hide a line once it is entirely outside the viewport. Use the
-            // line box, `block_*_coord`, not the content block: the content
-            // block excludes the leading, so a line whose cell row still
-            // overlaps would be dropped.
+            // Hide a line once it's entirely outside the viewport.
             let above = m.block_max_coord < viewport_top;
             let below = m.block_min_coord > viewport_bottom;
             !above && !below

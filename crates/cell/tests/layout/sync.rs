@@ -9,9 +9,7 @@ use jetfish_protocol::HashMap;
 
 use super::*;
 
-/// zi's makeSpace scrolls the prompt up by pushing trailing blank rows. The
-/// exit must not trim them, that re-anchors the shell prompt back to the
-/// bottom. The render range keeps the raw count while `post_tui` is set.
+/// Exiting zi's makeSpace keeps the trailing blank rows, no re-anchor.
 #[test]
 fn view_range_keeps_makespace_blanks_across_tui_exit() {
     let _g = atlas_guard();
@@ -54,8 +52,7 @@ fn view_range_keeps_makespace_blanks_across_tui_exit() {
     );
 }
 
-/// Height resize during the post-TUI hold must not rotate the makeSpace
-/// blank rows above the cursor. `post_tui` keeps `set_rows_clip`.
+/// Resize during the post-TUI hold keeps the blank rows in place.
 #[test]
 fn resize_keeps_cursor_anchored_across_tui_exit() {
     let _g = atlas_guard();
@@ -91,10 +88,7 @@ fn resize_keeps_cursor_anchored_across_tui_exit() {
     assert_eq!(ct.0.state.line_count(), lines_before);
 }
 
-/// `raw_full_height`, the bottom-anchor `content_overflows` source must use
-/// the raw line count, so a TUI's `CSI J`-blanked list still overflows the
-/// viewport and the box stays bottom-anchored. `full_height`, the scrollbar
-/// uses the trailing-blank-trimmed count.
+/// Bottom-anchor overflow uses the raw line count, not the trimmed count.
 #[test]
 fn raw_full_height_counts_csi_j_blanked_rows() {
     let _g = atlas_guard();
@@ -118,9 +112,7 @@ fn raw_full_height_counts_csi_j_blanked_rows() {
     );
 }
 
-/// Full poll path, PTY bytes: `poll` debounce: layout must re-shape a
-/// partially `SGR`-7-inverted `...` into three periods: the user-facing path
-/// pi exercises when its in-app selection redraws the screen.
+/// The poll path re-shapes a partially inverted `...` into three periods.
 #[test]
 fn poll_path_breaks_the_inverse_dots_ligature() {
     let _g = atlas_guard();
@@ -182,8 +174,7 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
         before.iter().filter(|g| is_outline(g) && g.size().y > 0.0).collect();
     assert_eq!(masks_before.len(), 1, "un-inverted `...` is one ligature");
 
-    // pi redraws the line with its in-app selection: two inverted dots,
-    // wrapped in `DEC 2026` synchronized output + cursor move + erase line.
+    // pi's in-app selection: two inverted dots in `DEC 2026` sync.
     tx.send(b"\x1b[?2026h\x1b[1;1H\x1b[2K\x1b[7m..\x1b[27m.\x1b[?2026l".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -197,9 +188,7 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
     );
 }
 
-/// Synchronized-output end, `CSI ?2026 l` is the frame-complete marker for the
-/// ALT screen: it must bump the layout immediately, not wait out the debounce
-/// settle, the perceived lag when herdr syncs a scroll redraw.
+/// `?2026 l` bumps the alt-screen layout immediately, no debounce lag.
 #[test]
 fn sync_end_bumps_layout_immediately() {
     let _g = atlas_guard();
@@ -253,23 +242,18 @@ fn sync_end_bumps_layout_immediately() {
         },
     });
 
-    // Open the sync frame + write one cell: the layout is pending but must
-    // not bump yet, the sync is still open and the debounce hasn't elapsed.
+    // Open sync + write one cell: pending, not bumping yet.
     tx.send(b"\x1b[?2026hX".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 0, "open sync must not bump");
 
-    // Close the sync in the next chunk: this is the frame-complete edge and
-    // must bump the layout immediately, no settle sleep.
+    // Close sync: the frame-complete edge bumps immediately.
     tx.send(b"\x1b[?2026l".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 1, "sync end must bump immediately");
 }
 
-/// Sync-less alt TUI, htop/btm answers SIGWINCH with a clear+redraw
-/// burst. The resize arms an implicit frame that brackets the burst like
-/// `?2026h/l`: the burst must not bump until the quiet-gap settle closes the
-/// frame, the blank clear is never rendered.
+/// A resize brackets a sync-less TUI burst; the blank clear never renders.
 #[test]
 fn alt_resize_burst_frames_like_sync() {
     let _g = atlas_guard();
@@ -340,10 +324,7 @@ fn alt_resize_burst_frames_like_sync() {
     assert!(!ct.framed_output_active(), "the frame ends after the settle");
 }
 
-/// `?2026` alt TUI, nvim redraws on SIGWINCH, but the gap between the
-/// resize and that redraw must still hold the frame: otherwise the
-/// reflowed-but-stale grid is presented and nvim flashes between SIGWINCH
-/// and its `?2026l`.
+/// The frame holds across the SIGWINCH-redraw gap, no nvim flash.
 #[test]
 fn sync_alt_resize_arms_the_implicit_frame() {
     let _g = atlas_guard();
@@ -368,9 +349,7 @@ fn sync_alt_resize_arms_the_implicit_frame() {
     );
 }
 
-/// ALT-screen TUI that used `?2026` must keep its sync status across a
-/// non-sync banner, btop's "too small", so later sync frames and the
-/// resize frame-hold still detect it as sync.
+/// A TUI keeps its sync status across a non-sync banner.
 #[test]
 fn alt_sync_status_survives_a_non_sync_banner() {
     let _g = atlas_guard();
@@ -404,10 +383,7 @@ fn alt_sync_status_survives_a_non_sync_banner() {
     assert!(ct.framed_output_active(), "a sync TUI arms the frame");
 }
 
-/// MAIN-screen TUI, fzf/zi emits its erase and draw as two syncs.
-///
-/// Draw's `?2026 l` lands in its own chunk, and that split frame end must
-/// bump immediately, the draw is the complete frame.
+/// A split frame end (`?2026 l`) bumps immediately.
 #[test]
 fn main_screen_sync_end_bumps_immediately() {
     let _g = atlas_guard();
@@ -458,9 +434,7 @@ fn main_screen_sync_end_bumps_immediately() {
         },
     });
 
-    // Open the sync frame + write one cell, then close it: the split sync
-    // end, the `?2026 l` in its own chunk is the fzf/zi draw's frame end
-    // and must bump immediately.
+    // A split frame end (`?2026 l` in its own chunk) bumps immediately.
     tx.send(b"\x1b[?2026hX".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 0, "open sync must not bump");
@@ -469,9 +443,7 @@ fn main_screen_sync_end_bumps_immediately() {
     assert_eq!(ct.layout_generation(), 1, "main-screen split sync end must bump immediately");
 }
 
-/// Self-contained sync, `?2026 h ... ?2026 l` in one chunk, is the fzf/zi
-/// erase: it must not bump on the throttle, even once the throttle has
-/// elapsed, otherwise the erase half-frame flickers before the draw.
+/// A self-contained sync must not bump on the throttle (erase flicker).
 #[test]
 fn main_screen_self_contained_sync_waits_for_settle() {
     let _g = atlas_guard();
@@ -532,9 +504,7 @@ fn main_screen_self_contained_sync_waits_for_settle() {
     );
 }
 
-/// MAIN-screen fzf/zi draw, a large sync-framed chunk is the complete
-/// frame, so it bumps immediately even with the throttle suppressed: the
-/// small erase sync waits, the large draw renders at once.
+/// A large sync-framed chunk bumps immediately; a small erase waits.
 #[test]
 fn main_screen_sync_draw_bumps_immediately() {
     let _g = atlas_guard();
@@ -585,8 +555,7 @@ fn main_screen_sync_draw_bumps_immediately() {
         },
     });
 
-    // A large self-contained sync, the draw half exceeds ECHO_BYTES, so it
-    // classifies Streaming and must bump as a complete frame.
+    // A large sync classifies Streaming and bumps as a complete frame.
     let mut draw = b"\x1b[?2026h".to_vec();
     draw.extend(std::iter::repeat_n(b'X', 100));
     draw.extend(b"\x1b[?2026l");
@@ -595,10 +564,7 @@ fn main_screen_sync_draw_bumps_immediately() {
     assert_eq!(ct.layout_generation(), 1, "the large sync draw must bump immediately");
 }
 
-/// ALT screen's whole redraw, `?2026h` + content + `?2026l` in one write
-/// lands in a single poll, `was_sync` is `false`. After recent data it bumps
-/// immediately: a wheel-scroll burst must not wait out a settle that the
-/// next redraw keeps resetting.
+/// A wheel-scroll burst bumps immediately, not waiting out the settle.
 #[test]
 fn alt_screen_self_contained_sync_bumps_immediately() {
     let _g = atlas_guard();
@@ -664,9 +630,7 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
     );
 }
 
-/// yazi's navigation is a split pair: `?2026h`+list+clear+`?2026l`, then
-/// `?2026h`+preview+`?2026l` ~14ms later. The pair must coalesce into one
-/// bump after the settle: a per-frame bump flashes the clear half-frame.
+/// yazi's split pair coalesces into one bump; no clear-flash.
 #[test]
 fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     let _g = atlas_guard();
@@ -722,8 +686,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     let _ = ct.poll().unwrap();
     let base_gen = ct.layout_generation();
 
-    // The list half arrives after a quiet gap, yazi navigation: the leading
-    // clear is `QUIET_BEFORE`, so it settles instead of bumping.
+    // The list half is `QUIET_BEFORE`, so it settles instead of bumping.
     ct.0.last_data = std::time::Instant::now() - std::time::Duration::from_millis(100);
     let mut clear = b"\x1b[?2026h".to_vec();
     clear.extend(std::iter::repeat_n(b' ', 200));
@@ -732,8 +695,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), base_gen, "the clear half must not bump");
 
-    // The preview half, ~14ms later, not quiet-before, so it closes the pair
-    // and bumps once, the clear + draw render together.
+    // The preview half closes the pair and bumps once, both halves together.
     let mut draw = b"\x1b[?2026h".to_vec();
     draw.extend(std::iter::repeat_n(b'X', 200));
     draw.extend(b"\x1b[?2026l");
@@ -742,9 +704,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
     assert_eq!(ct.layout_generation(), base_gen + 1, "the draw half closes the pair in one bump");
 }
 
-/// `OSC 0/2` title chunk changes no cell, no cursor, and no buffer switch.  It
-/// must not arm the debounce and re-present the stale frame, the yazi title
-/// flicker. The following content chunk still bumps.
+/// An `OSC 0/2` title chunk does not arm the debounce (no flicker).
 #[test]
 fn osc_title_does_not_bump_layout() {
     let _g = atlas_guard();
@@ -807,10 +767,7 @@ fn osc_title_does_not_bump_layout() {
     assert_eq!(ct.layout_generation(), 1, "content still bumps");
 }
 
-/// Sync-framed gate must persist across the idle poll that follows a self-
-/// contained sync. The per-poll `saw_sync` alone would clear the gate on that
-/// no-data poll, letting the throttle render the clear half-frame, the yazi
-/// frame-1 flicker. `extend.saw_sync` keeps the gate closed.
+/// The sync-framed gate persists across the following idle poll.
 #[test]
 fn alt_screen_sync_gate_persists_across_idle_polls() {
     let _g = atlas_guard();
@@ -866,8 +823,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
     let _ = ct.poll().unwrap();
     let base_gen = ct.layout_generation();
 
-    // A self-contained sync after a quiet gap is `QUIET_BEFORE`: it settles
-    // instead of bumping, so the sync gate stays armed.
+    // A quiet-before sync settles instead of bumping, keeping the gate armed.
     ct.0.last_data = std::time::Instant::now() - std::time::Duration::from_millis(100);
     let mut frame = b"\x1b[?2026h".to_vec();
     frame.extend(std::iter::repeat_n(b'X', 100));
@@ -876,9 +832,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), base_gen, "the sync frame must not bump");
 
-    // The throttle is armed, the last render is stale, but the following
-    // no-data poll must not fire it: the sync gate persists via
-    // `extend.saw_sync`.
+    // A no-data poll must not fire the armed throttle; the gate persists.
     ct.0.ext.shaping.last_relayout =
         std::time::Instant::now() - std::time::Duration::from_millis(100);
     let _ = ct.poll().unwrap();
@@ -889,10 +843,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
     );
 }
 
-/// MAIN-screen TUI exit, `?2026h` + `?1000l` + `?2026l` holds the anchor; the
-/// shell's non-sync output, the prompt/spinner re-rendering in place, no
-/// scroll, must release the hold so a later resize does not keep the bottom
-/// glue, the gap.
+/// Non-sync output after a TUI exit releases the anchor hold.
 #[test]
 fn post_tui_holds_until_line_growth() {
     let _g = atlas_guard();
@@ -948,8 +899,7 @@ fn post_tui_holds_until_line_growth() {
     let _ = ct.poll().unwrap();
     assert!(ct.0.ext.resize.post_tui, "the TUI exit holds the anchor");
 
-    // A prompt/spinner re-render in place keeps the hold: the makeSpace
-    // blanks stay so the view doesn't scroll back down.
+    // An in-place re-render keeps the hold; the blanks stay put.
     tx.send(b"hello".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     assert!(ct.0.ext.resize.post_tui, "in-place output keeps the hold");
@@ -960,9 +910,7 @@ fn post_tui_holds_until_line_growth() {
     assert!(!ct.0.ext.resize.post_tui, "line growth releases the hold");
 }
 
-/// MAIN-screen fzf/zi erase, a small self-contained sync must not bump
-/// on the settle either: the settle is gated by `!sync_framed`, so a slow
-/// erase-draw gap does not render the erase half-frame.
+/// A small self-contained sync must not bump on the settle either.
 #[test]
 fn main_screen_sync_erase_does_not_bump_on_settle() {
     let _g = atlas_guard();
@@ -982,8 +930,7 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
         pty: std::fs::File::open("/dev/null").unwrap().into(),
         child: 0,
         debounce: jetfish_runtime::Cadence::Idle,
-        // Point `last_data` into the past so the settle would fire if the
-        // `!sync_framed` gate did not suppress it.
+        // Point `last_data` into the past to expose the `!sync_framed` gate.
         last_data: std::time::Instant::now() - std::time::Duration::from_millis(100),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
@@ -1015,9 +962,7 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
         },
     });
 
-    // The small self-contained erase sync, `<= ECHO_BYTES` classifies
-    // Interactive; with `sync_framed` set, neither the settle nor the
-    // throttle may bump it.
+    // The small self-contained sync bumps on neither settle nor throttle.
     tx.send(b"\x1b[?2026h\x1b[2J\x1b[?2026l".to_vec()).unwrap();
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 0, "the sync-framed erase must not bump on the settle");
@@ -1047,15 +992,12 @@ fn viewport_start_line_matches_the_layout_viewport() {
     let width = cw * 12.0;
     let view_h = cell_h * 24.0;
 
-    // A sync TUI exit leaves makeSpace's trailing blank rows pinned; the
-    // selection viewport must keep them while `post_tui` is set.
+    // The selection viewport keeps makeSpace's blanks while `post_tui` is set.
     ct.0.ext.resize.post_tui = true;
     let _ = ct.layout(width, 0.0, view_h);
     assert_eq!(ct.viewport_start_line(0.0), ct.0.ext.view.start);
 
-    // Once the shell resumes, the layout trims those blanks; the selection
-    // viewport must trim them too, or a selection after scrolling up lands
-    // on the wrong, older line.
+    // The selection viewport trims trailing blanks like the layout does.
     ct.0.ext.resize.post_tui = false;
     let _ = ct.layout(width, 0.0, view_h);
     assert_eq!(ct.viewport_start_line(0.0), ct.0.ext.view.start);
@@ -1066,10 +1008,7 @@ fn viewport_start_line_matches_the_layout_viewport() {
     assert_eq!(ct.viewport_start_line(scroll), ct.0.ext.view.start);
 }
 
-/// Main-screen burst, shell echo + autosuggestion, a few ms apart must
-/// coalesce into one interactive frame, not render per chunk. The throttle,
-/// frame-rate bound fired before the settle and rendered the echo before
-/// the suggestion arrived, the input flash at the bottom.
+/// A shell echo + autosuggestion coalesce into one frame, no flash.
 #[test]
 fn main_screen_interactive_burst_coalesces_on_the_settle() {
     let _g = atlas_guard();
@@ -1133,9 +1072,7 @@ fn main_screen_interactive_burst_coalesces_on_the_settle() {
     assert_eq!(ct.layout_generation(), 1, "the two-chunk burst must coalesce into one frame");
 }
 
-/// Cleared wrapped row, `Ctrl+U` stays in the view, and its background is
-/// materialized so the bottom glue stays on the grid: Backspace must not
-/// scroll the view back down a row.
+/// Backspace must not scroll a cleared wrapped row back down.
 #[test]
 fn cleared_wrapped_row_materializes_to_the_grid_bottom() {
     let _g = atlas_guard();
