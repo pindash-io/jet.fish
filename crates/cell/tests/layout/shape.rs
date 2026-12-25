@@ -396,6 +396,35 @@ fn hyperlink_at_maps_through_disk_archive_offset() {
 }
 
 #[test]
+fn hyperlink_at_maps_through_wide_glyphs() {
+    let _g = atlas_guard();
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(80, 0));
+    state.set_rows(5);
+    state.set_cell_size(cw as usize, cell_h as usize);
+    let mut parser = vtty::Parser::new();
+    // A wide emoji (two grid columns) before the URL shifts the grid column
+    // one past the char index; a trailing word keeps the URL off the end of
+    // the line so the off-by-one isn't masked by clamping.
+    parser.advance(&mut state, "📦 https://x.co ok".as_bytes());
+    state.flush();
+
+    let ct = test_term(state, U16Vec2::new(80, 5), glam::Vec2::new(cw, cell_h), true);
+    // The URL's last char `o` is grid column 14 (emoji 2 + space 1 + 11) but
+    // char index 13 (the emoji is one char).
+    let local_x = cw * 14.0 + cw * 0.5;
+    let local_y = cell_h * 0.5;
+    assert_eq!(
+        ct.hyperlink_at(local_x, local_y, 0.0),
+        Some(("https://x.co".to_string(), None)),
+        "the grid column must map through the wide glyph to the char index"
+    );
+}
+
+#[test]
 fn clearing_hover_does_not_relayout_when_none_active() {
     let _g = atlas_guard();
     let Some((cw, cell_h)) = test_font() else {

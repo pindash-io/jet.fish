@@ -87,7 +87,7 @@ impl CellTerm {
 
 /// Maps a grid column to the visible-cell index; wide glyphs occupy one
 /// visible cell but `width()` grid columns.
-fn visible_cell_index(cells: &[Cell], col: usize) -> usize {
+pub(crate) fn visible_cell_index(cells: &[Cell], col: usize) -> usize {
     let mut grid = 0;
     for (ci, cell) in cells.iter().enumerate() {
         grid += cell.width() as usize;
@@ -155,5 +155,24 @@ impl CellTerm {
         } else {
             crate::url_at(line_text, hover_char).map(|(s, e, _)| (s, e))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible_cell_index;
+
+    #[test]
+    fn wide_glyph_maps_two_grid_columns_to_one_cell() {
+        use jetfish_line::Cell;
+        let cells = [
+            Cell::glyph_with_extra('📦', 0, 2, false, 0), // two grid columns
+            Cell::space(0, false),                        // one column
+            Cell::glyph_with_extra('h', 0, 1, false, 0),  // one column
+        ];
+        assert_eq!(visible_cell_index(&cells, 0), 0, "wide glyph's first column");
+        assert_eq!(visible_cell_index(&cells, 1), 0, "wide glyph's second column");
+        assert_eq!(visible_cell_index(&cells, 2), 1, "the space after the wide glyph");
+        assert_eq!(visible_cell_index(&cells, 3), 2, "the 'h'");
     }
 }

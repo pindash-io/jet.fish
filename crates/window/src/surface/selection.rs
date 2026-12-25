@@ -295,30 +295,26 @@ impl TerminalSurface {
     pub(crate) fn update_hover_hyperlink(&mut self) {
         let alt = self.link_modifier_pressed();
         let cursor = self.input.cursor;
-        let local = self.local_cursor(cursor.x, cursor.y);
-        let cell = self.cell_at_viewport(cursor.x, cursor.y);
-        let abs_line = self.engine.viewport_start_line(self.scroll.y) + cell.y as usize;
+        let grid = self.grid_cell(cursor.x, cursor.y);
+        let abs_line = self.engine.viewport_start_line(self.scroll.y) + grid.y as usize;
         let hover = if alt {
-            self.engine.hyperlink_cell_at(abs_line, cell.x as usize).map(|(uri, _id)| uri)
+            self.engine.hyperlink_cell_at(abs_line, grid.x as usize).map(|(uri, _id)| uri)
         } else {
             None
         };
         if alt {
-            log::trace!(target:
+            log::debug!(target:
                 "hover",
-                "cursor=({:.1},{:.1}) local=({:.1},{:.1}) scroll={:.1} cell=({},{}) abs={} hover={:?}",
+                "mouse=({:.1},{:.1}) -> grid(col={},row={}) abs={} url={:?}",
                 cursor.x,
                 cursor.y,
-                local.x,
-                local.y,
-                self.scroll.y,
-                cell.x,
-                cell.y,
+                grid.x,
+                grid.y,
                 abs_line,
                 hover,
             );
         }
-        if self.engine.set_hover_link(hover.as_deref(), abs_line, cell.x as usize) {
+        if self.engine.set_hover_link(hover.as_deref(), abs_line, grid.x as usize) {
             self.request_redraw();
         }
         // `Option+hover` over a link shows the click/pointer cursor.

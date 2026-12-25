@@ -4,6 +4,7 @@
 //! Selection hit-testing, copy text, and the hover link.
 
 use super::*;
+use crate::layout::viewport::visible_cell_index;
 
 impl Selection for CellTerm {
     fn semantic_word_bounds(&self, col: u16, abs_line: usize) -> Option<(u16, u16)> {
@@ -107,8 +108,17 @@ impl Selection for CellTerm {
         }
         let (_, text, offsets) = self.logical_cells_text(abs_line);
         let line_start = offsets.iter().find(|(a, _, _)| *a == abs_line).map_or(0, |(_, s, _)| *s);
-        // `url_at` wants the char index in the joined logical line.
-        let (_, _, url) = url_at(&text, line_start + col)?;
+        // `url_at` wants a char index; the joined text is one char per cell
+        // entry, so map the grid column through any wide glyphs first.
+        let cell_idx = visible_cell_index(&cells.cells, col);
+        let char_idx = line_start + cell_idx;
+        let detected = url_at(&text, char_idx);
+        log::debug!(target:
+            "hover",
+            "detect abs={abs_line} col={col} -> cell_idx={cell_idx} char_idx={char_idx} url={:?}",
+            detected.map(|(_, _, u)| u),
+        );
+        let (_, _, url) = detected?;
         Some((url.to_string(), None))
     }
 }
