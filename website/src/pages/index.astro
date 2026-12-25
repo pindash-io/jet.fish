@@ -1,38 +1,101 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
+
 <Base>
+    <a class="visually-hidden" href="#main">
+        Skip to content
+    </a>
+    <main class="bs-app" id="main">
+        <header class="bs-top">
+            <a class="bs-brand" href="/" aria-label="jet.fish Bebop console">
+                <img
+                    class="bs-mark bs-mark-dark"
+                    src="/assets/img/logo-dark.svg"
+                    width="34"
+                    height="34"
+                    alt=""
+                    aria-hidden="true"
+                />
+                <img
+                    class="bs-mark bs-mark-light"
+                    src="/assets/img/logo-light.svg"
+                    width="34"
+                    height="34"
+                    alt=""
+                    aria-hidden="true"
+                />
+                <span>
+                    jet<span class="dot">.</span>fish
+                </span>
+            </a>
+            <div class="bs-top-meta">
+                <nav class="bs-nav" aria-label="Docs, GitHub, and theme">
+                    <a
+                        class="bs-docs"
+                        href="https://github.com/pindash-io/jet.fish#readme"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Docs (opens in a new tab)"
+                    ></a>
+                    <a
+                        class="bs-github"
+                        href="https://github.com/pindash-io/jet.fish"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="jet.fish on GitHub (opens in a new tab)"
+                    ></a>
+                    <button
+                        class="bs-theme"
+                        id="themeToggle"
+                        type="button"
+                        aria-label="Switch to light theme"
+                    ></button>
+                </nav>
+            </div>
+        </header>
 
-<a class="visually-hidden" href="#main">Skip to content</a>
-<main class="bs-app" id="main">
-  <header class="bs-top">
-    <a class="bs-brand" href="/" aria-label="jet.fish Bebop console"><img class="bs-mark bs-mark-dark" src="/assets/img/logo-dark.svg" width="34" height="34" alt="" aria-hidden="true"><img class="bs-mark bs-mark-light" src="/assets/img/logo-light.svg" width="34" height="34" alt="" aria-hidden="true"><span>jet<span class="dot">.</span>fish</span></a>
-    <div class="bs-top-meta">
-      <nav class="bs-nav" aria-label="Docs, GitHub, and theme">
-        <a class="bs-docs" href="https://github.com/pindash-io/jet.fish#readme" target="_blank" rel="noopener noreferrer" aria-label="Docs (opens in a new tab)"></a>
-        <a class="bs-github" href="https://github.com/pindash-io/jet.fish" target="_blank" rel="noopener noreferrer" aria-label="jet.fish on GitHub (opens in a new tab)"></a>
-        <button class="bs-theme" id="themeToggle" type="button" aria-label="Switch to light theme"></button>
-      </nav>
-    </div>
-  </header>
+        <section class="bb-hero bs-main" id="top" aria-labelledby="bsTitle">
+            <div class="bs-left">
+                <div class="bs-lede">
+                    <p class="bs-kicker">
+                        <svg
+                            class="bs-kicker-fish"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z" />
+                        </svg>
+                        The terminal for the long way home.
+                    </p>
+                    <h1 class="bs-title" id="bsTitle">
+                        See you space <em>cowboy.</em>
+                    </h1>
+                    <p class="bs-dek">
+                        GPU-accelerated terminal emulator in Rust and wgpu ·
+                        Apache-2.0 / MIT
+                    </p>
+                </div>
 
-  <section class="bb-hero bs-main" id="top" aria-labelledby="bsTitle">
-    <div class="bs-left">
-      <div class="bs-lede">
-        <p class="bs-kicker"><svg class="bs-kicker-fish" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z"/></svg>A native terminal for the long way home</p>
-        <h1 class="bs-title" id="bsTitle">See you Space <em>Cowboy.</em></h1>
-        <p class="bs-dek">A live session on the Bebop</p>
-      </div>
-
-      <div class="bs-install" id="download">
-      <svg class="bs-fish" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z"/></svg>
-        <div class="bs-install-head">
-          <div class="bs-install-heading">
-            <span>Install</span>
-          </div>
-          <span class="bs-version">v0.0.0 <b>stable</b></span>
-        </div>
-        <!-- Downloads hidden until release.
+                <div class="bs-install" id="download">
+                    <svg
+                        class="bs-fish"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    >
+                        <path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z" />
+                    </svg>
+                    <div class="bs-install-head">
+                        <div class="bs-install-heading">
+                            <span>Get started</span>
+                        </div>
+                        <span class="bs-version">
+                            v0.1.0-alpha <b>source available</b>
+                        </span>
+                    </div>
+                    <!-- Downloads hidden until release.
         <div class="bs-tabs" role="tablist" aria-label="Platform">
           <button class="bs-tab" id="tab-macos" role="tab" aria-selected="true" aria-controls="panel-macos" tabindex="0" type="button">macOS</button>
           <button class="bs-tab" id="tab-linux" role="tab" aria-selected="false" aria-controls="panel-linux" tabindex="-1" type="button">Linux</button>
@@ -109,46 +172,112 @@ import Base from "../layouts/Base.astro";
           </div>
         </div>
         -->
-        <div class="bs-coming-soon">Coming soon</div>
-      </div>
-    </div>
+                    <a
+                        class="bs-dl-primary"
+                        href="https://github.com/pindash-io/jet.fish"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <span class="bs-dl-copy">
+                            <b>GitHub</b>
+                            <small>Browse the source</small>
+                        </span>
+                        <span class="bs-dl-arrow" aria-hidden="true">
+                            →
+                        </span>
+                    </a>
+                    <a
+                        class="bs-install-secondary"
+                        href="https://github.com/pindash-io/jet.fish#readme"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <b>Install</b>
+                        <small>preview — build from source</small>
+                    </a>
+                </div>
+            </div>
 
-    <div class="bs-right">
-      <div class="bs-instrument">
-      <div class="bs-view">
-        <div class="bs-view-head"><span>Viewport / outbound</span><span><b>Live</b> / 01</span></div>
-        <div class="bs-scene">
-          <div class="bb-space" aria-hidden="true">
-            <div class="bb-stage" id="bbStage" data-viewport="true" data-empty="true"></div>
-            <div class="bb-stars bb-stars--far"></div>
-            <div class="bb-stars bb-stars--near"></div>
-            <div class="bb-nebula"></div>
-          </div>
-          <div class="bb-scene-grid" aria-hidden="true"></div>
-          <div class="bs-staff" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="bs-staff-bar"></span></div>
-        </div>
-      </div>
+            <div class="bs-right">
+                <div class="bs-instrument">
+                    <div class="bs-view">
+                        <div class="bs-view-head">
+                            <span>Viewport / outbound</span>
+                            <span>
+                                <b>Live</b> / 01
+                            </span>
+                        </div>
+                        <div class="bs-scene">
+                            <div class="bb-space" aria-hidden="true">
+                                <div
+                                    class="bb-stage"
+                                    id="bbStage"
+                                    data-viewport="true"
+                                    data-empty="true"
+                                ></div>
+                                <div class="bb-stars bb-stars--far"></div>
+                                <div class="bb-stars bb-stars--near"></div>
+                                <div class="bb-nebula"></div>
+                            </div>
+                            <div class="bb-scene-grid" aria-hidden="true"></div>
+                            <div class="bs-staff" aria-hidden="true">
+                                <i></i>
+                                <i></i>
+                                <i></i>
+                                <i></i>
+                                <span class="bs-staff-bar"></span>
+                            </div>
+                        </div>
+                    </div>
 
-      <div class="bs-feed">
-        <div class="bs-feed-head"><span><b>TTY 01</b> / Demo</span></div>
-        <div class="bb-log vtty-host" id="vttyHost" role="log" aria-live="polite" aria-label="vtty terminal screen" tabindex="0"><span class="vtty-loading">booting vtty…</span></div>
-        <form class="bb-prompt" id="bbForm" autocomplete="off">
-          <label class="visually-hidden" for="bbInput">Type a command for the jet.fish Bebop console</label>
-          <span class="bb-user">jet@bebop</span>
-          <span class="bb-path">~</span>
-          <span class="bb-symbol" aria-hidden="true">❯</span>
-          <input class="bb-input" id="bbInput" name="command" type="text" inputmode="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="type a command">
-        </form>
-        <div class="bs-hint"><span>Clear to reset</span></div>
-      </div>
+                    <div class="bs-feed">
+                        <div class="bs-feed-head">
+                            <span>A live session on the Bebop.</span>
+                            <span>
+                                <b>TTY 01</b> / Demo
+                            </span>
+                        </div>
+                        <div
+                            class="bb-log vtty-host"
+                            id="vttyHost"
+                            role="log"
+                            aria-live="polite"
+                            aria-label="vtty terminal screen"
+                            tabindex="0"
+                        >
+                            <span class="vtty-loading">booting vtty…</span>
+                        </div>
+                        <form class="bb-prompt" id="bbForm" autocomplete="off">
+                            <label class="visually-hidden" for="bbInput">
+                                Type a command for the jet.fish Bebop console
+                            </label>
+                            <span class="bb-user">jet@bebop</span>
+                            <span class="bb-path">~</span>
+                            <span class="bb-symbol" aria-hidden="true">
+                                ❯
+                            </span>
+                            <input
+                                class="bb-input"
+                                id="bbInput"
+                                name="command"
+                                type="text"
+                                inputmode="text"
+                                enterkeyhint="go"
+                                spellcheck="false"
+                                autocapitalize="off"
+                                placeholder="type a command"
+                            />
+                        </form>
+                        <div class="bs-hint">
+                            <span>Clear to reset</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-      </div>
-    </div>
-  </section>
-
-  <footer class="bs-status">
-    <span>© 2026 jet.fish</span>
-    <span class="right">See you space cowboy</span>
-  </footer>
-</main>
+        <footer class="bs-status">
+            <span>© 2026 jet.fish · See you space cowboy...</span>
+        </footer>
+    </main>
 </Base>

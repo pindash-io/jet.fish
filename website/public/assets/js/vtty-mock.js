@@ -1,4 +1,8 @@
-(function () {
+import init, { Terminal } from "/assets/term/term.js?v=3";
+
+await init();
+
+(() => {
   "use strict";
 
   var host = document.getElementById("vttyHost");
@@ -6,200 +10,146 @@
   var input = document.getElementById("bbInput");
   if (!host || !form || !input) return;
 
-  var term = document.createElement("pre");
-  term.className = "term";
-  host.replaceChildren(term);
-
+  var term = new Terminal();
+  var gridCols = 0;
+  var gridRows = 0;
   var history = [];
-  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-  var esc = function (value) { return String(value).replace(/[&<>"]/g, function (ch) { return ESC[ch]; }); };
-  var span = function (cls, text) { return '<span class="' + cls + '">' + esc(text) + "</span>"; };
-  var cyan = function (text) { return span("cyan", text); };
-  var amber = function (text) { return span("amber", text); };
-  var muted = function (text) { return span("muted", text); };
-  var red = function (text) { return span("red", text); };
-  var bold = function (text) { return '<span class="bold">' + esc(text) + "</span>"; };
-  var randomInt = function (min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-  };
-  var spark = function (length) {
-    var chars = "▁▂▃▅▇█";
-    var out = "";
-    for (var i = 0; i < length; i += 1) out += chars[randomInt(0, chars.length - 1)];
-    return out;
-  };
-  var braille = function (length) {
-    var chars = "⢀⣀⣤⣶⣿";
-    var out = "";
-    for (var i = 0; i < length; i += 1) out += chars[randomInt(0, chars.length - 1)];
-    return out;
-  };
-  var meter = function (pct, width) {
-    var filled = Math.max(1, Math.min(width - 1, Math.round(width * pct / 100)));
-    return "━".repeat(filled - 1) + "╸" + "━".repeat(width - filled);
-  };
-  var cmd = function (text) { return span("cmd", text); };
-  var num = function (text) { return span("num", text); };
-  var label = function (text) { return span("label", text); };
-  var chart = function (tone, text) { return span("chart-" + tone, text); };
 
-  var prompt = function () {
-    return cyan("jet@bebop") + " " + muted("~") + " " + amber("❯");
+  var sgr = (code) => "\x1b[" + code + "m";
+  var RESET = sgr("0");
+  var BOLD = sgr("1");
+  var red = sgr("38;2;227;91;79");
+
+  var light = false;
+  var amber = sgr("38;2;156;131;95");
+  var cyan = sgr("38;2;119;231;255");
+  var muted = sgr("38;2;143;163;177");
+
+  var applyTheme = () => {
+    light = document.documentElement.dataset.theme === "light";
+    term.set_color_scheme(light ? 2 : 1);
+    amber = sgr("38;2;" + (light ? "122;100;69" : "156;131;95"));
+    cyan = sgr("38;2;" + (light ? "0;140;170" : "119;231;255"));
+    muted = sgr("38;2;" + (light ? "92;113;128" : "143;163;177"));
   };
 
-  var intro = function () {
-    return [
-      amber("SESSION") + " / 2071.04.03",
-      cyan("jet.fish") + " v0.0.0 / demo session"
+  applyTheme();
+
+  var feed = (text) => term.feed(text);
+  var render = () => {
+    host.innerHTML = term.render();
+  };
+
+  var prompt = () => cyan + "jet@bebop" + RESET + " " + muted + "~" + RESET + " " + amber + "❯" + RESET;
+
+  var intro = () => {
+    feed(amber + "SESSION" + RESET + " / 2071.04.03\n");
+    feed(cyan + "jet.fish" + RESET + " v0.1.0-alpha / demo session\n");
+    feed("\n");
+    var cmds = ["help", "stack", "features", "theme", "clear"];
+    feed(muted + "try " + RESET + cmds.map((c) => amber + c + RESET).join(muted + ", " + RESET) + "\n");
+  };
+
+  var help = () => {
+    var row = (key, description) => "  " + amber + BOLD + key.padEnd(11) + RESET + muted + description + RESET;
+    feed(row("stack", "pipeline tree (Protocol I/O -> Layout & Grid -> Rasterization)") + "\n");
+    feed(row("features", "what works today") + "\n");
+    feed(row("theme", "preview CIELAB-derived xterm-256 cube") + "\n");
+    feed(row("clear", "reset console") + "\n");
+  };
+
+  var stack = () => {
+    var items = [
+      ["Event & PTY", "Calloop + rustix", "PTY I/O, timers, wake throttling, termios, process control"],
+      ["Protocol I/O", "vtty + fearless_simd", "#![forbid(unsafe_code)], no_std by default, zero-alloc hot path"],
+      ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
+      ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
     ];
+    feed(cyan + "jet.fish" + RESET + "\n");
+    items.forEach((item, index) => {
+      var last = index === items.length - 1;
+      feed(muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(19) + RESET + cyan + item[1] + RESET + "\n");
+      feed(muted + (last ? "   └─ " : "│  └─ ") + RESET + muted + item[2] + RESET + "\n");
+    });
   };
 
-  var mock = function (command) {
-    var name = command.trim().toLowerCase().split(/\s+/)[0];
-    if (name === "help") {
-      var row = function (key, description) {
-        return "    " + cmd(key.padEnd(14)) + muted(description);
-      };
-      return [
-        bold("jet.fish"),
-        muted("A native terminal for the long way home"), "",
-        bold("Commands:"),
-        row("session", "Show session info"),
-        row("bounty", "Show the bounty board"),
-        row("logo", "Print the mark"),
-        row("power", "Show vtty + logo"),
-        row("whoami", "Print current user"),
-        row("monitor", "Monitor the Bebop"),
-        row("clear", "Clear the screen"),
-        row("help", "Print this help")
-      ];
-    }
-    if (name === "logo") {
-      return [
-        '<div class="term-logo-copy" data-term-logo></div>'
-      ];
-    }
-    if (name === "bounty" || name === "manifest") {
-      return [
-        bold("BOUNTY BOARD"), "",
-        amber("01") + "  the long way home       " + cyan("OPEN"),
-        amber("02") + "  a fish out of water     " + cyan("OPEN"),
-        amber("03") + "  signal from the edge    " + red("LOST")
-      ];
-    }
-    if (name === "session") {
-      var jsonLine = function (key, value, last) {
-        return "  " + muted('"') + cmd(key) + muted('"') +
-          muted(": ") + cyan('"' + value + '"') +
-          (last ? "" : muted(","));
-      };
-      return [
-        muted("{"),
-        jsonLine("session", "2071.04.03"),
-        jsonLine("vessel", "Bebop"),
-        jsonLine("mode", "demo"),
-        jsonLine("status", "open", true),
-        muted("}")
-      ];
-    }
-    if (name === "power") {
-      return [
-        '<div class="term-power"><a class="term-vtty-link" href="https://github.com/pindash-io/vtty" target="_blank" rel="noopener"><img class="term-vtty-logo" src="/assets/img/vtty-logo.svg" alt="vtty"></a></div><a class="term-link" href="https://github.com/pindash-io/vtty" target="_blank" rel="noopener">vtty</a> ' + muted("VT500 parser")
-      ];
-    }
-    if (name === "monitor") {
-      var authored = document.documentElement.getAttribute("data-monitor") === "authored";
-      var core = randomInt(38, 92);
-      var fuel = randomInt(24, 97);
-      var bounty = randomInt(1, 9);
-      var bountyFill = Math.round(17 * bounty / 10);
-      var bountyBar = "█".repeat(bountyFill) + "▉".repeat(17 - bountyFill);
-      var boxV = '<span class="muted box-v">│</span>';
-      var monitorRow = function (name, body, value, tone) {
-        var nameText = name.padEnd(9);
-        var bodyText = value ? body.padEnd(23) : body.padEnd(27);
-        var bodyHtml = chart(tone, bodyText);
-        if (value) {
-          return boxV + " " + label(nameText) + bodyHtml +
-            num(String(value).padStart(4)) + " " + boxV;
+  var features = () => {
+    var feature = (key, description) => "  " + amber + BOLD + "- " + key + RESET + muted + description + RESET;
+    feed(feature("VT/xterm:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
+    feed(feature("Images:", " Sixel, kitty graphics, iTerm2") + "\n");
+    feed(feature("Ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
+    feed(feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)") + "\n");
+    feed(feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube") + "\n");
+    feed(feature("Surfaces:", " windows, tabs, and splits on one wgpu context") + "\n");
+    feed(feature("Shell & OSC:", " OSC 133 markers, OSC 7 cwd, OSC 8/52, OSC 9/99/777") + "\n");
+    feed(feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting") + "\n");
+  };
+
+  var theme = () => {
+    feed(muted + "base16 anchors" + RESET + " " + cyan + "->" + RESET + " " + muted + "CIELAB interpolation" + RESET + " " + cyan + "->" + RESET + " " + muted + "6x6x6 xterm-256 cube" + RESET + "\n");
+    var out = "";
+    for (var r = 0; r < 6; r += 1) {
+      for (var g = 0; g < 6; g += 1) {
+        for (var b = 0; b < 6; b += 1) {
+          out += sgr("38;5;" + (16 + r * 36 + g * 6 + b)) + "█";
         }
-        return boxV + " " + label(nameText) + bodyHtml + " " + boxV;
-      };
-      var header = muted("╭─ ") + label("BEBOP") +
-        muted(authored ? " ───────── " : " ───────────────── ") +
-        num("2071.04.03") +
-        (authored ? muted(" / ") + num("087.4") : "") +
-        muted(" ─╮");
-      var lines = [
-        header,
-        monitorRow("core", spark(20), core + "%", "core"),
-        monitorRow("fuel", meter(fuel, 18), fuel + "%", "fuel"),
-        monitorRow("signal", braille(13), "", "signal"),
-        monitorRow("load", spark(17), "", "load"),
-        monitorRow("bounty", bountyBar, String(bounty).padStart(2, "0"), "bounty"),
-        muted("╰──────────────────────────────────────╯")
-      ];
-      return ['<div class="term-monitor">' + lines.join("\n") + "</div>"];
+      }
+      out += RESET + "\n";
     }
-    if (name === "whoami") return ["jet"];
-    if (name === "clear") return ["__clear__"];
-    if (!name) return [];
-    return [red("command not found:") + " " + esc(command)];
+    feed(out);
   };
 
-  var render = function () {
-    var lines = intro();
-    if (!history.length) {
-      lines.push(
-        "",
-        muted("try ") + cmd("help") + muted(", ") + cmd("monitor") + muted(", or ") + cmd("logo")
-      );
+  var run = (command) => {
+    var name = command.trim().toLowerCase().split(/\s+/)[0];
+    switch (name) {
+      case "help": help(); break;
+      case "stack": stack(); break;
+      case "features": features(); break;
+      case "theme": theme(); break;
+      case "clear": term.clear(); intro(); break;
+      case "": break;
+      default: feed(red + "command not found: " + RESET + command + "\n");
     }
-    history.forEach(function (entry) { lines = lines.concat(entry); });
-    term.innerHTML = lines.join("\n");
-    var slot = term.querySelector("[data-term-logo]");
-    var marks = document.querySelectorAll(".bs-brand .bs-mark");
-    if (slot && marks.length) {
-      marks.forEach(function (mark) { slot.appendChild(mark.cloneNode(true)); });
-    }
-    host.scrollTop = host.scrollHeight;
   };
 
-  var push = function (command) {
-    if (command === "__clear__") {
-      history.length = 0;
-      render();
-      return;
-    }
-    var result = mock(command);
-    if (result[0] === "__clear__") {
-      history.length = 0;
-      render();
-      return;
-    }
-    history.push([prompt() + " " + cmd(command)].concat(result));
-    render();
+  var runCommand = (command) => {
+    feed(prompt() + " " + amber + command + RESET + "\n");
+    run(command);
   };
 
-  var measure = function () {
+  var cellSize = () => {
     var probe = document.createElement("span");
     probe.className = "vtty-probe";
-    probe.textContent = "0";
+    probe.textContent = "0000000000";
     host.appendChild(probe);
     var rect = probe.getBoundingClientRect();
     host.removeChild(probe);
-    document.documentElement.style.setProperty("--vtty-cell-w", (rect.width || 8.4) + "px");
-    document.documentElement.style.setProperty("--vtty-cell-h", (rect.height || 16.8) + "px");
+    var w = (rect.width || 84) / 10;
+    var h = rect.height || 16.8;
+    document.documentElement.style.setProperty("--vtty-cell-w", w + "px");
+    document.documentElement.style.setProperty("--vtty-cell-h", h + "px");
+    return { w: w, h: h };
   };
 
-  /* font-display: swap means the first measure can land on the fallback.
-     Re-measure once the webfonts settle so the grid matches the visible face. */
+  var fit = () => {
+    var cell = cellSize();
+    var style = getComputedStyle(host);
+    var pw = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    var cols = Math.max(1, Math.floor((host.clientWidth - pw) / cell.w));
+    var ph = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    var rows = Math.max(1, Math.floor((host.clientHeight - ph) / cell.h));
+    if (cols === gridCols && rows === gridRows) return;
+    gridCols = cols;
+    gridRows = rows;
+    term.resize(cols, rows);
+  };
+
   if (document.fonts && document.fonts.ready) {
     var metricsSynced = false;
-    var syncMetrics = function () {
+    var syncMetrics = () => {
       if (metricsSynced) return;
       metricsSynced = true;
-      measure();
+      fit();
       render();
     };
     document.fonts.ready.then(syncMetrics);
@@ -208,23 +158,53 @@
     }
   }
 
-  form.addEventListener("submit", function (event) {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     var command = input.value.trim();
     input.value = "";
-    push(command || "");
+    runCommand(command);
+    history.push(command);
+    render();
+    host.scrollTop = host.scrollHeight;
     input.focus();
   });
 
-  host.addEventListener("click", function () { input.focus(); });
+  host.addEventListener("click", () => input.focus());
 
-  window.addEventListener("jetfish:download", function (event) {
-    history.push([amber("download") + " " + esc(event.detail || "") + " / demo"]);
+  window.addEventListener("jetfish:download", (event) => {
+    var atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 8;
+    feed(amber + "download" + RESET + " " + (event.detail || "") + " / demo\n");
     render();
+    if (atBottom) {
+      host.scrollTop = host.scrollHeight;
+    }
   });
 
-  window.addEventListener("jetfish:theme", function () { render(); });
+  window.addEventListener("jetfish:theme", () => {
+    applyTheme();
+    term.clear();
+    intro();
+    history.forEach((command) => runCommand(command));
+    render();
+    host.scrollTop = host.scrollHeight;
+  });
 
+  var refitScheduled = false;
+  var refit = () => {
+    if (refitScheduled) return;
+    refitScheduled = true;
+    requestAnimationFrame(() => {
+      refitScheduled = false;
+      fit();
+      render();
+    });
+  };
+  window.addEventListener("resize", refit);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(refit).observe(host);
+  }
+
+  fit();
+  intro();
   render();
-  measure();
 })();

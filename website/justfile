@@ -1,0 +1,48 @@
+# jet.fish website tasks.
+
+set shell := ["bash", "-c"]
+
+npm := env("NPM", "npm")
+wasm_pack := env("WASM_PACK", "wasm-pack")
+# wasm-pack resolves `--out-dir` relative to the crate, so use an absolute path.
+term_out := join(justfile_directory(), "public/assets/term")
+
+# Install dependencies.
+install:
+    {{npm}} install
+
+# Install dependencies from the lockfile (CI).
+ci-install:
+    {{npm}} ci
+
+# Build the wasm terminal demo.
+term:
+    {{wasm_pack}} build term --target web --out-dir "{{term_out}}"
+
+# Build the static site (requires `term`). Extra args go to astro,
+# e.g. `just build --site https://… --base /`.
+build *args: term
+    {{npm}} run build -- {{args}}
+
+# Run the dev server (builds the wasm terminal first).
+dev: term
+    {{npm}} run dev
+
+# Preview the built site (rebuilds first).
+preview: build
+    {{npm}} run preview
+
+# Remove build artifacts.
+clean:
+    rm -rf dist .astro term/pkg public/assets/term
+
+# Verify the build artifacts exist.
+verify:
+    test -f public/assets/term/term.js
+    test -f public/assets/term/term_bg.wasm
+    test -f dist/assets/term/term.js
+    test -f dist/assets/term/term_bg.wasm
+    test -f dist/index.html
+
+# Install, build, and verify (CI). Usage: `just ci SITE BASE`.
+ci site base: ci-install (build "--site" site "--base" base) verify
