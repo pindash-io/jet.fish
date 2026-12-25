@@ -1,8 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Box-filter image resizing in simd, for the host's fixed-size texture
-//! uploads.
+//! Dependency-light `RGBA` resize, the `simple` feature. A premultiplied box
+//! downscale with simd.
 
 use alloc::sync::Arc;
 
@@ -21,7 +21,7 @@ pub fn scale_down_rgba(
     max_w: u32,
     max_h: u32,
 ) -> Option<(Arc<[u8]>, u32, u32)> {
-    let (w, h, nw, nh) = crate::decode::scale_fit(width, height, max_w, max_h)?;
+    let (w, h, nw, nh) = crate::utils::scale_fit(width, height, max_w, max_h)?;
     let mut out = vec![0_u8; (nw * nh * 4) as usize];
     dispatch!(Scanner::DEFAULT.level, simd => scale_simd(simd, pixels, w, h, nw, nh, &mut out));
     Some((Arc::from(out), nw, nh))

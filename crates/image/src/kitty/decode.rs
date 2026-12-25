@@ -56,7 +56,7 @@ pub fn decode_kitty_raw(
             }
             let mut rgb = data.to_vec();
             rgb.resize(want_rgb, 0);
-            let rgba = crate::rgb_to_rgba(&rgb, w, h)?;
+            let rgba = rgb_to_rgba(&rgb, w, h)?;
             (w, h, rgba)
         }
         32 => {
@@ -68,16 +68,36 @@ pub fn decode_kitty_raw(
             out.resize(want, 0);
             (w, h, out)
         }
-        100 => crate::decode_image(data)?,
+        100 => crate::decode::decode_image(data)?,
         _ => return None,
     };
     Some(decoded)
 }
 
+/// Expands raw `RGB`, 3 bytes per pixel, into `RGBA`, 4 bytes per pixel,
+/// alpha 255.
+fn rgb_to_rgba(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
+    cfg_select! {
+        feature = "format" => {
+            let img = image::RgbImage::from_raw(width.max(1), height.max(1), rgb.to_vec())?;
+            Some(image::DynamicImage::ImageRgb8(img).into_rgba8().into_raw())
+        }
+        feature = "std" => {
+            let px = (width as usize).checked_mul(height as usize)?;
+            let mut rgba = vec![0_u8; px * 4];
+            crate::decode::expand_rgb_to_rgba(rgb, &mut rgba);
+            Some(rgba)
+        }
+        _ => {
+            let _ = (rgb, width, height);
+            None
+        }
+    }
+}
+
 /// Decodes a kitty image by file path.
 ///
 /// Payload is the base64-encoded path.
-#[cfg(feature = "std")]
 #[must_use]
 pub fn decode_kitty_file(
     data: &[u8],

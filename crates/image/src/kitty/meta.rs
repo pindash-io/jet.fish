@@ -8,9 +8,7 @@ use alloc::vec::Vec;
 use compact_str::CompactString;
 use glam::UVec2;
 
-#[cfg(feature = "std")]
-use super::decode::decode_kitty_file;
-use super::decode::decode_kitty_rgba;
+use super::decode::{decode_kitty_file, decode_kitty_rgba};
 
 /// A parsed kitty graphics control header, `DCS q` / `APC _G`.
 ///
@@ -150,7 +148,6 @@ impl KittyMeta {
                 self.size.y,
                 self.compression == 'z',
             ),
-            #[cfg(feature = "std")]
             'f' | 't' => decode_kitty_file(base64, self.format, self.size.x, self.size.y),
             _ => None,
         }

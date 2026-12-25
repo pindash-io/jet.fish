@@ -15,14 +15,24 @@ all-features = true
 [features]
 default = ["std", "kitty", "iterm2", "sixel", "simple"]
 std = []
-kitty = ["dep:bases", "dep:hashbrown", "dep:miniz_oxide", "dep:vtty"]
-iterm2 = ["dep:bases"]
+format = ["std", "dep:image"]
+kitty = [
+    "std",
+    "dep:bases",
+    "dep:hashbrown",
+    "dep:miniz_oxide",
+    "dep:vtty",
+    "dep:png",
+    "dep:vtty_simd",
+    "vtty_simd/simd",
+]
+iterm2 = ["std", "dep:bases", "dep:png", "dep:vtty_simd", "vtty_simd/simd"]
 sixel = ["dep:vtty_simd", "dep:color", "vtty_simd/simd"]
-simple = ["std", "dep:png", "dep:vtty_simd", "vtty_simd/simd"]
-png = ["std", "dep:image", "image/png"]
-jpeg = ["std", "dep:image", "image/jpeg"]
-gif = ["std", "dep:image", "image/gif"]
-webp = ["std", "dep:image", "image/webp"]
+simple = ["std", "dep:vtty_simd", "vtty_simd/simd"]
+png = ["format", "image/png"]
+jpeg = ["format", "image/jpeg"]
+gif = ["format", "image/gif"]
+webp = ["format", "image/webp"]
 
 [dependencies]
 vtty = { workspace = true, default-features = false, optional = true }

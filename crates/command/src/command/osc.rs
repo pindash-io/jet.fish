@@ -155,7 +155,7 @@ impl Osc<'_> {
             // `OSC 777`, urxvt `notify`, desktop notifications.
             b"777" => OscCommand::Notification(Notification::parse_osc777(body)?).into(),
             #[cfg(feature = "iterm2")]
-            b"1337" => Command::Iterm2Image(jetfish_image::parse_iterm2(body)?),
+            b"1337" => Command::Iterm2Image(jetfish_image::iterm2::parse(body)?),
             code if let Some(color) = OscColor::parse(code) => match color {
                 OscColor::SetDefault(target) => match *body.first()? {
                     b"?" => Query::DefaultColor(target).into(),

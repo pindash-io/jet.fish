@@ -4,6 +4,7 @@
 //! Sixel payload decoding to an `RGBA` pixel buffer.
 
 use alloc::vec;
+use alloc::vec::Vec;
 
 use color::{Hsl, OpaqueColor, Srgb};
 use vtty_simd::fearless_simd::prelude::*;

@@ -8,29 +8,32 @@
 //!
 //! # Features
 //!
-//! - `kitty`, default, the kitty graphics protocol, `DCS q` / `APC _G`.
-//! - `iterm2`, default, iTerm2 inline images, `OSC 1337;File=...`.
+//! - `kitty`, default, the kitty graphics protocol, `DCS q` / `APC _G`,
+//!   implies `std` and the lightweight `PNG` decoder.
+//! - `iterm2`, default, iTerm2 inline images, `OSC 1337;File=...`, implies
+//!   `std` and the lightweight `PNG` decoder.
 //! - `sixel`, default, DEC sixel graphics, `DCS q`.
-//! - `simple`, default, a lightweight `PNG` decoder plus a SIMD box resize
-//!   implies `std`.
-//! - `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate
-//!   each implies `std`.
-//! - `std`, default, the standard library, required by `simple`, the format
-//!   features, and `decode_kitty_file`.
+//! - `simple`, default, a SIMD box resize, implies `std`.
+//! - `png`/`jpeg`/`gif`/`webp`: format decoders through the `image` crate,
+//!   each implies `std` and the `format` meta-feature.
+//! - `format`, the `image`-crate format backend, implied by
+//!   `png`/`jpeg`/`gif`/`webp`.
+//! - `std`, default, the standard library, required by `simple`, `kitty`,
+//!   `iterm2`, and the format features.
 //!
-//! The `kitty` and `iterm2` protocols decode through a decode backend
-//! (`simple` or one of the `png`/`jpeg`/`gif`/`webp` features); without one
-//! they still parse, but decode to `None`.
+//! The `kitty` and `iterm2` protocols decode `PNG` through the lightweight
+//! `png`-crate decoder, or the `image`-crate format backend when a
+//! `png`/`jpeg`/`gif`/`webp` feature is enabled.
 //!
 //! # Examples
 //!
 //! Parse an iTerm2 inline image:
 //!
 //! ```
-//! use jetfish_image::parse_iterm2;
+//! use jetfish_image::iterm2::parse;
 //!
 //! let body: [&[u8]; 1] = [b"File=inline=1:AAAA"];
-//! let img = parse_iterm2(&body).unwrap();
+//! let img = parse(&body).unwrap();
 //! assert_eq!(img.bytes, vec![0, 0, 0]);
 //! ```
 
@@ -53,56 +56,31 @@
 extern crate alloc;
 
 #[cfg(feature = "iterm2")]
-mod iterm2;
-#[cfg(feature = "kitty")]
-mod kitty;
-mod parser;
-#[cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))]
-mod resize;
-#[cfg(feature = "simple")]
-mod simple;
-#[cfg(feature = "sixel")]
-mod sixel;
-
-mod decode;
-pub use decode::MAX_IMAGE_PAYLOAD;
-#[cfg(any(feature = "kitty", feature = "iterm2"))]
-pub(crate) use decode::decode_image;
-#[cfg(feature = "kitty")]
-pub(crate) use decode::rgb_to_rgba;
-#[cfg(feature = "iterm2")]
 #[cfg_attr(docsrs, doc(cfg(feature = "iterm2")))]
-pub use iterm2::{Iterm2Image, Resize, parse_iterm2, place_iterm2};
-#[cfg(all(feature = "std", feature = "kitty"))]
-#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "kitty"))))]
-pub use kitty::decode_kitty_file;
+pub mod iterm2;
 #[cfg(feature = "kitty")]
 #[cfg_attr(docsrs, doc(cfg(feature = "kitty")))]
-pub use kitty::{
-    KittyImage, KittyMeta, KittyParser, decode_kitty_raw, decode_kitty_rgba, place_kitty,
-};
+pub mod kitty;
+#[cfg(feature = "format")]
+#[cfg_attr(docsrs, doc(cfg(feature = "format")))]
+pub mod resize;
+#[cfg(feature = "simple")]
+#[cfg_attr(docsrs, doc(cfg(feature = "simple")))]
+pub mod simple;
+#[cfg(feature = "sixel")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sixel")))]
+pub mod sixel;
+
+mod parser;
+#[cfg(any(feature = "simple", feature = "format"))]
+mod utils;
+
+/// The maximum kitty-graphics/Sixel payload, 64 MiB.
+pub const MAX_IMAGE_PAYLOAD: usize = 64 * 1024 * 1024;
+
+#[cfg(any(feature = "kitty", feature = "iterm2"))]
+mod decode;
 pub use parser::{
     Image, ImageCtx, ImageKind, ImageParser, ImageParsers, ParseOutcome, ParsedImage,
     VirtualPlacement,
 };
-#[cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))]
-#[cfg_attr(
-    docsrs,
-    doc(cfg(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp")))
-)]
-pub use resize::scale_down_rgba;
-#[cfg(all(
-    feature = "simple",
-    not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))
-))]
-#[cfg_attr(
-    docsrs,
-    doc(cfg(all(
-        feature = "simple",
-        not(any(feature = "png", feature = "jpeg", feature = "gif", feature = "webp"))
-    )))
-)]
-pub use simple::scale_down_rgba;
-#[cfg(feature = "sixel")]
-#[cfg_attr(docsrs, doc(cfg(feature = "sixel")))]
-pub use sixel::{SixelImage, SixelParser, decode_sixel};

@@ -111,7 +111,7 @@ pub fn upload_images(
         if y >= max_h {
             break;
         }
-        let (pixels, w, h) = match jetfish_image::scale_down_rgba(
+        let (pixels, w, h) = match jetfish_image::simple::scale_down_rgba(
             &img.pixels,
             img.width,
             img.height,
