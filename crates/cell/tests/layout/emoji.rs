@@ -78,10 +78,17 @@ fn lone_skin_tone_centers_and_text_follows() {
         y_left >= swatch_right - 1.0,
         "y must not overlap the 🏻 (swatch right={swatch_right}, y={y_left})"
     );
-    // The swatch is the color bitmap, not the outline fallback.
+    // The swatch is a color glyph (COLR on Linux, sbix/bitmap on macOS),
+    // not the outline fallback.
     let swatch_kind =
         glyphs.iter().filter_map(|p| p.glyph()).find(|g| g.cell_col == 1).map(|g| g.kind);
-    assert_eq!(swatch_kind, Some(jetfish_primitive::GlyphKind::Bitmap), "🏻 is the color bitmap");
+    assert!(
+        matches!(
+            swatch_kind,
+            Some(jetfish_primitive::GlyphKind::Colr | jetfish_primitive::GlyphKind::Bitmap)
+        ),
+        "🏻 is the color bitmap"
+    );
 }
 
 /// Same centering through the alt-screen path.
@@ -168,7 +175,7 @@ fn backspace_after_red_reecho_keeps_remaining_emoji() {
     let emoji: Vec<_> = glyphs
         .iter()
         .filter_map(|p| p.glyph())
-        .filter(|g| g.kind == jetfish_primitive::GlyphKind::Bitmap)
+        .filter(|g| !g.is_outline())
         .map(|g| (g.cell_col as usize, g.size.x))
         .collect();
     assert_eq!(emoji.len(), 3, "three emoji must remain, got {emoji:?}");
@@ -293,7 +300,7 @@ fn skin_tone_emoji_centers_and_paren_follows() {
     let emoji = glyphs
         .iter()
         .filter_map(|p| p.glyph())
-        .find(|g| g.kind == jetfish_primitive::GlyphKind::Bitmap)
+        .find(|g| !g.is_outline())
         .expect("☝🏻 is the color bitmap");
     assert_eq!(emoji.cell_col, 0, "☝🏻 at cell 0");
     assert_eq!(emoji.cells, 2, "☝🏻 spans 2 cells");
