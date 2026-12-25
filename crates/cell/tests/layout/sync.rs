@@ -560,6 +560,8 @@ fn main_screen_sync_draw_bumps_immediately() {
     draw.extend(std::iter::repeat_n(b'X', 100));
     draw.extend(b"\x1b[?2026l");
     tx.send(draw).unwrap();
+    // Pin the gap so the burst classifies as streaming, not a quiet-gap echo.
+    ct.0.last_data = std::time::Instant::now();
     let _ = ct.poll().unwrap();
     assert_eq!(ct.layout_generation(), 1, "the large sync draw must bump immediately");
 }
