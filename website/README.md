@@ -1,8 +1,8 @@
 # jet.fish
 
-A native terminal for the long way home
+A GPU-accelerated terminal emulator
 
-**See you Space Cowboy.**
+**The terminal for the long way home.**
 
 A live session on the Bebop
 

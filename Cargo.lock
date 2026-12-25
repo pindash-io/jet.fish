@@ -3643,6 +3643,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "term"
+version = "0.1.0"
+dependencies = [
+ "vtty",
+ "vtty_screen",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "termcolor"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4049,6 +4058,16 @@ dependencies = [
  "compact_str",
  "const-hex",
  "smallvec 2.0.0",
+]
+
+[[package]]
+name = "vtty_screen"
+version = "0.3.0"
+source = "git+https://github.com/pindash-io/vtty.git#19bc48f76c1fec241cdd05cbe145394d01935cfc"
+dependencies = [
+ "bitflags",
+ "vtty_core",
+ "vtty_width",
 ]
 
 [[package]]

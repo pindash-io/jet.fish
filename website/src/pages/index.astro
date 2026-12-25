@@ -20,17 +20,17 @@ import Base from "../layouts/Base.astro";
     <div class="bs-left">
       <div class="bs-lede">
         <p class="bs-kicker"><svg class="bs-kicker-fish" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z"/></svg>A native terminal for the long way home</p>
-        <h1 class="bs-title" id="bsTitle">See you Space <em>Cowboy.</em></h1>
-        <p class="bs-dek">A live session on the Bebop</p>
+        <h1 class="bs-title" id="bsTitle">See you space <em>cowboy...</em></h1>
+        <p class="bs-dek">GPU-accelerated terminal emulator in Rust and wgpu · Apache-2.0 / MIT</p>
       </div>
 
       <div class="bs-install" id="download">
       <svg class="bs-fish" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 9h2v6h-2zm-2-2h2v2h-2zm0 8h2v2h-2zm-6 2h6v2h-6zm0-12h6v2h-6zM2 7h2v10H2zm2 2h2v2H4zm0 4h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm0 4h2v2H8zm2 2h2v2h-2zm0-8h2v2h-2zm5 3h2v2h-2z"/></svg>
         <div class="bs-install-head">
           <div class="bs-install-heading">
-            <span>Install</span>
+            <span>Get started</span>
           </div>
-          <span class="bs-version">v0.0.0 <b>stable</b></span>
+          <span class="bs-version">v0.1.0-alpha <b>source available</b></span>
         </div>
         <!-- Downloads hidden until release.
         <div class="bs-tabs" role="tablist" aria-label="Platform">
@@ -109,7 +109,13 @@ import Base from "../layouts/Base.astro";
           </div>
         </div>
         -->
-        <div class="bs-coming-soon">Coming soon</div>
+        <a class="bs-dl-primary" href="https://github.com/pindash-io/jet.fish" target="_blank" rel="noopener noreferrer">
+          <span class="bs-dl-copy"><b>GitHub</b><small>Browse the source</small></span>
+          <span class="bs-dl-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="bs-install-secondary" href="https://github.com/pindash-io/jet.fish#readme" target="_blank" rel="noopener noreferrer">
+          <b>Install</b><small>preview — build from source</small>
+        </a>
       </div>
     </div>
 
@@ -147,8 +153,7 @@ import Base from "../layouts/Base.astro";
   </section>
 
   <footer class="bs-status">
-    <span>© 2026 jet.fish</span>
-    <span class="right">See you space cowboy</span>
+    <span>© 2026 jet.fish · See you space cowboy...</span>
   </footer>
 </main>
 </Base>

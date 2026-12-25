@@ -16,6 +16,7 @@ const ROWS: u32 = 24;
 
 /// A parser + terminal screen, exposed to JavaScript.
 #[wasm_bindgen]
+#[derive(Debug)]
 pub struct Terminal {
     parser: Parser,
     screen: Screen,
@@ -25,11 +26,8 @@ pub struct Terminal {
 impl Terminal {
     /// Create an empty 80×24 terminal.
     #[wasm_bindgen(constructor)]
-    pub fn new() -> Terminal {
-        Terminal {
-            parser: Parser::with_simd(),
-            screen: Screen::new(COLS, ROWS),
-        }
+    pub fn new() -> Self {
+        Self { parser: Parser::new(), screen: Screen::new(COLS, ROWS) }
     }
 
     /// Feed a UTF-8 string, which may contain ANSI/VT escape sequences.
@@ -45,7 +43,7 @@ impl Terminal {
 
     /// Reset to a blank screen, keeping the current size and theme.
     pub fn clear(&mut self) {
-        self.parser = Parser::with_simd();
+        self.parser = Parser::new();
         self.screen.reset();
     }
 

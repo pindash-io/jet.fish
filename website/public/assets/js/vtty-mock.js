@@ -19,29 +19,7 @@
   var muted = function (text) { return span("muted", text); };
   var red = function (text) { return span("red", text); };
   var bold = function (text) { return '<span class="bold">' + esc(text) + "</span>"; };
-  var randomInt = function (min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-  };
-  var spark = function (length) {
-    var chars = "▁▂▃▅▇█";
-    var out = "";
-    for (var i = 0; i < length; i += 1) out += chars[randomInt(0, chars.length - 1)];
-    return out;
-  };
-  var braille = function (length) {
-    var chars = "⢀⣀⣤⣶⣿";
-    var out = "";
-    for (var i = 0; i < length; i += 1) out += chars[randomInt(0, chars.length - 1)];
-    return out;
-  };
-  var meter = function (pct, width) {
-    var filled = Math.max(1, Math.min(width - 1, Math.round(width * pct / 100)));
-    return "━".repeat(filled - 1) + "╸" + "━".repeat(width - filled);
-  };
   var cmd = function (text) { return span("cmd", text); };
-  var num = function (text) { return span("num", text); };
-  var label = function (text) { return span("label", text); };
-  var chart = function (tone, text) { return span("chart-" + tone, text); };
 
   var prompt = function () {
     return cyan("jet@bebop") + " " + muted("~") + " " + amber("❯");
@@ -50,98 +28,75 @@
   var intro = function () {
     return [
       amber("SESSION") + " / 2071.04.03",
-      cyan("jet.fish") + " v0.0.0 / demo session"
+      cyan("jet.fish") + " v0.1.0-alpha / demo session"
     ];
+  };
+
+  // The xterm-256 color cube, colors 16..231, as a 6x6x6 swatch grid.
+  var cube = function () {
+    var levels = [0, 95, 135, 175, 215, 255];
+    var rows = [];
+    for (var r = 0; r < 6; r += 1) {
+      var cells = [];
+      for (var g = 0; g < 6; g += 1) {
+        for (var b = 0; b < 6; b += 1) {
+          cells.push('<i style="background:rgb(' + levels[r] + ',' + levels[g] + ',' + levels[b] + ')"></i>');
+        }
+      }
+      rows.push('<div class="cube-row">' + cells.join("") + "</div>");
+    }
+    return '<div class="term-cube">' + rows.join("") + "</div>";
   };
 
   var mock = function (command) {
     var name = command.trim().toLowerCase().split(/\s+/)[0];
     if (name === "help") {
       var row = function (key, description) {
-        return "    " + cmd(key.padEnd(14)) + muted(description);
+        return "  " + cmd(key.padEnd(11)) + muted(description);
       };
       return [
-        bold("jet.fish"),
-        muted("A native terminal for the long way home"), "",
-        bold("Commands:"),
-        row("session", "Show session info"),
-        row("bounty", "Show the bounty board"),
-        row("logo", "Print the mark"),
-        row("power", "Show vtty + logo"),
-        row("whoami", "Print current user"),
-        row("monitor", "Monitor the Bebop"),
-        row("clear", "Clear the screen"),
-        row("help", "Print this help")
+        row("stack", "pipeline tree (Protocol I/O -> Layout & Grid -> Rasterization)"),
+        row("features", "what works today"),
+        row("theme", "preview CIELAB-derived xterm-256 cube"),
+        row("clear", "reset console")
       ];
     }
-    if (name === "logo") {
-      return [
-        '<div class="term-logo-copy" data-term-logo></div>'
+    if (name === "stack") {
+      var items = [
+        ["Event & PTY", "Calloop + rustix", "PTY I/O, timers, wake throttling, termios, process control"],
+        ["Protocol I/O", "vtty + fearless_simd", "#![forbid(unsafe_code)], no_std by default, zero-alloc hot path"],
+        ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
+        ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
       ];
+      var lines = [cyan("jet.fish")];
+      items.forEach(function (item, index) {
+        var last = index === items.length - 1;
+        lines.push(muted(last ? "└─ " : "├─ ") + bold(item[0].padEnd(19)) + cyan(item[1]));
+        lines.push(muted(last ? "   └─ " : "│  └─ ") + muted(item[2]));
+      });
+      return lines;
     }
-    if (name === "bounty" || name === "manifest") {
-      return [
-        bold("BOUNTY BOARD"), "",
-        amber("01") + "  the long way home       " + cyan("OPEN"),
-        amber("02") + "  a fish out of water     " + cyan("OPEN"),
-        amber("03") + "  signal from the edge    " + red("LOST")
-      ];
-    }
-    if (name === "session") {
-      var jsonLine = function (key, value, last) {
-        return "  " + muted('"') + cmd(key) + muted('"') +
-          muted(": ") + cyan('"' + value + '"') +
-          (last ? "" : muted(","));
+    if (name === "features") {
+      var feature = function (key, description) {
+        return "  " + cmd("- " + key) + muted(description);
       };
       return [
-        muted("{"),
-        jsonLine("session", "2071.04.03"),
-        jsonLine("vessel", "Bebop"),
-        jsonLine("mode", "demo"),
-        jsonLine("status", "open", true),
-        muted("}")
+        feature("VT/xterm:", " scroll regions, margins, alt screen, DEC 2026 synchronized output"),
+        feature("Images:", " Sixel, kitty graphics, iTerm2"),
+        feature("Ligatures:", " liga/calt, split at selection and SGR boundaries"),
+        feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)"),
+        feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube"),
+        feature("Surfaces:", " windows, tabs, and splits on one wgpu context"),
+        feature("Shell & OSC:", " OSC 133 markers, OSC 7 cwd, OSC 8/52, OSC 9/99/777"),
+        feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting")
       ];
     }
-    if (name === "power") {
+    if (name === "theme") {
       return [
-        '<div class="term-power"><a class="term-vtty-link" href="https://github.com/pindash-io/vtty" target="_blank" rel="noopener"><img class="term-vtty-logo" src="/assets/img/vtty-logo.svg" alt="vtty"></a></div><a class="term-link" href="https://github.com/pindash-io/vtty" target="_blank" rel="noopener">vtty</a> ' + muted("VT500 parser")
+        muted("base16 anchors") + " " + cyan("->") + " " + muted("CIELAB interpolation") + " " + cyan("->") + " " + muted("6x6x6 xterm-256 cube"),
+        cube()
       ];
     }
-    if (name === "monitor") {
-      var authored = document.documentElement.getAttribute("data-monitor") === "authored";
-      var core = randomInt(38, 92);
-      var fuel = randomInt(24, 97);
-      var bounty = randomInt(1, 9);
-      var bountyFill = Math.round(17 * bounty / 10);
-      var bountyBar = "█".repeat(bountyFill) + "▉".repeat(17 - bountyFill);
-      var boxV = '<span class="muted box-v">│</span>';
-      var monitorRow = function (name, body, value, tone) {
-        var nameText = name.padEnd(9);
-        var bodyText = value ? body.padEnd(23) : body.padEnd(27);
-        var bodyHtml = chart(tone, bodyText);
-        if (value) {
-          return boxV + " " + label(nameText) + bodyHtml +
-            num(String(value).padStart(4)) + " " + boxV;
-        }
-        return boxV + " " + label(nameText) + bodyHtml + " " + boxV;
-      };
-      var header = muted("╭─ ") + label("BEBOP") +
-        muted(authored ? " ───────── " : " ───────────────── ") +
-        num("2071.04.03") +
-        (authored ? muted(" / ") + num("087.4") : "") +
-        muted(" ─╮");
-      var lines = [
-        header,
-        monitorRow("core", spark(20), core + "%", "core"),
-        monitorRow("fuel", meter(fuel, 18), fuel + "%", "fuel"),
-        monitorRow("signal", braille(13), "", "signal"),
-        monitorRow("load", spark(17), "", "load"),
-        monitorRow("bounty", bountyBar, String(bounty).padStart(2, "0"), "bounty"),
-        muted("╰──────────────────────────────────────╯")
-      ];
-      return ['<div class="term-monitor">' + lines.join("\n") + "</div>"];
-    }
-    if (name === "whoami") return ["jet"];
     if (name === "clear") return ["__clear__"];
     if (!name) return [];
     return [red("command not found:") + " " + esc(command)];
@@ -152,16 +107,11 @@
     if (!history.length) {
       lines.push(
         "",
-        muted("try ") + cmd("help") + muted(", ") + cmd("monitor") + muted(", or ") + cmd("logo")
+        muted("try ") + cmd("help") + muted(", ") + cmd("stack") + muted(", or ") + cmd("theme")
       );
     }
     history.forEach(function (entry) { lines = lines.concat(entry); });
     term.innerHTML = lines.join("\n");
-    var slot = term.querySelector("[data-term-logo]");
-    var marks = document.querySelectorAll(".bs-brand .bs-mark");
-    if (slot && marks.length) {
-      marks.forEach(function (mark) { slot.appendChild(mark.cloneNode(true)); });
-    }
     host.scrollTop = host.scrollHeight;
   };
 

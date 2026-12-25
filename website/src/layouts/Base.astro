@@ -2,8 +2,8 @@
 import "../styles/bebop.css";
 import "../styles/bebop-light.css";
 import "../styles/bebop-link.css";
-const title = "jet.fish — a native terminal for the long way home";
-const description = "A native terminal for the long way home. A live session on the Bebop.";
+const title = "jet.fish — A native terminal for the long way home";
+const description = "A native terminal for the long way home. See you space cowboy... GPU-accelerated terminal emulator in Rust and wgpu.";
 ---
 <!doctype html>
 <html lang="en" data-light-chart="staff" data-monitor="authored">
@@ -72,7 +72,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     link.addEventListener("click", function (event) {
       event.preventDefault();
       window.dispatchEvent(new CustomEvent("jetfish:download", {
-        detail: link.getAttribute("data-download") + " / v0.0.0"
+        detail: link.getAttribute("data-download") + " / v0.1.0-alpha"
       }));
     });
   });

@@ -439,6 +439,16 @@ html[data-theme="light"] .bs-mark-light { display: block; }
 .bs-dl-alt a:hover { border-color: rgba(245, 237, 223, 0.32); background: rgba(245, 237, 223, 0.04); }
 .bs-dl-alt b { display: block; font-family: var(--pixel); font-size: 12px; font-weight: 400; }
 .bs-dl-alt small { display: block; margin-top: 4px; color: #728693; font-size: 8px; }
+.bs-install-secondary {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 12px 12px; padding: 11px 12px;
+  border: 1px solid var(--line);
+  color: var(--cream); text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.bs-install-secondary:hover { border-color: rgba(245, 237, 223, 0.32); background: rgba(245, 237, 223, 0.04); }
+.bs-install-secondary b { font-family: var(--pixel); font-size: 12px; font-weight: 400; }
+.bs-install-secondary small { margin-left: auto; color: #728693; font-size: 8px; }
 .bs-dl-foot {
   display: flex; justify-content: space-between; gap: 12px;
   padding: 0 12px 11px; color: #687d8a; font-size: 8px; letter-spacing: 0.06em;
@@ -1440,6 +1450,21 @@ html:not([data-theme="light"]) .bs-dl-icon {
 .vtty-host pre.term .red { color: #e35b4f; }
 .vtty-host pre.term .bold { font-weight: 700; }
 .vtty-host pre.term .cmd { color: var(--amber); font-weight: 700; }
+
+.vtty-host pre.term .term-cube {
+  display: grid;
+  gap: 1px;
+  margin: 5px 0 0;
+}
+.vtty-host pre.term .term-cube .cube-row {
+  display: flex;
+  gap: 1px;
+}
+.vtty-host pre.term .term-cube .cube-row i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+}
 
 .bs-app {
   background: #05070d;
