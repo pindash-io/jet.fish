@@ -4,10 +4,26 @@
 
 Terminal cell grid and `VT` application.
 
-[`CellScreen`](https://docs.rs/jetfish_cell/latest/jetfish_cell/screen/struct.CellScreen.html) is the `VT` grid, [`CellExtend`](https://docs.rs/jetfish_cell/latest/jetfish_cell/cell_extend/struct.CellExtend.html) the host's extension state.
+[`CellScreen`](https://docs.rs/jetfish_cell/latest/jetfish_cell/screen/struct.CellScreen.html) is the `VT` grid, [`CellExt`](https://docs.rs/jetfish_cell/latest/jetfish_cell/cell_ext/struct.CellExt.html) the host's extension state.
 Rows live in `jetfish_line`, the render side in `jetfish_term`.
 
-Every module is private; the crate exposes one flat surface.
+Every module is private. The crate exposes one flat surface.
+
+# Examples
+
+Feed a few bytes through a `vtty` parser into a fresh [`CellScreen`](https://docs.rs/jetfish_cell/latest/jetfish_cell/screen/struct.CellScreen.html):
+
+```rust
+use jetfish_cell::CellScreen;
+use jetfish_geometry::Grid;
+use vtty::Parser;
+
+let mut screen = CellScreen::new(Grid::new(80, 24));
+let mut parser = Parser::new();
+parser.advance(&mut screen, b"hello\r\n");
+screen.flush();
+assert_eq!(screen.line_text(0), "hello");
+```
 
 # Control sequences
 
@@ -30,10 +46,10 @@ The erase and edit commands the comments refer to by name:
 
 # Features
 
-- `kitty` (enabled by default): kitty graphics protocol.
-- `iterm2` (enabled by default): iTerm2 inline images.
-- `sixel` (enabled by default): `DEC` sixel graphics.
-- `simd` (enabled by default): SIMD parser dispatch.
+- `kitty`, enabled by default, kitty graphics protocol.
+- `iterm2`, enabled by default, iTerm2 inline images.
+- `sixel`, enabled by default, `DEC` sixel graphics.
+- `simd`, enabled by default, SIMD parser dispatch.
 - `hotpath`: per-call hotpath instrumentation.
 
 <!-- cargo-rdme end -->

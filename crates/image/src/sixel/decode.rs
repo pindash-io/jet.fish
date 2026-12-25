@@ -24,19 +24,30 @@ const MAX_DIMENSION: u32 = 4096;
 #[must_use]
 pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
     let (attrs, consumed) = parse_raster_attrs(data);
-    let (width, height, aspect_x, aspect_y) = dimensions(attrs, &data[consumed..])?;
+    let data = &data[consumed..];
+
+    // Declared dims clip; otherwise the buffer grows as we decode.
+    let (declared_w, declared_h) = match attrs {
+        Some(a) => (
+            (a.width > 0).then_some(a.width.min(MAX_DIMENSION)),
+            (a.height > 0).then_some(a.height.min(MAX_DIMENSION)),
+        ),
+        None => (None, None),
+    };
 
     let mut palette = [[0_u8; 3]; 256];
+    let mut width = declared_w.unwrap_or(0);
+    let mut height = declared_h.unwrap_or(0);
     let mut pixels = vec![0_u8; (width * height * 4) as usize];
 
-    // `color` is `RGBA`. An undefined `#0` draws transparent pixels, the
-    // terminal background shows through, as yazi's encoder expects. Cache
-    // that per `#`.
+    // `color` is RGBA; an undefined `#0` draws transparent pixels.
     let mut color = [255_u8; 4]; // default: white, opaque
     let mut bg_is_color = false;
     let mut col = 0_u32;
     let mut row = 0_u32;
-    let mut i = consumed;
+    let mut max_col = 0_u32;
+    let mut max_row = 0_u32;
+    let mut i = 0;
 
     while i < data.len() {
         match data[i] {
@@ -70,6 +81,7 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
             b'-' => {
                 row += 1;
                 col = 0;
+                max_row = max_row.max(row);
                 i += 1;
             }
             b'!' => {
@@ -79,21 +91,114 @@ pub fn decode_sixel<S: Simd>(simd: S, data: &[u8]) -> Option<SixelImage> {
                 };
                 i += c;
                 if let Some(&s @ 0x3f..=0x7e) = data.get(i) {
-                    put_sixel_run(simd, &mut pixels, width, height, col, row, n, s, color);
+                    put_grow(
+                        simd,
+                        &mut pixels,
+                        &mut width,
+                        &mut height,
+                        declared_w,
+                        declared_h,
+                        col,
+                        row,
+                        n,
+                        s,
+                        color,
+                    );
                     col += n;
+                    max_col = max_col.max(col);
                     i += 1;
                 }
             }
             s @ 0x3f..=0x7e => {
-                put_sixel_run(simd, &mut pixels, width, height, col, row, 1, s, color);
+                put_grow(
+                    simd,
+                    &mut pixels,
+                    &mut width,
+                    &mut height,
+                    declared_w,
+                    declared_h,
+                    col,
+                    row,
+                    1,
+                    s,
+                    color,
+                );
                 col += 1;
+                max_col = max_col.max(col);
                 i += 1;
             }
             _ => i += 1, // `"` raster attrs and separators are ignored
         }
     }
 
+    // A declared dimension wins; else the drawn bounds supply it.
+    if (declared_w.is_none() || declared_h.is_none()) && max_col == 0 {
+        // An attribute-less payload with no drawn pixels is empty/invalid.
+        return None;
+    }
+    let width = declared_w.unwrap_or(max_col).min(MAX_DIMENSION);
+    let height = declared_h.unwrap_or((max_row + 1) * 6).min(MAX_DIMENSION);
+    let (aspect_x, aspect_y) = attrs
+        .filter(|a| a.aspect_x > 0 && a.aspect_y > 0)
+        .map_or((2, 1), |a| (a.aspect_x, a.aspect_y));
+    pixels.resize((width * height * 4) as usize, 0);
+
     Some(SixelImage { width, height, aspect_x, aspect_y, pixels })
+}
+
+/// Grows the pixel buffer to fit a run at `(col, row)`, then draws it. When a
+/// dimension is declared, the buffer is fixed and [`put_sixel_run`] clips.
+#[inline(always)]
+#[allow(clippy::too_many_arguments, reason = "decode loop local")]
+fn put_grow<S: Simd>(
+    simd: S,
+    pixels: &mut Vec<u8>,
+    width: &mut u32,
+    height: &mut u32,
+    declared_w: Option<u32>,
+    declared_h: Option<u32>,
+    col: u32,
+    row: u32,
+    n: u32,
+    sixel: u8,
+    color: [u8; 4],
+) {
+    if declared_w.is_none() {
+        let need = (col + n).min(MAX_DIMENSION);
+        if need > *width {
+            // Double so the width grows amortized, not once per column.
+            let new_w = need.max((*width * 2).max(1)).min(MAX_DIMENSION);
+            grow_width(pixels, *width, new_w, *height);
+            *width = new_w;
+        }
+    }
+    if declared_h.is_none() {
+        let need = ((row + 1) * 6).min(MAX_DIMENSION);
+        if need > *height {
+            grow_height(pixels, *width, need);
+            *height = need;
+        }
+    }
+    put_sixel_run(simd, pixels, *width, *height, col, row, n, sixel, color);
+}
+
+/// Re-lays out the row-major buffer from `old_w` to `new_w` columns, inserting
+/// transparent padding at the end of each pixel row.
+fn grow_width(pixels: &mut Vec<u8>, old_w: u32, new_w: u32, height: u32) {
+    let mut grown = vec![0_u8; (new_w * height * 4) as usize];
+    let row_bytes = (old_w * 4) as usize;
+    let new_stride = (new_w * 4) as usize;
+    for r in 0..height as usize {
+        let src = r * row_bytes;
+        let dst = r * new_stride;
+        grown[dst..dst + row_bytes].copy_from_slice(&pixels[src..src + row_bytes]);
+    }
+    *pixels = grown;
+}
+
+/// Appends transparent pixel rows to the buffer.
+fn grow_height(pixels: &mut Vec<u8>, width: u32, new_height: u32) {
+    pixels.resize((width * new_height * 4) as usize, 0);
 }
 
 /// The `"Pan;Pad;Ph;Pv` raster attributes.
@@ -112,7 +217,7 @@ struct RasterAttrs {
 /// Parses a leading `"Pan;Pad;Ph;Pv` raster attribute. Returns the attributes
 /// and the consumed count, `(None, 0)` when absent or malformed.
 fn parse_raster_attrs(data: &[u8]) -> (Option<RasterAttrs>, usize) {
-    let Some(rest) = data.strip_prefix(b"\"") else {
+    let [b'"', rest @ ..] = data else {
         return (None, 0);
     };
     let Some((pan, c)) = parse_num(rest) else {
@@ -137,59 +242,6 @@ fn parse_raster_attrs(data: &[u8]) -> (Option<RasterAttrs>, usize) {
         height: attrs[2],
     };
     (Some(attrs), pos)
-}
-
-/// Scans the payload for the P1 bounds, max column and sixel row, `None`
-/// when empty.
-fn scan_bounds(mut data: &[u8]) -> Option<(u32, u32)> {
-    let mut col = 0_u32;
-    let mut max_col = 0_u32;
-    let mut row = 0_u32;
-    while let Some((&b, rest)) = data.split_first() {
-        data = rest;
-        match b {
-            b'$' => col = 0,
-            b'-' => {
-                row += 1;
-                col = 0;
-            }
-            b'!' => {
-                if let Some((n, c)) = parse_num(data) {
-                    data = &data[c..];
-                    if let [0x3f..=0x7e, rest @ ..] = data {
-                        col += n;
-                        max_col = max_col.max(col);
-                        data = rest;
-                    }
-                }
-            }
-            0x3f..=0x7e => {
-                col += 1;
-                max_col = max_col.max(col);
-            }
-            _ => {}
-        }
-    }
-    (max_col != 0).then_some((max_col, row))
-}
-
-/// Computes `(width, height, aspect_x, aspect_y)`. The P2 raster attributes
-/// win. Otherwise the P1 bounds scan of `data` supplies them. Clamped to
-/// [`MAX_DIMENSION`].
-fn dimensions(attrs: Option<RasterAttrs>, data: &[u8]) -> Option<(u32, u32, u16, u16)> {
-    let (width, height) = match attrs {
-        Some(a) if a.width > 0 && a.height > 0 => (a.width, a.height),
-        _ => {
-            let (max_col, max_row) = scan_bounds(data)?;
-            let width = attrs.map(|a| a.width).filter(|&w| w > 0).unwrap_or(max_col);
-            let height = attrs.map(|a| a.height).filter(|&h| h > 0).unwrap_or((max_row + 1) * 6);
-            (width, height)
-        }
-    };
-    let (aspect_x, aspect_y) = attrs
-        .filter(|a| a.aspect_x > 0 && a.aspect_y > 0)
-        .map_or((2, 1), |a| (a.aspect_x, a.aspect_y));
-    Some((width.min(MAX_DIMENSION), height.min(MAX_DIMENSION), aspect_x, aspect_y))
 }
 
 /// Writes one sixel, 6 vertical pixels, across `n` columns, clamped to
@@ -282,15 +334,15 @@ const fn parse_semicolon_num(data: &[u8]) -> Option<(u32, usize)> {
 /// - `1` = `HLS`, hue, lightness, saturation.
 /// - `2` = `RGB`.
 fn parse_color(data: &[u8]) -> Option<([u8; 3], usize)> {
+    // `;colorspace;c1;c2;c3`.
+    let mut vals = [0_u32; 4];
     let mut pos = 0;
-    let (colorspace, c) = parse_semicolon_num(data)?;
-    pos += c;
-    let (c1, c) = parse_semicolon_num(&data[pos..])?;
-    pos += c;
-    let (c2, c) = parse_semicolon_num(&data[pos..])?;
-    pos += c;
-    let (c3, c) = parse_semicolon_num(&data[pos..])?;
-    pos += c;
+    for slot in &mut vals {
+        let (v, c) = parse_semicolon_num(&data[pos..])?;
+        *slot = v;
+        pos += c;
+    }
+    let [colorspace, c1, c2, c3] = vals;
     let rgb = match colorspace {
         // 1 = `HLS`, hue 0-360, lightness 0-100, saturation 0-100.
         1 => hsl_to_rgb(c1, c2, c3),

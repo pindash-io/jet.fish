@@ -3,7 +3,7 @@
 
 //! `SGR`, `CSI ... m` apply driver and palette resolution.
 //!
-//! The raw [`Sgr`] type and its parsers live in `vtty`. This keeps the
+//! The raw [`vtty::Sgr`] type and its parsers live in `vtty`. This keeps the
 //! screen-specific apply driver.
 
 use jetfish_color::Palette;

@@ -18,25 +18,36 @@
 
 ## Tech Stack
 
-- [Fearless SIMD](https://crates.io/crates/fearless_simd) accelerates `vtty`'s parser, width tables, and image resizing.
+- [Calloop](https://crates.io/crates/calloop) drives the PTY I/O, timers, and wake throttling.
+- [Fearless SIMD](https://crates.io/crates/fearless_simd) accelerates `vtty`'s parser, width tables.
 - [Glifo](https://crates.io/crates/glifo) owns the glyph atlas: pages, slot packing, and cache keys.
 - [ICU4X](https://crates.io/crates/icu_properties) provides the Unicode width and emoji tables for [vtty_width](https://crates.io/crates/vtty_width).
 - [Parley](https://crates.io/crates/parley) shapes and wraps each row.
+- [rustix](https://crates.io/crates/rustix) provides the safe POSIX syscalls for the PTY, termios, and process control.
 - [Skrifa](https://crates.io/crates/skrifa) reads font metrics, bitmap tables, and variation axes.
 - [Vello CPU](https://crates.io/crates/vello_cpu) rasterizes glyphs into Glifo atlas pages.
 - [vtty](https://crates.io/crates/vtty) parses the byte stream and encodes keys, mouse reports, and paste.
 
 ## Features
 
-- **VT/xterm emulation** — scroll regions, margins, alt screen, `DEC 2026` synchronized output.
-- **Inline images** — Sixel, kitty graphics, iTerm2.
-- **Programming ligatures** — `liga`/`calt`, split at selection and `SGR` boundaries.
-- **Unicode** — wide CJK, emoji, grapheme clusters (`ICU4X` + `vtty_width`).
-- **Themes** — base16 and xterm-256 with a CIELAB-derived 6×6×6 cube.
-- **Windows, tabs, and splits** — multiple surfaces on one `wgpu` context.
-- **Shell integration** — `OSC 133` prompt/command markers, `OSC 7` working directory.
-- **OSC controls** — hyperlinks (`OSC 8`), clipboard (`OSC 52`), notifications (`OSC 9`/`99`/`777`).
-- **Input** — kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting.
+- **VT/xterm emulation:** scroll regions, margins, alt screen, `DEC 2026` synchronized output.
+- **Inline images:** Sixel, kitty graphics, iTerm2.
+- **Programming ligatures:** `liga`/`calt`, split at selection and `SGR` boundaries.
+- **Unicode:** wide CJK, emoji, grapheme clusters (`ICU4X` + `vtty_width`).
+- **Themes:** base16 and xterm-256 with a CIELAB-derived 6×6×6 cube.
+- **Windows, tabs, and splits:** multiple surfaces on one `wgpu` context.
+- **Shell integration:** `OSC 133` prompt/command markers, `OSC 7` working directory.
+- **OSC controls:** hyperlinks (`OSC 8`), clipboard (`OSC 52`), notifications (`OSC 9`/`99`/`777`).
+- **Input:** kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting.
+
+## Build
+
+```sh
+just build    # debug binary
+just release  # release binary
+just test     # tests
+just pack     # package the app
+```
 
 ## License
 

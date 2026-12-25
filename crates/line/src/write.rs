@@ -172,9 +172,7 @@ impl Line {
                 cl.append_run(arena, offset, text, width, style, hyperlink, widths, zwj_open, dfa)
             }
             Self::Cells(cells) => {
-                // A zero-width mark attaches to a base glyph, or is dropped. Gate on
-                // the char's own width, not the caller's: the autowrap-off path
-                // passes `width == 1` for a lone selector.
+                // A zero-width mark attaches to a base glyph, or drops.
                 let ch_width =
                     text.chars().next().map_or(0, |c| vtty_width::cell_width(c).unwrap_or(0));
                 if width == 0 || ch_width == 0 {
@@ -182,14 +180,10 @@ impl Line {
                         cells, styles, text, attrs, protected, hyperlink,
                     );
                 }
-                // Sequence-aware widths (VS16, ZWJ, ri, keycap, tag), the model the
-                // clustered paths and `flush` use. A per-char `max(1)` split a ZWJ
-                // sequence into two wide cells on coerce.
+                // Sequence-aware widths; a per-char max(1) would split a ZWJ.
                 let widths = vtty_width::cell_widths(text);
                 let mut chars = text.chars().zip(widths.iter()).peekable();
-                // An open trailing ZWJ makes the run's first char a 0-cell
-                // continuation, UAX #29 GB9, and the coerced path must merge it
-                // like `append_run`, or the family keeps a fresh 2-cell glyph.
+                // An open ZWJ makes the first char a 0-cell continuation (GB9).
                 let skip_lead = if zwj_open {
                     cells.open_zwj_lead(&[cells.len().saturating_sub(1)])
                 } else {
@@ -205,9 +199,7 @@ impl Line {
                     let mut combining = CompactString::default();
                     collect_combining(&mut chars, &mut combining);
                     if skip_first {
-                        // A 0-cell continuation: append it and its marks to the
-                        // base, leaving the count unchanged. Subtract the DFA width
-                        // `w`, which folds a trailing VS16 in, seed-23.
+                        // A 0-cell continuation appends to the base, count unchanged.
                         skip_first = false;
                         written = written.saturating_sub(w as u16);
                         if let Some(lead) = skip_lead {
@@ -306,9 +298,7 @@ impl Line {
             *self = Self::Cells(m);
         }
         if let Self::Cells(cells) = self {
-            // A zero-width mark attaches to the base at the cursor, else the one
-            // before it; a space is never a base, so a mark on one moves on or
-            // drops.
+            // A zero-width mark attaches to the base at/before the cursor.
             if vtty_width::cell_width(ch) == Some(0) {
                 return cells.set_mark_cell(
                     x,
@@ -321,9 +311,7 @@ impl Line {
                     styles,
                 );
             }
-            // Writing over a cell breaks any wide char it belongs to, and a wide
-            // glyph also covers the next cell, so an orphaned continuation there
-            // must be cleared too.
+            // Overwriting a cell clears any orphaned continuation too.
             clear_wide_cells(cells, x, Cell::null());
             if width > 1 {
                 clear_wide_cells(cells, x + 1, Cell::null());

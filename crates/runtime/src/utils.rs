@@ -97,7 +97,7 @@ mod tests {
         }
         assert!(prefilled > 0);
 
-        // Payload larger than a typical 64 KiB pipe buffer forces partial writes + EAGAIN.
+        // A >64 KiB payload forces partial writes + EAGAIN.
         let payload: Vec<u8> = (0..128 * 1024).map(|i| (i % 251) as u8).collect();
         let expected_total = prefilled + payload.len();
 

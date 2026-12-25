@@ -5,8 +5,7 @@
 
 use super::*;
 
-/// Types `text` into a fresh 1-row screen and returns the cursor column,
-/// the packed cell width.
+/// Types `text` into a 1-row screen, returning the packed cell width.
 fn type_cols(text: &str) -> usize {
     let mut screen = CellScreen::new(Grid::new(80, 0));
     screen.set_rows(1);
@@ -16,8 +15,7 @@ fn type_cols(text: &str) -> usize {
     screen.cursor_col()
 }
 
-/// Keycap emoji, `1` + VS16 + U+20E3, is a 2-cell emoji, not a 1-cell
-/// digit with a stray combining keycap.
+/// A keycap (`1`+VS16+U+20E3) is a 2-cell emoji, not a stray keycap.
 #[test]
 fn keycap_emoji_is_two_cells() {
     assert_eq!(type_cols("1\u{FE0F}\u{20E3}"), 2, "1️⃣");
@@ -25,8 +23,7 @@ fn keycap_emoji_is_two_cells() {
     assert_eq!(type_cols("#\u{FE0F}\u{20E3}"), 2, "#️⃣");
 }
 
-/// Myanmar spacing marks, medial ra U+103C, vowel aa U+102C are 0 cells:
-/// `မြန်မာ` packs to 3 cells, not 5.
+/// Myanmar spacing marks are 0 cells: `မြန်မာ` packs to 3 cells.
 #[test]
 fn myanmar_word_packs_three_cells() {
     assert_eq!(type_cols("မြန်မာ"), 3, "မြန်မာ");
@@ -34,16 +31,14 @@ fn myanmar_word_packs_three_cells() {
     assert_eq!(type_cols("ကျွန်မ"), 3, "ကျွန်မ");
 }
 
-/// The combining enclosing circle, U+20DD is a 0-cell mark, so `a⃝` is
-/// still 1 cell.
+/// The combining enclosing circle is 0 cells: `a⃝` is 1 cell.
 #[test]
 fn enclosing_circle_is_zero_cell() {
     assert_eq!(type_cols("a\u{20DD}"), 1);
     assert_eq!(type_cols("a\u{20DD} b\u{20DD}"), 3);
 }
 
-/// The combining enclosing circle, U+20DD must be cell-sized and centered
-/// over its base, not a half-size left-aligned glyph.
+/// The enclosing circle is cell-sized, centered over its base.
 #[test]
 fn enclosing_circle_is_cell_sized_and_centered() {
     let _g = atlas_guard();
@@ -92,9 +87,7 @@ fn hebrew_rtl_shapes_all_letters() {
     assert!(n >= 4, "Hebrew 'שלום' must shape 4 glyphs, got {n}");
 }
 
-/// Devanagari `नमस्ते` selection must fill all 4 cells: the reverse-video
-/// highlight is cell-aligned even though the conjunct's ink is narrower than
-/// its 2-cell reservation, the reported red<->black gap.
+/// Devanagari selection fills all cells, aligned to the grid.
 #[test]
 fn devanagari_namaste_has_no_trailing_gap() {
     let _g = atlas_guard();

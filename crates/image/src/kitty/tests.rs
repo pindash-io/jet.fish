@@ -57,8 +57,7 @@ fn capability_query_acks_in_kitty_format() {
         "the OK ack must be `Gi=<id>;OK` (yazi matches status == OK)"
     );
 
-    // yazi's shared-memory probe, `a=q,t=s,f=24`, is unsupported, so it
-    // must answer enoent, anything that is not exactly `ok`.
+    // yazi's shm probe is unsupported; answer enoent, not `ok`.
     let ParseOutcome::Handled(ParsedImage { reply: Some(shm_reply), .. }) =
         parser.parse(b"i=916472805,s=1,v=1,a=q,t=s,f=24,S=3;AAAA", b'G', ctx)
     else {
@@ -92,8 +91,7 @@ fn parses_header_fields() {
 
 #[test]
 fn parses_cell_dimensions() {
-    // jcode and other clients send cell dimensions `c=`/`r=` instead of
-    // pixel dimensions `s=`/`v=`. Both forms must parse.
+    // `c=`/`r=` and `s=`/`v=` dimensions both parse.
     let meta = KittyMeta::new(b"a=T,f=100,c=40,r=12,m=0");
     assert_eq!(meta.cell_size, UVec2::new(40, 12));
     assert_eq!(meta.size, UVec2::ZERO);

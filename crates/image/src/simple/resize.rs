@@ -145,8 +145,7 @@ mod tests {
         assert_eq!(out[3], 127); // (0 + 255) / 2
     }
 
-    /// Simd path, a multi-row, non-4-multiple box, must match a naive
-    /// scalar reference on an odd-sized downscale.
+    /// SIMD path matches a naive scalar reference on an odd downscale.
     #[test]
     fn simd_matches_scalar_reference() {
         let (w, h) = (7_u32, 5_u32);

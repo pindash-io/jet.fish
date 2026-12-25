@@ -27,6 +27,7 @@
 #![warn(rustdoc::unescaped_backticks)]
 
 use glam::Vec2;
+pub use vtty_core::UnderlineStyle;
 
 mod glyph;
 mod image;
@@ -65,10 +66,17 @@ impl Primitive {
         Self::shape(x, y, w, h, color, PathShape::Rounded)
     }
 
-    /// A curly-underline wave.
+    /// An underline in `style`; `Curly` draws the sine wave, the rest a rect.
     #[must_use]
-    pub const fn curly(x: f32, y: f32, w: f32, h: f32, color: u32) -> Self {
-        Self::shape(x, y, w, h, color, PathShape::Curly)
+    pub const fn underline(
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        color: u32,
+        style: UnderlineStyle,
+    ) -> Self {
+        Self::shape(x, y, w, h, color, PathShape::Underline(style))
     }
 
     /// Creates a shape quad at `(x, y)` of `(w, h)` in `color`, drawn as
@@ -99,7 +107,7 @@ impl Primitive {
     }
 
     /// Moves the quad origin.
-    pub fn set_pos(&mut self, pos: Vec2) {
+    pub const fn set_pos(&mut self, pos: Vec2) {
         match self {
             Self::Glyph(g) => g.pos = pos,
             Self::Image(i) => i.pos = pos,
@@ -108,7 +116,7 @@ impl Primitive {
     }
 
     /// Resizes the quad.
-    pub fn set_size(&mut self, size: Vec2) {
+    pub const fn set_size(&mut self, size: Vec2) {
         match self {
             Self::Glyph(g) => g.size = size,
             Self::Image(i) => i.size = size,
@@ -127,7 +135,7 @@ impl Primitive {
     }
 
     /// Moves this primitive to `page`.
-    pub fn set_page(&mut self, page: u32) {
+    pub const fn set_page(&mut self, page: u32) {
         match self {
             Self::Glyph(g) => g.page_index = page,
             Self::Path(p) => p.page_index = page,
@@ -187,8 +195,7 @@ mod tests {
         assert_eq!(GlyphKind::Bitmap as u32, 2);
         assert_eq!(size_of::<GlyphKind>(), 4, "the vertex field is one u32");
 
-        // Bitmap rasterizes to the same straight-alpha `RGBA` as `Colr`, so the
-        // shader takes the same branch for both.
+        // Bitmap rasterizes like Colr; the shader shares a branch.
         assert_eq!(GlyphKind::Outline.kind(), 0);
         assert_eq!(GlyphKind::Colr.kind(), 1);
         assert_eq!(GlyphKind::Bitmap.kind(), 1);
@@ -199,8 +206,8 @@ mod tests {
     fn path_shape_matches_the_shader() {
         assert_eq!(PathShape::Solid.kind(), 0);
         assert_eq!(PathShape::Rounded.kind(), 1);
-        assert_eq!(PathShape::Curly.kind(), 2);
-        assert_eq!(size_of::<PathShape>(), 4);
+        assert_eq!(PathShape::Underline(UnderlineStyle::Curly).kind(), 2);
+        assert_eq!(PathShape::Underline(UnderlineStyle::Single).kind(), 0);
     }
 
     #[test]
@@ -208,7 +215,10 @@ mod tests {
         for (prim, want) in [
             (Primitive::solid(0.0, 0.0, 1.0, 1.0, 0), PathShape::Solid),
             (Primitive::rounded(0.0, 0.0, 1.0, 1.0, 0), PathShape::Rounded),
-            (Primitive::curly(0.0, 0.0, 1.0, 1.0, 0), PathShape::Curly),
+            (
+                Primitive::underline(0.0, 0.0, 1.0, 1.0, 0, UnderlineStyle::Curly),
+                PathShape::Underline(UnderlineStyle::Curly),
+            ),
         ] {
             match prim {
                 Primitive::Path(p) => {

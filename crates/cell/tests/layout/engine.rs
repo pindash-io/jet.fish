@@ -5,8 +5,7 @@
 
 use super::*;
 
-/// `OSC 7` cwd reaches the engine contract as a resolved filesystem path,
-/// the `file://host` URI is stripped and the path percent-decoded.
+/// `OSC 7` cwd reaches the engine as a resolved, percent-decoded path.
 #[test]
 fn engine_cwd_resolves_osc7_uri() {
     let mut state = CellScreen::new(Grid::new(80, 0));
@@ -17,8 +16,7 @@ fn engine_cwd_resolves_osc7_uri() {
     assert_eq!(term.cwd().as_deref(), Some(std::path::Path::new("/home/alice dev")));
 }
 
-/// With no `OSC 7` yet, the engine contract reports no cwd, the spawn layer falls
-/// back to `$home`.
+/// With no `OSC 7`, the engine reports no cwd (spawn falls back to `$home`).
 #[test]
 fn engine_cwd_is_none_without_osc7() {
     let state = CellScreen::new(Grid::new(80, 0));

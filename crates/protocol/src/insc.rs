@@ -11,7 +11,7 @@ pub use vtty_width::Insc;
 /// Returns the folded [`Insc`], the Indic syllable class of `c`.
 #[must_use]
 #[inline]
-pub fn insc(c: char) -> Insc {
+pub const fn insc(c: char) -> Insc {
     vtty_width::Properties::get(c).insc()
 }
 

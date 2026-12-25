@@ -16,9 +16,7 @@ fn read(path: &PathBuf) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Dump the visible viewport, last `rows` lines + cursor, annotating cells
-/// whose `SGR` differs from the terminal default. Mirrors the alacritty replay
-/// dump so the snapshot format stays uniform.
+/// Dumps the viewport, annotating cells whose `SGR` differs from default.
 fn dump(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "cursor {} {}", screen.cursor_row(), screen.cursor_col());

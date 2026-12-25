@@ -35,11 +35,7 @@ fn combining_vs_spacing_acute_cell_width() {
 
 #[test]
 fn pending_width_cache_tracks_the_per_char_sum() {
-    // The flush fast path reads `PendingRun.width`; every width push must
-    // keep the cache in lockstep. Only non-ASCII chars buffer into `pending`.
-    // direct), so feed a pure CJK + emoji + combining-mark run. No
-    // ZWJ/VS16/space+mark, so the SIMD batched path leaves `!dfa` and the
-    // cached sum is the rendered width.
+    // The flush fast path reads `PendingRun.width`; keep the cache in lockstep.
     let mut s = CellScreen::new(Grid::new(80, 0));
     let mut parser = Parser::new();
     parser.advance(&mut s, "水🚀水\u{301}".as_bytes());
@@ -61,8 +57,7 @@ fn pending_width_cache_tracks_the_per_char_sum() {
 
 #[test]
 fn mark_on_space_and_mark_on_letter_cursor() {
-    // Mark on a space: the mark combines with the space, 0 cells, so the
-    // cursor stays after the space.
+    // A mark on a space combines 0 cells; the cursor stays after the space.
     let s = parse("the \u{301}".as_bytes(), 10);
     assert_eq!(s.cursor_col(), 4, "t+h+e+space = 4 cells (mark 0-cell)");
     let cells = s.visible_cells_at(0);
@@ -76,18 +71,14 @@ fn mark_on_space_and_mark_on_letter_cursor() {
     assert_eq!(cells.len(), 3);
     assert_eq!(cells.combining(2), Some("\u{301}"));
 
-    // A mark typed with a different `SGR` color still combines with the base,
-    // the shell echo colors the accent separately: it must not become a
-    // standalone cell.
+    // A colored mark still combines with its base, not a standalone cell.
     let s = parse(b"\x1b[91mthe\x1b[39m \x1b[36m\xcc\x81\x1b[39m", 10);
     assert_eq!(s.cursor_col(), 4, "colored mark must stay 0-cell");
     let cells = s.visible_cells_at(0);
     assert_eq!(cells.len(), 4);
     assert_eq!(cells.combining(3), Some("\u{301}"));
 
-    // A base char printed after the styled mark, same default pen merges back into
-    // the cluster: it must keep the default pen, not the mark's accent color, the
-    // per-char styles record is positional, not "marks are the trailing chars".
+    // A base after the styled mark keeps the default pen, not the accent.
     let s = parse(b"a\x1b[31m\xcc\x81\x1b[0mb", 10);
     let cells = s.visible_cells_at(0);
     assert_eq!(cells.len(), 2, "a + b");
@@ -100,9 +91,7 @@ fn mark_on_space_and_mark_on_letter_cursor() {
         "b after the red mark must stay default"
     );
 
-    // Move the cursor onto the base `e`, cha 3 = 0-indexed col 2: the
-    // mark's base cell: a space in the first case, the letter `e` in the
-    // second: must not be removed, and the mark must stay attached.
+    // Moving onto the mark's base cell keeps the base and the attached mark.
     let s = parse(b"the \xcc\x81\x1b[3G", 10);
     assert_eq!(s.cursor_col(), 2, "cursor onto the e");
     let cells = s.visible_cells_at(0);
@@ -132,8 +121,7 @@ fn alt_screen_mark_on_space_and_letter_cursor() {
     assert_eq!(cells.len(), 3);
     assert_eq!(cells.combining(2), Some("\u{301}"));
 
-    // Cursor onto the base `e`, alt screen: the base cell is preserved and
-    // the mark stays attached.
+    // On the alt screen, the base cell is preserved and the mark stays attached.
     let s = parse(b"\x1b[?1049hthe \xcc\x81\x1b[3G", 10);
     assert_eq!(s.cursor_col(), 2, "cursor onto the e");
     let cells = s.visible_cells_at(0);
@@ -156,8 +144,7 @@ fn wide_char_counts_two_cells() {
 
 #[test]
 fn vs16_widens_emoji_to_two_cells() {
-    // U+26A0 `⚠` is width 1, but with U+FE0F VS16 it's emoji-presentation
-    // and must occupy two cells, Apple Color Emoji renders it wide.
+    // `⚠` + VS16 is emoji-presentation, 2 cells wide.
     let s = parse("⚠️x\n".as_bytes(), 80);
     assert_eq!(s.line_text(0), "⚠\u{fe0f}x"); // VS16 kept in the cluster
     assert_eq!(s.lines[0].len(), 3); // ⚠(2) + x(1)
@@ -165,8 +152,7 @@ fn vs16_widens_emoji_to_two_cells() {
 
 #[test]
 fn lone_skin_tone_modifier_is_a_two_cell_swatch() {
-    // A lone U+1F3FB is a 2-cell swatch, matching the width model; an
-    // attached one, `👍🏻` stays zero-width inside the base's 2 cells.
+    // A lone `🏻` is a 2-cell swatch; an attached one stays 0 cells.
     let s = parse("🏻x\n".as_bytes(), 80);
     assert_eq!(s.line_text(0), "🏻x");
     assert_eq!(s.lines[0].len(), 3, "lone 🏻 advances 2 + x 1");
@@ -181,8 +167,7 @@ fn lone_skin_tone_modifier_is_a_two_cell_swatch() {
 
 #[test]
 fn skin_tones_attach_to_modifier_bases() {
-    // `☝`, U+261D is text-default 1 cell alone; a skin tone forces the emoji
-    // presentation, 2 cells and stays zero-width, for every shade.
+    // `☝` alone is 1 cell; a skin tone forces 2-cell emoji presentation.
     let s = parse("☝x\n".as_bytes(), 80);
     assert_eq!(s.line_text(0), "☝x");
     assert_eq!(s.lines[0].len(), 2, "☝(1) + x");
@@ -222,8 +207,7 @@ fn utf8_mouse_flag_enables_utf8_encoding() {
 
 #[test]
 fn ich_into_wide_trailer_clears_glyph_and_preserves_bg() {
-    // `ICH` at a wide char's second cell must not split the glyph: both halves
-    // clear to the current pen, bg-preserving, matching xterm.
+    // `ICH` at a wide char's second cell clears both halves to the pen.
     let mut s = screen(6, 3);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b[48;5;1m");
@@ -245,9 +229,7 @@ fn ich_into_wide_trailer_clears_glyph_and_preserves_bg() {
 
 #[test]
 fn erase_line_preserves_bg_on_wide_char_partner() {
-    // `EL`-0 at a wide char's trailer must clear the lead cell with the current
-    // bg too, not a default blank, otherwise a colored
-    // erase leaves a 1-cell hole where the wide char was.
+    // `EL`-0 at a wide trailer clears the lead with the current bg.
     let mut screen = screen(6, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[48;5;1m");
@@ -266,10 +248,7 @@ fn erase_line_preserves_bg_on_wide_char_partner() {
 
 #[test]
 fn decsca_protects_wide_char_continuation() {
-    // A `DECSCA`-protected wide glyph's continuation cell, `Cell::Nul`
-    // inherits the lead's protection bit, so selective erase skips both
-    // halves: erasing the unprotected trailer would otherwise blank the
-    // protected lead via `clear_wide_cells`.
+    // A protected wide glyph's continuation inherits the protection bit.
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[1\"q"); // `DECSCA` protect
@@ -302,8 +281,7 @@ fn british_charset_maps_hash_to_pound() {
 
 #[test]
 fn wide_char_wraps_at_decsldrm_right_margin() {
-    // A wide glyph with one cell left in the `DECSLRM` region wraps to the next
-    // line's left margin, the wrap-first behavior, no split glyph.
+    // A wide glyph with one cell left wraps whole, no split.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[4G"); // `DECSLRM` 4..8, `CHA` to left margin
@@ -316,8 +294,7 @@ fn wide_char_wraps_at_decsldrm_right_margin() {
 
 #[test]
 fn wide_char_with_autowrap_off_is_dropped() {
-    // `DECAWM` reset: a wide glyph with one cell left is dropped, not written
-    // overflowing the right margin.
+    // `DECAWM` reset: a wide glyph with one cell left is dropped.
     let mut screen = screen(5, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?7labcd"); // autowrap off, "abcd" fills cols 0..3
@@ -329,10 +306,7 @@ fn wide_char_with_autowrap_off_is_dropped() {
 
 #[test]
 fn space_then_two_marks_first_is_standalone() {
-    // `佞🸏  ̠ｶ` is a space followed by two combining minus signs. The first mark
-    // must occupy its own cell, as a visible base for the second, which attaches
-    // to it. That is the nvim/fish statusline shape: the first mark renders left
-    // of `ｶ` rather than below the space.
+    // The first combining minus occupies its own cell, the second attaches to it.
     let mut s = screen(12, 2);
     send(&mut s, "佞\u{1FE0F} \u{0320}\u{0320}\u{FF76}".as_bytes());
     assert_eq!(s.cursor_col(), 6, "6 cells: 2+1+1+1+0+1");
@@ -345,9 +319,7 @@ fn space_then_two_marks_first_is_standalone() {
 
 #[test]
 fn sgr_split_mark_attaches_to_space() {
-    // The fish echo: `佞🸏  ̠ｶ` with the mark colored separately, `SGR` 36 cyan.
-    // The `SGR` splits the mark into its own write; it must still attach to the
-    // second space, not the stale `ｶ`, the at cell left by the previous echo.
+    // A colored mark still attaches to the space, not the stale `ｶ`.
     let mut s = screen(20, 2);
     let mut p = Parser::new();
     p.advance(&mut s, b"\xce\xbb "); // prompt: λ + space
@@ -367,9 +339,7 @@ fn sgr_split_mark_attaches_to_space() {
 
 #[test]
 fn unassigned_string_consistent_across_cursor_and_selection() {
-    // `佞🸏  ̠ｶ`: cursor advance, cell grid, and selection all derive from
-    // the same `cell_widths` DFA, `🸏` = 1, EAW Neutral: 6 cells, and a
-    // full-line selection round-trips the original 6 chars.
+    // `🸏` = 1 cell (EAW Neutral): 6 cells; selection round-trips the 6 chars.
     let mut s = screen(20, 2);
     send(&mut s, "佞\u{1FE0F}  \u{0320}ｶ".as_bytes());
     assert_eq!(s.cursor_col(), 6, "2 + 1 + 1 + 1 + 0 + 1");
@@ -388,8 +358,7 @@ fn zwj_family_is_one_selectable_and_deletable_unit() {
     let mut s = screen(20, 2);
     send(&mut s, format!("x{fam}y").as_bytes());
 
-    // Storage: one wide cell, width 2 carrying the whole family, so the
-    // line text round-trips the original bytes.
+    // One wide cell (width 2) round-trips the original bytes.
     let cells = s.visible_cells_at(0);
     assert_eq!(
         cells.cells.iter().map(|c| (c.ch(), c.width())).collect::<Vec<_>>(),
@@ -403,8 +372,7 @@ fn zwj_family_is_one_selectable_and_deletable_unit() {
     assert_eq!(s.selection_text(CellPoint { col: 2, line: 0 }, CellPoint { col: 2, line: 0 }), fam);
     assert_eq!(s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 2, line: 0 }), fam);
 
-    // `DCH` on either half removes the whole family, not just one cell. The
-    // split wide glyph leaves one blank behind.
+    // `DCH` on either half removes the whole family.
     let dch = |col: usize| -> String {
         let mut s = CellScreen::new(Grid::new(20, 0));
         s.set_rows(2);
@@ -440,8 +408,7 @@ fn separate_emoji_are_individual_units() {
     );
     assert_eq!(s.cursor_col(), 6, "1 + 2 + 2 + 1 cells");
 
-    // Selection is individual: the man's cells copy only `👨`, the woman's
-    // cells copy only `👩`.
+    // Selection is individual: each family member's cells copy only it.
     assert_eq!(
         s.selection_text(CellPoint { col: 1, line: 0 }, CellPoint { col: 1, line: 0 }),
         "👨"
@@ -486,8 +453,7 @@ fn separate_emoji_are_individual_units() {
 
 #[test]
 fn regional_indicator_pair_merges_to_one_flag() {
-    // Two regional indicators form one flag, 2 cells, never two 2-cell
-    // chars, the `emoji_fast_width` path must route ri pairs to the DFA.
+    // Two RIs form one 2-cell flag, never two 2-cell chars.
     let s = parse("🇦🇺".as_bytes(), 10);
     let cells = s.visible_cells_at(0);
     assert_eq!(
@@ -504,10 +470,7 @@ fn regional_indicator_pair_merges_to_one_flag() {
 
 #[test]
 fn plain_mark_past_content_attaches_to_space_base() {
-    // A plain combining mark one cell past the content: the append path,
-    // `write_at_cursor`-to-`append_run` converts the last blank cell to a
-    // space base, matching `set_cell`'s mid-line mark, the `be59b297` fix.
-    // Without this the two paths disagreed, the append path dropped the mark.
+    // A mark past the content converts the last blank to a space base.
     let mut s = screen(80, 25);
     s.print_bytes(b"B");
     s.csi_dispatch(&[], 0, &[], b'S');

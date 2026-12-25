@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Replays captured Khmer, Noto Sans Khmer prompts: coeng clusters, spacing
-//! vowels, subscripts, and a reverse-video selection over the run.
+//! Replays captured Noto Sans Khmer prompts: coeng clusters, spacing vowels.
 
 const COLS: usize = 80;
 const ROWS: usize = 5;

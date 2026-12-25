@@ -6,14 +6,12 @@
 
 use super::*;
 
-/// Registers Devanagari Sangam MN if the system ships it. `false` means skip.
+/// Registers Devanagari Sangam MN; `false` means skip.
 fn register_devanagari() -> bool {
     register_font("Devanagari Sangam MN")
 }
 
-/// Renders `text` with an optional cursor column (`CUP`) or cell selection and
-/// returns the outline glyphs `, cell_col, pos.x, size.x`, sorted so two
-/// layouts compare glyph-by-glyph.
+/// Renders `text`, returning sorted outline glyphs.
 #[allow(clippy::type_complexity, reason = "test helper returns glyph triples plus the text length")]
 fn devanagari_outline(
     text: &str,
@@ -52,9 +50,7 @@ fn devanagari_outline(
     Some((ncols, glyphs))
 }
 
-/// The cursor and a cell selection moving through the `्क` virama cluster must
-/// keep the glyphs byte-stable: the virama joins the following consonant, so
-/// the cluster never splits.
+/// Cursor and selection over the `्क` cluster keep glyphs byte-stable.
 #[test]
 fn devanagari_virama_cluster_keeps_its_layout() {
     let _g = atlas_guard();

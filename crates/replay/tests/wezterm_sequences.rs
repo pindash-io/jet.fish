@@ -1,13 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! wezterm vt-sequence regression tests, transcribed from wezterm's
-//! `term/src/test/{c0,c1,csi}.rs`.  These exercise the *screen* layer's per-
-//! sequence behavior.  Cursor movement, erase versus insert semantics, scroll
-//! regions, BCE, not just the parser. Each test replays a compact vt sequence
-//! and asserts the cursor + visible lines.  wezterm's `TestTerm::new(rows,
-//! cols, scrollback=0)` is a fixed grid, which maps to cell screen's alternate
-//! screen, the same fixed-grid model used by the vt100-rust harness.
+//! wezterm vt-sequence regressions, exercising the screen layer's behavior.
 
 use jetfish_cell::CellScreen;
 use jetfish_geometry::Grid;
@@ -37,8 +31,7 @@ impl T {
         (self.screen.cursor_col(), self.screen.cursor_row())
     }
 
-    /// `rows` visible lines, trailing blanks trimmed, wezterm prunes trailing blank
-    /// cells. The semantic content is what these tests assert.
+    /// `rows` visible lines, trailing blanks trimmed; semantic content asserted.
     fn visible(&self) -> Vec<String> {
         (0..self.rows)
             .map(|r| {
@@ -138,9 +131,7 @@ fn ri_moves_up_and_scrolls() {
     let mut t = T::new(4, 2);
     t.print("a\r\nb\r\nc\r\nd.");
     t.assert_visible(&["a", "b", "c", "d."]);
-    // Four RIs scroll the grid down, dropping the bottom line; the last ri clamps
-    // at the top., Cursor-at-wrap-point is a wezterm/vt100-rust convention
-    // difference, so only content is asserted here.
+    // Four RIs scroll down, dropping the bottom line; only content is asserted.
     t.print("\x1bM\x1bM\x1bM\x1bM");
     t.assert_visible(&["", "a", "b", "c"]);
 }
@@ -159,8 +150,7 @@ fn vpa_is_one_based() {
 
 #[test]
 fn rep_persists_across_cursor_move() {
-    // xterm persists the `REP` preceding-character across control commands;
-    // only a new print or reset updates it.
+    // `REP` persists across control commands; only a new print updates it.
     let mut t = T::new(3, 4);
     t.print("h");
     t.print("\x1b[1;2H");
@@ -282,8 +272,7 @@ fn ed_2_erases_with_bce() {
 
 #[test]
 fn dch_789_erases_not_deletes() {
-    // `CSI 2 P` after an erase-to-line must blank, not delete the last two
-    // cells, leaving "foo" intact.
+    // `CSI 2 P` after an erase blanks, not deletes, leaving "foo".
     let mut t = T::new(1, 8);
     t.print("\x1b[40m\x1b[Kfoo\x1b[2P");
     t.assert_visible(&["foo"]);
@@ -310,9 +299,7 @@ fn delete_lines_respects_scroll_region() {
     t.print("\x1b[4;1H");
     t.print("aaa\r\nbbb");
     t.print("\x1b[2;1H");
-    // Scroll region rows 2-4, 1-based; `DECSTBM` homes to (0,0), so reposition the
-    // cursor into the region before dl, wezterm does the same `cup(0, 1)` after
-    // `set_scroll_region`.
+    // `DECSTBM` homes to (0,0); reposition the cursor into the region before dl.
     t.print("\x1b[2;4r");
     t.print("\x1b[2;1H");
     t.print("\x1b[2M");
@@ -343,8 +330,7 @@ fn su_scrolls_up_without_moving_cursor() {
 #[test]
 fn cht_cbt_move_to_tab_stops() {
     let mut t = T::new(2, 25);
-    // "1234567890..." fills the line; `CHT` jumps forward to the next tab stop,
-    // `CBT` jumps back.
+    // `CHT` jumps forward to the next tab stop, `CBT` back.
     t.print("a");
     t.print("\x1b[2I"); // `CHT` 2: forward two tab stops (8: 16)
     t.assert_cursor(16, 0);
@@ -354,8 +340,7 @@ fn cht_cbt_move_to_tab_stops() {
 
 #[test]
 fn ideographic_space_is_double_width() {
-    // U+3000, ideographic space is double-width; a following narrow char
-    // lands on the continuation column.
+    // U+3000 is double-width; the next char lands on the continuation.
     let mut t = T::new(1, 5);
     t.print("x\u{3000}x");
     t.assert_visible(&["x\u{3000}x"]);
@@ -363,8 +348,7 @@ fn ideographic_space_is_double_width() {
 
 #[test]
 fn hangul_jamo_cluster_round_trips() {
-    // `ᄒ` + `ᅡ` + `ᆫ`, three jamo form one 2-cell grapheme "`한`"; the combining
-    // marks must round-trip rather than be dropped.
+    // Three jamo form one 2-cell `한`; the marks round-trip.
     let mut t = T::new(2, 5);
     t.print("\u{1112}\u{1161}\u{11ab}");
     t.print("\r\n");
@@ -383,8 +367,7 @@ fn alt_screen_scroll_region_scrolls_only_region() {
 
 #[test]
 fn decslrm_wide_char_at_right_margin_wraps_whole_to_left_margin() {
-    // `DECSLRM` 3..7, `0-based 2..=6` + autowrap: a wide char straddling the
-    // right margin wraps whole to the left margin of the next line.
+    // A wide char straddling the right margin wraps whole.
     let mut t = T::new(3, 10);
     t.print("\x1b[?69h\x1b[3;7s\x1b[3G"); // margins, cursor at left margin
     t.print("abcde"); // cols 2..=6
@@ -412,8 +395,7 @@ fn rep_repeats_a_wide_char_as_two_cells() {
     t.print("\u{6587}\x1b[b");
     t.assert_cursor(4, 0);
     t.assert_visible(&["文文", ""]);
-    // Two wide chars, each 2 cells: the visible string alone can't prove the
-    // width, so assert the cell widths directly.
+    // Assert the cell widths directly, not just the visible string.
     let line = &t.screen.lines[0];
     let cells = line.visible_cells(&t.screen.text, t.screen.offset);
     assert_eq!(cells.cells.iter().map(|c| c.width()).collect::<Vec<_>>(), [2, 2]);

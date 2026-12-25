@@ -111,9 +111,7 @@ impl CellScreen {
             return;
         }
         if mode.contains(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN) {
-            // `DECLRMM`, `CSI ?69h/l` enables/disables the `DECSLRM`
-            // margins. Reset reverts to full width; the stored margins are
-            // kept.
+            // `DECLRMM` enables/disables the margins; reset reverts to full width.
             self.buf.flags.set(TermFlags::ENABLE_LEFT_AND_RIGHT_MARGIN, on);
             if !on {
                 self.reset_left_right_margin();
@@ -155,9 +153,7 @@ impl CellScreen {
     /// Enters the alternate screen, `?47/1047/1049h`.
     pub(crate) fn enter_alt_screen(&mut self, switch: AltScreenSwitch) {
         if self.is_alt() {
-            // When already in the alt screen, `?47h` is a no-op and
-            // `?1047/1049h` clears the grid. Re-entering must not touch the
-            // main screen.
+            // `?47h` is a no-op in the alt screen; `?1047/1049h` clears it.
             if switch.contains(AltScreenSwitch::CLEAR) {
                 self.bump_content();
                 let rows = self.shared.grid.y.max(1);
@@ -215,6 +211,7 @@ impl CellScreen {
         let grid = self.shared.grid;
         self.switch_alt(false, switch.contains(AltScreenSwitch::CLEAR), grid);
         // 1049 exit keeps the alt text but drops the images.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         if switch.contains(AltScreenSwitch::SAVE) {
             self.alt.buf_mut().clear_images();
         }

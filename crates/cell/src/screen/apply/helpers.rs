@@ -26,9 +26,7 @@ impl CellScreen {
             Move::Up(n) => self.move_vertical(false, n),
             Move::Down(n) => self.move_vertical(true, n),
             Move::Right(n) => {
-                // `CUF`/`HPR` stop at the `DECSLRM` right margin when the cursor
-                // is inside the region; outside the region they run to the
-                // screen edge.
+                // `CUF`/`HPR` stop at the right margin inside the region, else the edge.
                 let limit =
                     jetfish_geometry::high_limit(self.cursor.x, self.buf.margin.y, self.last_col());
                 let new_x = (self.cursor.x + n).min(limit);
@@ -119,6 +117,7 @@ impl CellScreen {
     /// 0 below, 1 above, 2 all, 3 scrollback.
     pub(super) fn apply_erase_display(&mut self, mode: u8, selective: bool) {
         // Any `ED` removes the decoded terminal image.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         self.clear_image();
         match mode {
             0 => self.erase_to_end_of_display(selective),
@@ -188,9 +187,7 @@ impl CellScreen {
 
     /// Sets the scroll region, `CSI Ps;Ps r`.
     pub(super) fn set_scroll_region(&mut self, top: usize, bottom: usize) {
-        // The scroll region is defined against the screen size, not the
-        // current grid height, the main screen grid grows. `DECSTBM` with
-        // top >= bottom is a no-op, xterm keeps the previous region.
+        // The region is against screen size, not grid height; top>=bottom is a no-op.
         let Some(r) = jetfish_geometry::clamp_pair(top, bottom, self.last_row()) else {
             return;
         };
@@ -354,9 +351,7 @@ impl CellScreen {
 
         let state = self.state_mut();
         let cells = coerce_cells(&mut state.lines, &state.text, state.offset, y);
-        // A line longer than the margin, autowrap-off overflow shifts its
-        // overflow into the margin on delete, so the fill goes after it, not
-        // at the margin's last cell, which would orphan it.
+        // The fill goes after the overflow, not the margin's last cell.
         let overflow = cells.len() > right + 1;
         // Drain the n cells in one O(n) shift, not n removes. Blank the
         // wide-char halves straddling the drain boundaries.
@@ -370,10 +365,7 @@ impl CellScreen {
             }
             cells.drain(x..end);
         }
-        // Fill blanks at the right edge of the margin region, preserving the
-        // cells after the right margin. One splice, O(n) shift, not n
-        // O(cells) inserts: a large `CSI Ps P` was O(n^2), mirroring the
-        // `ICH` fix above.
+        // Fill blanks at the right margin edge, preserving the cells after it.
         let at = if overflow { right + 1 } else { right.saturating_sub(n) + 1 };
         if at <= cells.len() {
             cells.splice(at..at, core::iter::repeat_n(Cell::null(), n));

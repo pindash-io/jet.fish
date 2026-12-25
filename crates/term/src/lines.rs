@@ -87,6 +87,17 @@ impl CellTerm {
     pub(crate) fn wrapped_before(&self, abs: usize) -> bool {
         abs.checked_sub(1).and_then(|prev| self.line_at(prev)).is_some_and(|l| l.wrapped())
     }
+
+    /// Returns `true` when `a` and `b` belong to the same soft-wrapped
+    /// logical line.
+    pub(crate) fn same_logical_line(&self, a: usize, b: usize) -> bool {
+        let (lo, hi) = (a.min(b), a.max(b));
+        let mut line = hi;
+        while line > lo && self.wrapped_before(line) {
+            line -= 1;
+        }
+        line == lo
+    }
 }
 
 #[cfg(test)]
@@ -102,8 +113,7 @@ mod tests {
         let mut parser = vtty::Parser::new();
         parser.advance(&mut screen, b"hello\n");
         let plain = screen.lines[0].content_hash(&screen.text, screen.offset, &screen.styles);
-        // Appending another line below must not change the first line's hash,
-        // the frozen-scrollback property: off-viewport rows stay cached.
+        // Appending below must not change the first line's hash (frozen scrollback).
         parser.advance(&mut screen, b"world\n");
         assert_eq!(
             plain,

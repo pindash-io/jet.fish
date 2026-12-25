@@ -17,7 +17,10 @@ pub(crate) struct DockTab {
 }
 
 /// The actions polled from the menu bar.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "the menu bar only polls actions on macOS")
+)]
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum MenuAction {
     None,

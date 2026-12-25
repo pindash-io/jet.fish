@@ -138,7 +138,7 @@ impl Window {
     }
 
     /// Returns the window rect `(0, 0, w, h)` in physical px.
-    pub(crate) fn rect(&self) -> Vec4 {
+    pub(crate) const fn rect(&self) -> Vec4 {
         let c = &self.renderer.config;
         Vec4::new(0.0, 0.0, c.width as f32, c.height as f32)
     }
@@ -215,12 +215,9 @@ fn surface_config(
         .copied()
         .or_else(|| caps.formats.first().copied())
         .whatever_context::<_, jetfish_protocol::Error>("no compatible surface format")?;
-    // RENDER_ATTACHMENT only: COPY_DST would force a per-drawable readable
-    // backing, ~2× the surface memory.
-    // Fifo, vsync, is the stable default; Mailbox judders when the frame rate
-    // doesn't divide the refresh rate.
-    // Opaque: the background is fully opaque; premultiplied alpha flashed black
-    // on some compositors.
+    // RENDER_ATTACHMENT only: COPY_DST forces ~2× surface memory.
+    // Fifo (vsync) is stable; Mailbox judders at non-dividing rates.
+    // Opaque: premultiplied alpha flashed black on some compositors.
     Ok(wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         format,
@@ -365,8 +362,7 @@ mod tests {
             // After a right-split, the new, right surface is the split base.
             assert_eq!(w.tabs[0].focused, 1);
 
-            // No cursor position known yet: the click must keep the current focus
-            // instead of assuming the top-left surface.
+            // No cursor position yet: keep the current focus, not top-left.
             w.cursor_pos = None;
             w.focus_clicked(win_rect());
             assert_eq!(w.tabs[0].focused, 1, "unknown click position keeps the current focus");
@@ -415,8 +411,7 @@ mod tests {
             assert!(!w.tabs[0].surfaces[0].focused);
         }
 
-        /// Engine that records `report_focus` and `set_color_scheme` calls, so the
-        /// `DEC 1004` and `DEC 2031` wiring is assertable without a window.
+        /// Engine recording report_focus + set_color_scheme for assertable wiring.
         pub(super) struct AppearanceRecorder {
             focus: Arc<Mutex<Vec<bool>>>,
             scheme: Arc<Mutex<Vec<u8>>>,
@@ -533,8 +528,7 @@ mod tests {
 
         #[test]
         fn full_window_centers_the_cursor() {
-            // Full window, no padding, no scroll: a 1-cell cursor at (10, 3) with
-            // a 8×16 cell centers at (10.5, 3.0) cells.
+            // A 1-cell cursor at (10,3) with 8×16 cells centers at (10.5,3.0).
             let (pos, size) = ime_cursor_area(
                 U16Vec2::new(10, 3),
                 1,
@@ -659,8 +653,7 @@ mod tests {
         fn route_scroll_stays_bound_to_the_owner_surface() {
             let mut w = TabShell::with_tabs(vec![Tab::new(surface())]);
             w.tabs[0].split(SplitDirection::Horizontal, false, surface());
-            // The right surface started the gesture; hover later moved to the
-            // left surface, active is 0. Momentum must still reach the owner.
+            // Momentum reaches the gesture owner, not the hovered surface.
             let owner = w.tabs[0].surfaces[1].id;
             w.tabs[0].hovered = 0;
             w.scroll_owner = Some(owner);
@@ -705,16 +698,14 @@ mod tests {
                 });
             };
 
-            // Hover the right pane and scroll: it reaches the right pane and does
-            // not pin a gesture owner, a discrete wheel has no Start/End phase.
+            // A discrete wheel has no Start/End, so no gesture owner is pinned.
             w.tabs[0].hovered = 1;
             wheel(&mut w);
             assert!(w.tabs[0].surfaces[1].scroll.dirty);
             assert!(!w.tabs[0].surfaces[0].scroll.dirty);
             assert!(w.scroll_owner.is_none(), "discrete wheel must not pin a scroll owner");
 
-            // Hover the left pane and scroll again: the discrete wheel must not
-            // stay bound to the right pane from the previous wheel.
+            // The wheel must not stay bound to the previous pane.
             for s in &mut w.tabs[0].surfaces {
                 s.scroll.dirty = false;
             }
@@ -729,8 +720,7 @@ mod tests {
             let mut w = TabShell::with_tabs(vec![Tab::new(surface())]);
             w.tabs[0].split(SplitDirection::Horizontal, false, surface());
 
-            // A thumb drag started on the left pane; the mouse wandered over the
-            // right pane before the release.
+            // A thumb drag started on the left; the mouse wandered right.
             w.tabs[0].surfaces[0].scroll.drag = true;
             w.tabs[0].hovered = 1;
 
@@ -823,8 +813,7 @@ mod tests {
             // The new, right surface is the split base + cursor focus.
             assert!(tab.surfaces[1].focused);
             assert!(!tab.surfaces[0].focused);
-            // Hovering the left surface routes scroll there, but the cursor
-            // stays on the split base.
+            // Hovering the left surface routes scroll; the cursor stays on the base.
             tab.hover_at(Vec2::new(200.0, 300.0), Vec4::new(0.0, 0.0, 800.0, 600.0));
             assert_eq!(tab.hovered, 0);
             assert!(!tab.surfaces[0].focused);
@@ -837,8 +826,7 @@ mod tests {
             tab.split(SplitDirection::Horizontal, false, surface());
             let win = Vec4::new(0.0, 0.0, 800.0, 600.0);
 
-            // Hover the left, blurred pane: it becomes the wheel target, so
-            // its scrollbar shows even though the cursor stays on the right.
+            // A blurred pane becomes the wheel target; its scrollbar shows.
             tab.hover_at(Vec2::new(200.0, 300.0), win);
             assert!(tab.surfaces[0].hovered);
             assert!(!tab.surfaces[1].hovered);
@@ -854,8 +842,7 @@ mod tests {
             let calls = Arc::new(Mutex::new(Vec::new()));
             let mut tab = Tab::new(activated_surface(calls.clone()));
             tab.split(SplitDirection::Horizontal, false, activated_surface(calls.clone()));
-            // `Tab::new` activates the first surface; `split` then deactivates
-            // the old surface and activates the new one.
+            // Tab::new activates the first surface; split switches.
             assert_eq!(*calls.lock().unwrap(), vec![true, false, true]);
         }
 
@@ -906,8 +893,7 @@ mod tests {
 
         #[test]
         fn split_resize_passes_split_view_size_in_all_directions() {
-            // Left / right / top / bottom splits must each send the engine, and hence nvim
-            // via SIGWINCH, its own view size, never the shared window.
+            // Each split sends its own view size, never the shared window.
             for (dir, before, expected) in [
                 (SplitDirection::Horizontal, true, Vec2::new(400.0, 600.0)), // left
                 (SplitDirection::Horizontal, false, Vec2::new(400.0, 600.0)), // right
@@ -923,11 +909,7 @@ mod tests {
             }
         }
 
-        /// Closing a pane gives its band to the siblings that shared it.
-        ///
-        /// Both panes of the split band take the freed space in proportion to their
-        /// prior widths, so a `2:1:1` row of panes stays `2:1:1` after the leftmost of
-        /// them closes.
+        /// Closing a pane gives its band to the siblings proportionally.
         #[test]
         fn close_absorbs_into_the_sibling_band_proportionally() {
             // A top; B C D in a row below.
@@ -984,8 +966,7 @@ mod tests {
 
         #[test]
         fn close_nested_pane_focuses_the_split_sibling() {
-            // A | B; B on top, C below. Closing B leaves A and C, C taking the full
-            // right half.
+            // Closing B leaves A and C; C takes the full right half.
             let mut tab = Tab::new(surface());
             tab.split(SplitDirection::Horizontal, false, surface());
             tab.split(SplitDirection::Vertical, false, surface());
@@ -1012,8 +993,7 @@ mod tests {
 
         #[test]
         fn close_corner_of_a_grid_keeps_the_column() {
-            // `2x2` grid. Closing the top-left pane gives the pane beneath it the
-            // whole left column instead of flattening the top row.
+            // Closing the top-left gives the pane below the whole left column.
             let mut tab = Tab::new(surface());
             tab.split(SplitDirection::Horizontal, false, surface());
             tab.focused = 0;
@@ -1030,8 +1010,7 @@ mod tests {
 
         #[test]
         fn close_deep_band_keeps_the_sibling_width_ratio() {
-            // A on top; B C D E in a row below. Closing B leaves C D E sharing the
-            // row in their original `2:1:1` ratio.
+            // Closing B leaves C D E sharing the row in their 2:1:1 ratio.
             let mut tab = Tab::new(surface());
             tab.split(SplitDirection::Vertical, false, surface());
             tab.split(SplitDirection::Horizontal, false, surface());
@@ -1094,8 +1073,7 @@ mod tests {
             assert!(w.close_tab());
         }
 
-        // Tab switch must present immediately, not wait out a stale resize
-        // coalesce armed by the switch-time `handle_resize`.
+        // Tab switch presents immediately, not waiting out the resize coalesce.
 
         #[test]
         fn switch_tab_clears_stale_resize_coalescing() {
@@ -1137,10 +1115,7 @@ mod tests {
         }
     }
 
-    /// `TextEngine` that does nothing.
-    ///
-    /// Enough to construct a `TerminalSurface` for layout/focus tests without a
-    /// GPU or PTY.
+    /// TextEngine that does nothing, enough for layout/focus tests.
     pub(super) struct DummyEngine;
     crate::stub_rendering!(DummyEngine, 14.0);
 
@@ -1167,9 +1142,7 @@ mod tests {
         TerminalSurface::new(Box::new(DummyEngine) as Engine, &shared)
     }
 
-    /// Engine that records `set_activated` calls, for split-focus assertions.
-    /// Shared across the surfaces of one test tab, so the recording order follows
-    /// `update_focus_flags`' iteration order.
+    /// Engine recording set_activated calls, shared across a test tab.
     pub(super) struct ActivatedRecorder {
         calls: Arc<Mutex<Vec<bool>>>,
     }
@@ -1243,8 +1216,7 @@ mod tests {
         TerminalSurface::new(Box::new(RecordingEngine { resizes }) as Engine, &shared)
     }
 
-    /// Engine whose `poll` advances its layout generation by a caller-controlled
-    /// amount: the observable half of the wake-before-redraw fix.
+    /// Engine whose poll advances its layout generation by a set amount.
     pub(super) struct PollingEngine {
         polls: Arc<Mutex<usize>>,
         generation: Arc<Mutex<u64>>,

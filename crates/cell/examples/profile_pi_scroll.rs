@@ -26,7 +26,7 @@ use jetfish_text::Raster;
 const COLS: usize = 80;
 const ROWS: usize = 52;
 
-fn glyph_frame(atlas_gen: u64, cell_h: f32, width: f32, height: f32) -> GlyphFrame {
+const fn glyph_frame(atlas_gen: u64, cell_h: f32, width: f32, height: f32) -> GlyphFrame {
     GlyphFrame {
         scroll_y: 0.0,
         atlas_gen,

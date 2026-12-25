@@ -1,17 +1,9 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Diffs the cell screen against alacritty on the pending divergence seeds.
+//! Diffs the cell screen against alacritty on pending divergence seeds.
 
 #![allow(clippy::cast_possible_truncation, reason = "grid sizes fit the cell types")]
-//! Cell-screen versus alacritty differential.  Feed each pending divergence fixture
-//! to the jetfish cell screen and `alacritty_terminal::Term`, a modern
-//! reference terminal model, and report where they agree/differ.  This is the
-//! "cell versus reference" disambiguation for the line-versus-cell fuzz backlog:
-//! alacritty handles wide/emoji/ZWJ/VS16 width the way a real terminal does,
-//! unlike the simpler `vt100` model, whose wrap behavior differs from both
-//! jetfish screens and produced noise.  Run: `cargo test -p jetfish_replay
-//! --test cell_vs_alacritty -- --nocapture`.
 #![allow(missing_docs, reason = "diagnostic differential, not public API")]
 
 use alacritty_terminal::Term;
@@ -36,8 +28,7 @@ fn cell_row_text(cell: &CellScreen, row: usize) -> String {
     cell.lines.get(row).map(|l| trim(&l.text(&cell.text, cell.offset))).unwrap_or_default()
 }
 
-/// alacritty's visible row text, trailing blanks trimmed, combining
-/// zerowidth marks into the base cell.
+/// alacritty's visible row text, blanks trimmed, marks merged into the base.
 fn alacritty_row_text(term: &Term<VoidListener>, visible_row: usize) -> String {
     let grid = term.grid();
     let offset = grid.display_offset();
@@ -53,8 +44,7 @@ fn alacritty_row_text(term: &Term<VoidListener>, visible_row: usize) -> String {
         if c == '\u{0}' {
             break;
         }
-        // A wide char's continuation cell is a space with WIDE_CHAR_SPACER:
-        // skip it, the cell screen's `text()` also omits the continuation.
+        // Skip the wide continuation cell, as `text()` does.
         if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
             continue;
         }

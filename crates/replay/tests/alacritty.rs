@@ -13,8 +13,7 @@ fn fixture_names() -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(jetfish_replay::conformance_dir("alacritty"))
         .unwrap()
         .filter_map(|e| e.ok())
-        // Each recording is a directory, `recording`, `size.json`, `snapshot.txt`;
-        // skip readme.md / license.
+        // Each recording is a directory; skip readme.md / license.
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
@@ -26,8 +25,7 @@ fn read(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Dump the visible viewport, last `rows` lines + cursor into a stable,
-/// diff-friendly string. Cells with non-default attributes are annotated.
+/// Dumps the viewport as a stable string; non-default attrs are annotated.
 fn dump(screen: &CellScreen, rows: usize) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "cursor {} {}", screen.cursor_row(), screen.cursor_col());
@@ -42,8 +40,7 @@ fn dump(screen: &CellScreen, rows: usize) -> String {
         for cell in &cells {
             let w = cell.width() as usize;
             let attrs = cell.attrs(&screen.styles);
-            // Wide chars occupy `w` columns; the continuation reads as blank.
-            // NUL blank placeholders read as spaces in the dump.
+            // Wide continuation reads as blank; NUL placeholders read as spaces.
             text.push(if cell.ch() == '\0' { ' ' } else { cell.ch() });
             for _ in 1..w {
                 text.push(' ');

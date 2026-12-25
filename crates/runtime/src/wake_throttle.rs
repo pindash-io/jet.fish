@@ -117,7 +117,7 @@ mod tests {
         let (slot, count) = make_slot();
         let throttle = WakeThrottle::new(slot);
 
-        // Burst within one interval: first wakes immediately, subsequent calls arm one timer.
+        // Burst within an interval: first wakes now, the rest arm one timer.
         throttle.wake(&handle);
         throttle.wake(&handle);
         throttle.wake(&handle);
@@ -148,7 +148,7 @@ mod tests {
         throttle.wake(&handle);
         assert_eq!(count.load(Ordering::Relaxed), 1);
 
-        // Cancel before the interval expires (e.g. shell exited and woke immediately).
+        // Cancel before the interval expires.
         throttle.disarm(&handle);
         let mut data = ();
         event_loop
@@ -156,7 +156,7 @@ mod tests {
             .expect("dispatch");
         assert_eq!(count.load(Ordering::Relaxed), 1);
 
-        // Past the interval again, the next wake fires immediately without stale `pending`.
+        // Past the interval, the next wake fires immediately.
         throttle.wake(&handle);
         assert_eq!(count.load(Ordering::Relaxed), 2);
     }

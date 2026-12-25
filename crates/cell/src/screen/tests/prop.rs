@@ -2,15 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! Deterministic pseudo-random streams over the real screen.
-//!
-//! Targeted tests each pin one behavior. This one walks the state space
-//! they share: scroll regions, left/right margins, the alternate screen,
-//! wide glyphs, erase and the queries, interleaved at random but from a fixed
-//! seed, so a failure reproduces exactly.
 
 use super::*;
 
-/// xorshift64*, so the stream is identical on every machine and run.
+/// xorshift64*, so the stream is deterministic.
 struct Rng(u64);
 
 impl Rng {
@@ -33,8 +28,7 @@ impl Rng {
     }
 }
 
-/// One random construct.  A complete sequence, never a fragment, the parser's
-/// chunk handling is covered elsewhere.
+/// One complete random sequence, never a fragment.
 fn construct(r: &mut Rng, cols: usize) -> Vec<u8> {
     let row = 1 + r.below(8);
     let col = 1 + r.below(cols);
@@ -114,8 +108,7 @@ fn check(s: &mut CellScreen, cols: usize, rows: usize, step: usize) {
             !text.chars().any(|c| (c as u32) < 0x20 || c as u32 == 0x7f),
             "step {step}: row {row} holds a control character: {text:?}"
         );
-        // A row is a fixed number of cells wide: a wide glyph may not hang
-        // over the margin.
+        // A row is fixed-width: a wide glyph may not hang over the margin.
         let width = vtty_width::cell_width_sum(&text);
         assert!(
             width <= cols,

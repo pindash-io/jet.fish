@@ -6,6 +6,7 @@
 //! Converts printable text to cell runs, the `cat` hot path. Stays clustered
 //! until a mid-line edit forces materialization.
 
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 use alloc::vec::Vec;
 
 use jetfish_line::Line;
@@ -21,9 +22,7 @@ mod run;
 impl CellScreen {
     #[inline]
     pub(crate) fn cur_line(&mut self) -> &mut Line {
-        // Aggressive cursor movement, nvim's startup can leave `cursor.y`
-        // past the last line; pad on access instead of panicking. The hot
-        // path checks the length once and indexes directly.
+        // Pad on access instead of panicking past the last line.
         let y = self.cursor.y;
         if y < self.lines.len() {
             return &mut self.lines[y];
@@ -51,6 +50,7 @@ impl CellScreen {
     /// Advances the cursor `written` cells and applies the right-margin rule.
     #[inline]
     fn advance_cursor(&mut self, written: usize, right_limit: usize) {
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         let start_x = self.cursor.x;
         let row = self.cursor.y;
         self.cursor.x += written;
@@ -68,6 +68,7 @@ impl CellScreen {
             self.cursor.x = self.cursor.x.min(right_limit - 1);
             self.scratch.set(Flags::WRAP_PENDING, false);
         }
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         if !self.buf.images.is_empty() {
             let cell = self.shared.cell.as_vec2();
             erase_sixel_overlap(&mut self.buf, cell, start_x, row, written);
@@ -89,9 +90,7 @@ impl CellScreen {
         if !vtty_width::is_zwj_target(first) {
             return 0;
         }
-        // The whole continuation prefix merges: the first char plus its
-        // trailing 0-width selectors. The DFA's first width already folds
-        // them into the base, so read only the first entry.
+        // The continuation prefix merges; read only the first DFA width.
         jetfish_line::first_cell_width(text).unwrap_or(0)
     }
 
@@ -106,6 +105,7 @@ impl CellScreen {
 
 /// Removes any Sixel image whose extent overlaps the just-written cells.
 #[inline]
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 pub(crate) fn erase_sixel_overlap(
     buf: &mut jetfish_shell::BufferState,
     cell: glam::Vec2,

@@ -5,7 +5,9 @@
 //!
 //! Sixel, kitty graphics, `DECRQSS`, `XTGETTCAP`, iTerm2 sync.
 
-use jetfish_command::{Apply, Command, Handler, apply_dcs_query};
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
+use jetfish_command::apply_dcs_query;
+use jetfish_command::{Apply, Command, Handler};
 use vtty::TermFlags;
 
 use crate::screen::CellScreen;
@@ -18,24 +20,28 @@ impl Handler<CellScreen> for Dcs {
         s.flush();
         // Legacy iTerm2 synchronized updates, `DCS = 1 s` begin, `DCS = 2 s` end: the
         // pre-2026 form of `CSI ?2026h/l`.
-        if ints.contains(&b'=') && final_byte == b's' {
+        if final_byte == b's' && ints.contains(&b'=') {
             let Some(n) = params.first() else {
                 return;
             };
             if matches!(n, 1 | 2) {
                 s.apply(Command::SetMode { mode: TermFlags::SYNC_OUTPUT, on: *n == 1 });
             }
+            #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
             return;
         }
         // `DECRQSS`, `DCS $ q <setting> ST` and `XTGETTCAP`, `DCS + q <hex> ST`
         // are tiny queries, distinct from the image payloads.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         s.shared.image.begin(ints, final_byte);
     }
 
+    #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
     fn dcs_put(&mut self, s: &mut CellScreen, byte: u8) {
         s.shared.image.push(byte);
     }
 
+    #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
     fn dcs_unhook(&mut self, s: &mut CellScreen) {
         // A buffered `DCS` query, `DECRQSS` / `XTGETTCAP` is applied first.
         if let Some((hex, payload)) = s.shared.image.take_query() {

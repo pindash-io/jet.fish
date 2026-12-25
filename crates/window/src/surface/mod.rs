@@ -294,8 +294,7 @@ mod tests {
 
     #[test]
     fn wheel_button_prefers_horizontal_and_maps_direction() {
-        // Horizontal wins over vertical, and the macOS convention maps
-        // positive x to the wheel-left button, content scrolls left.
+        // Horizontal wins; macOS maps positive x to wheel-left.
         assert_eq!(
             super::TerminalSurface::wheel_button(1.0, 0.5),
             Some(crate::MouseButton::WheelLeft)
@@ -324,17 +323,13 @@ mod tests {
 
     #[test]
     fn scrollbar_thumb_clamps_to_viewport_when_shorter_than_min() {
-        // Regression: a very short window, viewport.y < SCROLLBAR_MIN_THUMB
-        // used to call `clamp, SCROLLBAR_MIN_THUMB, viewport.y` with
-        // `min > max` and panic. The thumb must fill the whole tiny track.
+        // A very short viewport's thumb fills the whole track (no min>max panic).
         let viewport = Vec2::new(1330.0, 26.0);
         let sb = jetfish_gpu::scroll::Scrollbar::new(viewport, 1000.0, 0.0, 60.0, 1.0).unwrap();
         assert_eq!(sb.thumb.size.y, viewport.y);
         assert_eq!(sb.track.size.y, 0.0);
 
-        // The normal path: the thumb is the viewport's line fraction of the
-        // content, `rows / total`, not the raw px fraction: a leftover
-        // margin must not inflate the thumb.
+        // The thumb is `rows/total`, not the raw px fraction.
         let viewport = Vec2::new(1330.0, 400.0);
         let sb = jetfish_gpu::scroll::Scrollbar::new(viewport, 1000.0, 0.0, 60.0, 1.0).unwrap();
         assert_eq!(sb.thumb.size.y, 150.0); // 6 rows / 16 lines * 400
@@ -344,8 +339,7 @@ mod tests {
 
     #[test]
     fn scrollbar_thumb_stays_pinned_when_rows_step_on_resize() {
-        // The thumb must not jump when `rows` steps on a height resize: the
-        // viewport's top line stays pinned, so the thumb must too.
+        // The thumb stays pinned when `rows` steps on a height resize.
         let cell = 36.0;
         let content_h = 42.0 * cell; // 42 lines
         // A pinned top line: view_start = 42 - scroll_lines - rows = 7.
@@ -376,19 +370,16 @@ mod tests {
 
     #[test]
     fn motion_forwarding_gates_on_mouse_modes() {
-        // `DEC 1003`, any-motion forwards every move, even hover without a
-        // button held.
+        // `DEC 1003` forwards every move, even hover without a button.
         assert!(should_forward_motion(true, false, false, false));
         assert!(should_forward_motion(true, false, true, false));
-        // `DEC 1002`, button-motion forwards only while a button is held:
-        // pi's fullscreen selection drags rely on this.
+        // `DEC 1002` forwards only while a button is held.
         assert!(should_forward_motion(false, true, true, false));
         assert!(!should_forward_motion(false, true, false, false));
         // No mouse motion tracking: never forward.
         assert!(!should_forward_motion(false, false, true, false));
         assert!(!should_forward_motion(false, false, false, false));
-        // A local text-selection drag always suppresses forwarding, even in
-        // any-motion mode, Shift-click selection.
+        // A local selection drag suppresses forwarding even in any-motion.
         assert!(!should_forward_motion(true, false, true, true));
         assert!(!should_forward_motion(false, true, true, true));
     }
@@ -398,9 +389,7 @@ mod tests {
         let cell = |x, y| U16Vec2::new(x, y);
         // The first motion event always forwards, no previous cell.
         assert!(motion_cell_changed(None, cell(5, 3)));
-        // A sub-cell pixel jitter maps to the same cell, so nothing is forwarded,
-        // which is what stops a spurious drag/move from resetting the child's
-        // double-click tracking.
+        // Sub-cell jitter maps to the same cell, not forwarded.
         assert!(!motion_cell_changed(Some(cell(5, 3)), cell(5, 3)));
         // Crossing a cell boundary forwards again.
         assert!(motion_cell_changed(Some(cell(5, 3)), cell(6, 3)));
@@ -414,8 +403,7 @@ mod tests {
     /// Recorder's shared event log.
     type MouseLog = std::rc::Rc<std::cell::RefCell<Vec<MouseEvent>>>;
 
-    /// `TextEngine` reporting `DEC 1002`, button-motion and recording every
-    /// forwarded mouse event, so click/drag forwarding is observable.
+    /// TextEngine reporting `DEC 1002` and every forwarded mouse event.
     struct MouseRecorder {
         cell: Vec2,
         rows: usize,
@@ -454,8 +442,7 @@ mod tests {
     crate::stub_facets!(MouseRecorder);
 
     fn mouse_recorder_surface(events: MouseLog) -> super::TerminalSurface {
-        // Isolate from resize tests: `handle_resize` arms the global resize flag,
-        // which suppresses mouse forwarding until the app resets it.
+        // handle_resize arms the global flag, suppressing forwarding.
         jetfish_globals::Phase::set_resizing(false);
         super::TerminalSurface::new(
             Box::new(MouseRecorder { cell: Vec2::new(9.0, 18.0), rows: 24, events }) as Engine,
@@ -511,8 +498,7 @@ mod tests {
 
     #[test]
     fn cell_at_floors_sub_cell_pixel_jitter_to_the_same_cell() {
-        // The dedup relies on `cell_at` flooring pixel: cell, so a 1-pixel
-        // jitter within a cell never changes the reported cell. Cell is 9×18.
+        // cell_at floors pixel:cell; 1px jitter never changes the cell.
         let cell = |p: Vec2| (p / Vec2::new(9.0, 18.0)).floor().max(Vec2::ZERO).as_u16vec2();
         let at = |x: f32, y: f32| cell(Vec2::new(x, y));
         assert_eq!(at(20.0, 40.0), at(20.9, 40.9)); // same cell
@@ -523,9 +509,7 @@ mod tests {
 
     #[test]
     fn viewport_cell_at_shifts_for_sub_cell_scroll() {
-        // 9×18 cells, scrolled up 4px, `frac = 4`: the glyphs shift down by
-        // 4px, so a click in the top 4px of a row maps to the row above, not
-        // the row below.
+        // scrolled 4px: a click in the top 4px maps to the row above.
         let cell = |x: f32, y: f32| viewport_cell_at(Vec2::new(x, y), Vec2::new(9.0, 18.0), 4.0);
         assert_eq!(cell(0.0, 17.0), U16Vec2::new(0, 0)); // bottom of row 0
         assert_eq!(cell(0.0, 21.0), U16Vec2::new(0, 0)); // top of row 1 shifted: row 0
@@ -538,9 +522,7 @@ mod tests {
 
     #[test]
     fn viewport_cell_at_subtracts_the_bottom_anchor_margin() {
-        // 9×18 cells, 5-row grid, viewport inner height 99px, 5.5 cells: the
-        // bottom-anchor glue shifts content down by the 9px leftover. A click
-        // near a cell's bottom must map to that cell.
+        // The bottom-anchor glue (9px) shifts content; a click maps to that cell.
         let margin = 99.0 - 5.0 * 18.0; // 9px
         let cell = |x: f32, y: f32| viewport_cell_at(Vec2::new(x, y), Vec2::new(9.0, 18.0), margin);
         assert_eq!(cell(0.0, 89.0), U16Vec2::new(0, 4)); // bottom of row 4
@@ -550,8 +532,7 @@ mod tests {
 
     #[test]
     fn alt_grid_vscale_keeps_glyph_size() {
-        // The stretch was removed: glyph/cell sizes stay fixed on resize, so
-        // the sub-cell margin is a gap, not a stretch.
+        // No stretch: glyph/cell sizes stay fixed; the margin is a gap.
         assert_eq!(alt_grid_vscale(99.0, 18.0, true, false), 1.0);
         assert_eq!(alt_grid_vscale(90.0, 18.0, true, false), 1.0);
         assert_eq!(alt_grid_vscale(99.0, 18.0, false, false), 1.0);
@@ -560,16 +541,14 @@ mod tests {
 
     #[test]
     fn grid_vscale_keeps_glyph_size() {
-        // Neither the main nor the alt screen stretches; the grid reflows,
-        // glyph/cell sizes stay fixed.
+        // Neither screen stretches; the grid reflows, sizes stay fixed.
         assert_eq!(grid_vscale(false, 99.0, 18.0, true, false), 1.0);
         assert_eq!(grid_vscale(true, 99.0, 18.0, true, false), 1.0);
     }
 
     #[test]
     fn alt_grid_click_maps_to_the_unstretched_row() {
-        // Without the stretch the effective cell height is the natural 18px,
-        // so a click maps to the un-stretched row.
+        // Without stretch, the effective cell height is 18px.
         let vscale = alt_grid_vscale(99.0, 18.0, true, false);
         let cell_h = 18.0 * vscale;
         let cell = |y: f32| viewport_cell_at(Vec2::new(0.0, y), Vec2::new(9.0, cell_h), 0.0);
@@ -579,9 +558,7 @@ mod tests {
 
     #[test]
     fn scrollbar_thumb_x_anchors_to_the_surface_not_the_grid() {
-        // The scrollbar is window chrome: its margin sits at the window/split right
-        // edge. The grid's right padding must not inset the thumb, the old grid-
-        // relative x left it `padding.right` too far from the edge.
+        // The scrollbar sits at the window edge, not inset by grid padding.
         assert!((scrollbar_thumb_x(800.0, 6.0, 1.0) - 791.0).abs() < 0.01);
         // 2x DPI doubles both the thumb width and the margin.
         assert!((scrollbar_thumb_x(800.0, 12.0, 2.0) - 782.0).abs() < 0.01);
@@ -589,9 +566,7 @@ mod tests {
 
     #[test]
     fn surface_cursor_keeps_the_padding_local_cursor_drops_it() {
-        // `local_cursor` maps to grid coords, padding subtracted for cell
-        // selection; `surface_cursor` keeps surface coords for overlay
-        // hit-testing, the scrollbar thumb is drawn in surface coords.
+        // `local_cursor` maps to grid coords; `surface_cursor` for overlays.
         let mut surface = selection_surface(Vec2::new(9.0, 18.0), 5);
         surface.rect = Vec4::new(0.0, 0.0, 1.0, 1.0);
         let pad = surface.pad();
@@ -650,8 +625,7 @@ mod tests {
         );
     }
 
-    /// `TextEngine` that records `resize` calls, so the window shell's
-    /// resize propagation can be asserted without a GPU/window.
+    /// TextEngine that records `resize` calls for assertable propagation.
     struct ResizeRecorder {
         resizes: Arc<Mutex<Vec<Vec2>>>,
         layouts: Arc<Mutex<usize>>,
@@ -688,8 +662,7 @@ mod tests {
 
     crate::stub_facets!(ResizeRecorder);
 
-    /// Freshly created surface sizes its grid from the window's actual dims
-    /// immediately, no `Resized` event is guaranteed for a new window.
+    /// A new surface sizes its grid from the window dims immediately.
     #[test]
     fn handle_resize_propagates_window_size_to_the_engine() {
         let resizes = Arc::new(Mutex::new(Vec::new()));
@@ -709,8 +682,7 @@ mod tests {
         assert_eq!(*resizes.lock().unwrap(), vec![Vec2::new(800.0, 600.0)]);
     }
 
-    /// Engine sizes its grid from the padding-adjusted inner extent;
-    /// passing the full window size made the scroll math disagree by the padding.
+    /// The engine sizes from the padding-adjusted inner extent.
     #[test]
     fn handle_resize_subtracts_padding_before_sizing_the_grid() {
         let resizes = Arc::new(Mutex::new(Vec::new()));
@@ -732,9 +704,7 @@ mod tests {
         assert_eq!(*resizes.lock().unwrap(), vec![Vec2::new(800.0 - 40.0, 600.0 - 40.0)]);
     }
 
-    /// Rapid drag reflows on every `Resized` but defers the glyph layout/upload to
-    /// the next `redraw_layout`, per-event layout lagged and left the old drawable
-    /// stretched: the "lazy afterimage".
+    /// Rapid drag defers glyph upload to the next redraw (lazy afterimage).
     #[test]
     fn handle_resize_defers_layout_to_the_next_redraw() {
         let resizes = Arc::new(Mutex::new(Vec::new()));
@@ -757,8 +727,7 @@ mod tests {
         assert!(surface.resize.dirty, "the resize must flag the next redraw for layout");
     }
 
-    /// `TextEngine` with a fixed cursor row and scrollback height, so the
-    /// input-scroll helper can be asserted without a GPU/window.
+    /// TextEngine with a fixed cursor row and scrollback height.
     struct ScrollInputRecorder {
         cell: Vec2,
         rows: usize,
@@ -842,8 +811,7 @@ mod tests {
 
     #[test]
     fn typing_scrolls_when_the_cursor_sits_above_the_bottom() {
-        // Cursor five rows above the bottom: scrolling fewer than five rows
-        // keeps it in view; five or more pushes it out.
+        // Scrolling fewer than five rows keeps the cursor in view.
         let mut surface = scroll_input_surface(35);
         surface.scroll.target = 4.0 * 18.0;
         surface.scroll_to_input_if_offscreen();
@@ -887,8 +855,7 @@ mod tests {
             scroll_anchor: ScrollAnchor::Bottom,
         };
         let mut surface = super::TerminalSurface::new(engine, &shared);
-        // Even a scrolled-up target must not move: the alt screen has no
-        // scrollback to return to.
+        // A scrolled-up target must not move (alt has no scrollback).
         surface.scroll.target = 18.0;
         surface.scroll_to_input_if_offscreen();
         assert_eq!(surface.scroll.target, 18.0, "alt screen must not scroll");
@@ -944,9 +911,7 @@ mod tests {
 
     #[test]
     fn scrollbar_thumb_drag_round_trips_to_the_same_scroll_offset() {
-        // Dragging the thumb to its current position must map back to the
-        // same scroll offset: `scroll_from_thumb_top` is the exact inverse of
-        // the content-space thumb placement in `Scrollbar::new`.
+        // `scroll_from_thumb_top` is the exact inverse of `Scrollbar::new`.
         let viewport = Vec2::new(400.0, 600.0);
         let cell = 60.0;
         let content_h = 42.0 * cell; // 42 lines, 2520px
@@ -966,8 +931,7 @@ mod tests {
 
     #[test]
     fn scrollbar_thumb_clamps_a_stale_scroll_offset() {
-        // Content shrank, clear / alt-exit: a stale scroll_y past the new
-        // max must clamp instead of pushing the thumb off-track.
+        // A stale scroll_y clamps to the new max after clear/alt-exit.
         let geom = jetfish_gpu::scroll::Scrollbar::new(
             Vec2::new(400.0, 600.0),
             900.0,
@@ -983,8 +947,7 @@ mod tests {
 
     #[test]
     fn scrollbar_max_scroll_snaps_to_whole_cells() {
-        // A viewport with a sub-cell margin, 610 is 16*36 + 34 must not shorten
-        // the scrollable range: `max_scroll` snaps to whole cells.
+        // A sub-cell margin must not shorten the scrollable range.
         let viewport = Vec2::new(400.0, 610.0);
         let cell_h = 36.0;
         let content_h = 100.0 * cell_h;
@@ -997,9 +960,7 @@ mod tests {
 
     #[test]
     fn snapped_scroll_max_is_a_whole_cell_multiple() {
-        // The raw `content - viewport` range is fractional when the viewport
-        // has a sub-cell margin; the snapped range must be a whole-cell
-        // multiple so `floor, scroll_y / cell_h` reaches line 0 exactly.
+        // The snapped range is whole-cell so `floor(scroll_y/cell_h)` hits line 0.
         let cell_h: f32 = 36.0;
         let content_h: f32 = 100.0 * cell_h; // 3600
         let viewport_h: f32 = 610.0; // 16 cells + 34px margin
@@ -1008,8 +969,7 @@ mod tests {
         assert_eq!(snapped, 3024.0);
         assert!((snapped % cell_h).abs() < 0.001, "whole cells");
         assert_ne!(raw, snapped, "the margin must not shorten the range");
-        // At the snapped max, the whole-cell scroll offset is exactly the
-        // number of scrollable cells.
+        // At the snapped max, the offset equals the scrollable cells.
         assert_eq!((snapped / cell_h).round() as i64, 84);
     }
 
@@ -1023,14 +983,12 @@ mod tests {
         assert_eq!(super::snapped_scroll_max(500.0, 610.0, 36.0), 0.0);
     }
 
-    /// Sub-cell viewport, < 1 cell must still count as one cell, matching
-    /// the engine's `cells_for_extent`, floors to 1.
+    /// A sub-cell viewport still counts as one cell (floors to 1).
     #[test]
     fn snapped_scroll_max_clamps_a_sub_cell_viewport_to_one_cell() {
         let cell_h = 34.0;
         let content_h = 100.0 * cell_h; // 3400
-        // 20px and 42px viewports are both one row, the engine clamps to 1,
-        // so their snapped scroll ranges must be identical.
+        // 20px and 42px viewports are both one row; ranges match.
         let a = super::snapped_scroll_max(content_h, 20.0, cell_h);
         let b = super::snapped_scroll_max(content_h, 42.0, cell_h);
         assert_eq!(a, b, "sub-cell viewports must share the 1-cell range");
@@ -1063,9 +1021,7 @@ mod tests {
 
     // Selection highlight placement, scroll + resize
 
-    /// `TextEngine` with a fixed cell grid and a whole-cell
-    /// `viewport_start_line`, so the selection-highlight rows can be asserted
-    /// without a GPU or window.
+    /// TextEngine with a fixed grid and whole-cell viewport_start_line.
     struct SelectionEngine {
         cell: Vec2,
         rows: usize,
@@ -1127,9 +1083,7 @@ mod tests {
                 scroll_anchor: ScrollAnchor::Bottom,
             },
         );
-        // These tests exercise text-boundary selection; the app default is rows.
-        // A word mode avoids the live cell-drag, mouse-following path, so the
-        // highlight uses `kind`, grid or ink directly.
+        // Word mode avoids the live cell-drag path, using kind directly.
         s.selection.kind = SelectionKind::Text;
         s.selection.mode = SelectionMode::Word;
         s
@@ -1185,8 +1139,7 @@ mod tests {
         surface.selection.selecting = true;
         surface.selection.alt_drag_anchor = Some(CellPoint { col: 1, line: 10 });
 
-        // Enter the alt screen, nvim/herdr: the selection's abs-line coords
-        // reference the main screen's content, so it must be cleared.
+        // Alt screen: the selection's abs-line coords must be cleared.
         alt.set(true);
         surface.sync_selection();
         assert_eq!(surface.selection.anchor, None);
@@ -1226,8 +1179,7 @@ mod tests {
         surface.selection.mode = SelectionMode::Cell;
         surface.selection.alt_drag_anchor = Some(CellPoint { col: 2, line: 3 });
 
-        // A plain left-press, no Shift with mouse tracking on is forwarded
-        // to the child, not a local gesture: it must clear the old selection.
+        // A plain press forwards to the child and clears the selection.
         surface.handle_event(&left_press(), &mut None);
         assert_eq!(surface.selection.anchor, None);
         assert_eq!(surface.selection.active, None);
@@ -1278,8 +1230,7 @@ mod tests {
         s.selection.anchor = Some(CellPoint { col: 1, line: 5 });
         s.selection.active = Some(CellPoint { col: 1, line: 8 });
         s.handle_scroll(&wheel_line());
-        // One wheel-up notch, LineDelta `y=1`, scrolls content down by 1 line,
-        // the unit step is the line height.
+        // One wheel notch scrolls content down by one line.
         assert_eq!(
             s.selection.anchor,
             Some(CellPoint { col: 1, line: 6 }),
@@ -1294,9 +1245,7 @@ mod tests {
 
     #[test]
     fn option_click_does_not_start_a_text_selection() {
-        // `Option+click` is a link open gesture, not a text selection. The
-        // old code still collapsed the selection on `Option+press`, so the
-        // release copied a spurious cell, and opened the link on top.
+        // `Option+click` opens a link, not a selection; no spurious cell copy.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.input.cursor = Vec2::new(2.0, 2.0);
         s.input.modifiers = link_modifier();
@@ -1352,8 +1301,7 @@ mod tests {
         let mut s = selection_surface(cell, 5);
         s.selection.kind = SelectionKind::Row; // default; undo the helper's Text
         s.size = Vec2::new(100.0, 90.0);
-        // Narrow proportional ink: a glyph-ink span would shrink the highlight
-        // below the cell grid.
+        // Narrow ink: a glyph-ink span would shrink the highlight.
         s.cache.cached_glyphs = Arc::new(vec![
             glyph_at(0.0, 0, cell.y, 0, 4.0, 9.0, false),
             glyph_at(9.0, 0, cell.y, 1, 4.0, 18.0, false),
@@ -1368,8 +1316,7 @@ mod tests {
         assert_eq!(r.size().x, 3.0 * 9.0, "row kind spans full cells, not ink");
     }
 
-    /// A live cell drag on a blank row snaps its edges to the cell grid, so the
-    /// highlight covers whole cells instead of a sub-cell sliver.
+    /// A blank-row drag snaps to whole cells, not a sub-cell sliver.
     #[test]
     fn cell_drag_snaps_to_the_cell_grid() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1389,8 +1336,7 @@ mod tests {
         assert_eq!(r.pos().x + r.size().x, 170.0, "right edge snaps to the cell end");
     }
 
-    /// A drag across rows selects the whole row for rows fully contained in the
-    /// selection. Only the anchor and active rows follow the mouse.
+    /// A row drag selects whole rows; only anchor/active follow the mouse.
     #[test]
     fn cell_drag_selects_whole_contained_rows() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1415,9 +1361,7 @@ mod tests {
         assert_eq!(rects[2].size().x, 102.0);
     }
 
-    /// Dragging up, anchor below, mouse above swaps the edges: the top row hugs
-    /// the mouse x and the bottom row hugs the press x, each snapped to the cell
-    /// grid on a blank row.
+    /// Dragging up swaps the edges, each snapped to the cell grid.
     #[test]
     fn cell_drag_up_swaps_the_mouse_edges() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1438,9 +1382,7 @@ mod tests {
         assert_eq!(rects[2].size().x, 102.0, "bottom (anchor) row snaps to the cell end");
     }
 
-    /// A drag edge inside a glyph snaps to that glyph's boundary: the left edge
-    /// to the glyph start and the right edge to the glyph end, so the highlight
-    /// never cuts a glyph in half.
+    /// A drag edge snaps to the glyph boundary, never cutting in half.
     #[test]
     fn cell_drag_snaps_to_glyph_boundaries() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1452,8 +1394,7 @@ mod tests {
             glyph_at(34.0, 4, cell.y, 2, 17.0, 51.0, false),
             glyph_at(51.0, 4, cell.y, 3, 17.0, 68.0, false),
         ]);
-        // Press mid-glyph, x is 40 in [34, 51) and drag to mid-glyph, `x=60` in [51,
-        // 68): the highlight spans whole glyphs [34, 68), not [40, 60).
+        // A mid-glyph drag spans whole glyphs, not the sub-glyph range.
         s.selection.drag_anchor_x = 40.0;
         s.selection.drag_active_x = 60.0;
         s.selection.anchor = Some(CellPoint { col: 2, line: 4 });
@@ -1466,9 +1407,7 @@ mod tests {
         assert_eq!(r.pos().x + r.size().x, 68.0, "right edge snaps to the glyph end");
     }
 
-    /// A glyph quad at `, x, row * ch` in `cell_col`, with ink width `ink_w` and
-    /// packed advance end `packed_end`. `mono` marks cell-centered glyphs,
-    /// Tibetan marks whose ink overlaps the next cell.
+    /// A glyph quad with ink width and packed advance end.
     fn glyph_at(
         x: f32,
         row: usize,
@@ -1494,10 +1433,7 @@ mod tests {
         ))
     }
 
-    /// The selection highlight hugs the rendered ink, not the cell grid or the
-    /// font advance: a zero-cell Tibetan mark, stacked `ག` is centered over its
-    /// base and its ink extends past the base's advance, so the highlight must
-    /// cover the mark's ink edge, not the base's `packed_end`.
+    /// The highlight hugs the rendered ink, covering the mark's ink edge.
     #[test]
     fn proportional_selection_covers_a_zero_cell_mark_ink() {
         let cell = Vec2::new(17.0, 34.0);
@@ -1508,8 +1444,7 @@ mod tests {
             glyph_at(33.0, 4, cell.y, 2, 14.0, 48.0, false),
             // cell 3, base, ink edge at 48.89
             glyph_at(33.89, 4, cell.y, 3, 15.0, 48.89, false),
-            // cell 3, stacked mark, 0-cell: centered over the base, its ink
-            // reaches 54, past the base's advance end.
+            // The stacked mark's ink reaches 54, past the base's advance end.
             glyph_at(34.0, 4, cell.y, 3, 20.0, 48.89, true),
         ]);
         s.selection.anchor = Some(CellPoint { col: 2, line: 4 });
@@ -1526,9 +1461,7 @@ mod tests {
         );
     }
 
-    /// Extending the selection across an overlapping mark must never shrink the
-    /// highlight: the mark's ink may plateau the right edge for one step, but
-    /// the width is monotonic, non-decreasing.
+    /// Extending across a mark never shrinks the highlight (monotonic).
     #[test]
     fn proportional_selection_widens_non_decreasing() {
         let cell = Vec2::new(17.0, 34.0);
@@ -1537,8 +1470,7 @@ mod tests {
         s.cache.cached_glyphs = Arc::new(vec![
             glyph_at(33.0, 4, cell.y, 2, 14.0, 47.0, false), // ink edge 47
             glyph_at(48.0, 4, cell.y, 3, 15.0, 62.0, false), // ink edge 63
-            // Stacked mark at cell 3: its ink, 66 overlaps the next glyph, so
-            // the right edge plateaus here instead of stalling.
+            // The mark's ink (66) overlaps the next glyph; the edge plateaus.
             glyph_at(49.0, 4, cell.y, 3, 17.0, 62.0, true),
             glyph_at(63.0, 4, cell.y, 4, 3.0, 66.0, false), // narrow tsheg, ink 66
             glyph_at(66.0, 4, cell.y, 5, 14.0, 80.0, false), // ink edge 80
@@ -1557,18 +1489,14 @@ mod tests {
         }
     }
 
-    /// A selection starting in the middle must be bounded by the selected cells:
-    /// a stacked mark on the cell just left of the anchor has ink that extends
-    /// into the selection, but the mark is unselected, so the highlight must not
-    /// stretch to cover its ink.
+    /// A mid-selection is bounded by the selected cells, not a mark's ink.
     #[test]
     fn proportional_selection_from_middle_excludes_the_left_mark_ink() {
         let cell = Vec2::new(17.0, 34.0);
         let mut s = selection_surface(cell, 5);
         s.size = Vec2::new(1360.0, 170.0);
         s.cache.cached_glyphs = Arc::new(vec![
-            // Cell 2, unselected: base + a wide stacked mark whose ink reaches
-            // 74, past the selected cells.
+            // The unselected mark's ink reaches 74, past the selected cells.
             glyph_at(33.0, 4, cell.y, 2, 15.0, 48.0, false),
             glyph_at(34.0, 4, cell.y, 2, 40.0, 48.0, true),
             // Cell 3, selected, ink edge 53.
@@ -1590,10 +1518,7 @@ mod tests {
         );
     }
 
-    /// The pointer-cell column reverse-maps through the packed glyphs, so a pointer
-    /// over a proportional run lands on the visual cell, not `x / cell_w`, which
-    /// drifts left as the run packs. Past the run it keeps counting in mono cells,
-    /// so the pointer still lands on the cursor cell.
+    /// The pointer reverse-maps through packed glyphs; past it, mono cells.
     #[test]
     fn packed_cell_col_reverse_maps_the_packed_run() {
         let cell = Vec2::new(17.0, 34.0);
@@ -1640,8 +1565,7 @@ mod tests {
 
     #[test]
     fn selection_rects_cull_lines_above_during_sub_cell_scroll() {
-        // `scroll_y = 2 cells + half a cell`: the line above the viewport is
-        // filtered out, no sliver, so its selection highlight is culled too.
+        // The line above the viewport is filtered out; its highlight too.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.scroll.y = 18.0 * 2.0 + 9.0; // frac = 9.0, view_start = 2
         s.selection.anchor = Some(CellPoint { col: 0, line: 1 }); // the line above (row -1)
@@ -1653,8 +1577,7 @@ mod tests {
 
     #[test]
     fn selection_rects_skip_lines_above_the_viewport() {
-        // Lines above the viewport are filtered out, no sub-cell slivers,
-        // so they must not be drawn over row 0.
+        // Lines above the viewport aren't drawn over row 0.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.scroll.y = 18.0 * 2.0 + 9.0; // view_start = 2
         s.selection.anchor = Some(CellPoint { col: 0, line: 0 }); // row -2: above
@@ -1666,8 +1589,7 @@ mod tests {
 
     #[test]
     fn selection_rects_full_width_matches_the_grid_on_resize() {
-        // A viewport width with a sub-cell margin, 100px, 9px cells has 11 grid
-        // columns; the full-width highlight spans 11 cells, not `ceil`'s 12.
+        // The full-width highlight spans 11 cells, not ceil's 12.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.size = Vec2::new(100.0, 0.0);
         s.selection.anchor = Some(CellPoint { col: 0, line: 0 });
@@ -1685,9 +1607,7 @@ mod tests {
 
     #[test]
     fn selection_rects_triple_click_full_line_spans_the_grid() {
-        // Triple-click stores the active column as the `u16::MAX` "full
-        // line" sentinel. The highlight must clamp that to the grid width,
-        // `viewport_cols`, not draw a 65535-cell rect.
+        // Triple-click's full-line sentinel clamps to the grid width.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.size = Vec2::new(100.0, 0.0);
         s.selection.anchor = Some(CellPoint { col: 0, line: 5 });
@@ -1701,8 +1621,7 @@ mod tests {
 
     #[test]
     fn selection_rects_follow_a_double_clicked_word_on_scroll() {
-        // Whole-cell scroll: view_start = floor, 36/18 = 2. The word on line
-        // 5, `cols 2..=6` moves to viewport row 3, same columns.
+        // view_start=2; the word moves to viewport row 3, same columns.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.scroll.y = 18.0 * 2.0;
         s.selection.anchor = Some(CellPoint { col: 2, line: 5 });
@@ -1717,8 +1636,7 @@ mod tests {
 
     #[test]
     fn selection_rects_follow_a_triple_clicked_line_on_scroll() {
-        // Triple-click on line 5, scrolled up two cells: the full-line
-        // highlight lands on viewport row 3 and spans the whole grid.
+        // Triple-click scrolled up two cells: the highlight spans the grid.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.size = Vec2::new(100.0, 0.0);
         s.scroll.y = 18.0 * 2.0;
@@ -1734,9 +1652,7 @@ mod tests {
 
     #[test]
     fn selection_rects_follow_a_word_when_resizing_width() {
-        // A double-clicked word is stored in absolute columns, so a width resize must
-        // not shift its highlight, hard-wrap: the text does not reflow. Only the full-
-        // width rows track the new grid width.
+        // A double-clicked word is absolute; a width resize doesn't shift it.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.size = Vec2::new(200.0, 0.0);
         s.selection.anchor = Some(CellPoint { col: 2, line: 5 });
@@ -1756,8 +1672,7 @@ mod tests {
 
     #[test]
     fn selection_rects_cull_a_selection_scrolled_fully_off() {
-        // The selected line is entirely above the viewport, row < -1: no
-        // highlight rects may be produced.
+        // A line entirely above the viewport produces no highlight.
         let mut s = selection_surface(Vec2::new(9.0, 18.0), 24);
         s.scroll.y = 18.0 * 5.0; // view_start = 5
         s.selection.anchor = Some(CellPoint { col: 0, line: 2 }); // row 2 - 5 = -3: culled
@@ -1776,9 +1691,7 @@ mod tests {
         assert!(resize_changes_grid(Vec2::new(1880.0, 1996.0), Vec2::new(1880.0, 2016.0), cell,));
     }
 
-    /// The packed span of cells `[c0, c1)` computed directly from the glyphs:
-    /// the union of the selected cells' ink. This is the reference the selection
-    /// highlight must match.
+    /// The packed span [c0,c1) is the union of the selected cells' ink.
     fn expected_span(glyphs: &[Primitive], c0: u16, c1: u16) -> (f32, f32) {
         let gs = glyphs.iter().filter_map(|p| p.glyph());
         let x0 = gs
@@ -1793,15 +1706,11 @@ mod tests {
         (x0, x1)
     }
 
-    /// The selection highlight must match the union of the selected cells' glyph
-    /// cells, proportional advances, plus a cell-aligned glyph's ink
-    /// for every drag direction: from the first glyph, from a middle glyph, to
-    /// the last glyph, and to a middle glyph.
+    /// The highlight matches the union of glyph cells for every drag direction.
     #[test]
     fn selection_span_matches_the_glyph_cells_for_all_drag_directions() {
         let cell = Vec2::new(17.0, 34.0);
-        // A Tibetan-like run: a negative-bearing base + a centered mark on cell
-        // 0, and a stacked mark on cell 3 whose ink, 54 overlaps the next cell.
+        // A negative-bearing base + a stacked mark whose ink overlaps the next cell.
         let glyphs = vec![
             glyph_at(-1.0, 4, cell.y, 0, 16.0, 14.46, false),
             glyph_at(2.0, 4, cell.y, 0, 13.0, 14.46, true),
@@ -1845,9 +1754,7 @@ mod tests {
         }
     }
 
-    /// The pointer-cell reverse-mapping must return the base's cell for every
-    /// packed position, including cells that carry a centered mark, whose
-    /// `packed_end` equals the base's.
+    /// Reverse-mapping returns the base's cell, even with a centered mark.
     #[test]
     fn packed_cell_col_maps_a_mark_cell_to_the_base() {
         let cell = Vec2::new(17.0, 34.0);
@@ -1857,9 +1764,7 @@ mod tests {
             glyph_at(34.0, 4, cell.y, 2, 20.0, 48.0, true),  // stacked mark
             glyph_at(48.0, 4, cell.y, 3, 5.0, 52.0, false),  // next base
         ]);
-        // The base's ink is [33, 47]; the mark's ink is [34, 54] and overlaps the
-        // next cell. A pointer anywhere in the base's packed range [33, 48) must
-        // map to cell 2, not to the mark or the next cell.
+        // Any pointer in the base's packed range maps to cell 2.
         for x in [33.0, 40.0, 47.9] {
             assert_eq!(s.packed_cell_col(x, 4), Some(2), "x={x} must map to cell 2");
         }
@@ -1867,9 +1772,7 @@ mod tests {
         assert_eq!(s.packed_cell_col(48.0, 4), Some(3));
     }
 
-    /// A two-cell composed glyph, the Thai `ทำ` sara-am ligature maps the whole
-    /// advance rect to its lead cell: the pointer stays on the glyph's cell
-    /// anywhere inside the rect, so the glyph stays selected as one unit.
+    /// The `ทำ` ligature maps its whole advance rect to its lead cell.
     #[test]
     fn packed_cell_col_maps_a_wide_glyphs_trailing_cell() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1887,9 +1790,7 @@ mod tests {
         );
     }
 
-    /// The active selection edge maps a wide glyph's trailing half to its
-    /// trailing cell, not the lead, so a drag over a 2-cell emoji ends at its
-    /// last cell and does not jump to the following glyph.
+    /// The active edge maps a wide glyph's trailing half to its trailing cell.
     #[test]
     fn packed_cell_col_sub_maps_a_wide_glyphs_trailing_cell() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1914,11 +1815,7 @@ mod tests {
         );
     }
 
-    /// A two-cell ligature whose packed ink drifted left of its cell grid, the Thai
-    /// `ทำ` after a packed run, followed by a glyph whose packed ink also A two-
-    /// cell ligature's advance rect is [320.86, 354.86]: the pointer inside that
-    /// whole rect maps to the ligature's lead cell, 20, never a sub-cell, so the
-    /// whole glyph stays selected.
+    /// A drifted ligature's advance rect maps to its lead cell, never sub-cell.
     #[test]
     fn packed_cell_col_maps_a_shifted_ligatures_trailing_cell() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1939,16 +1836,13 @@ mod tests {
         assert_eq!(s.packed_cell_col(360.0, 4), Some(22), "past the ligature maps to cell 22 (ใ)");
     }
 
-    /// Reproduces the log-8 Tibetan drag: the packed run ends at cell 22, the `།`
-    /// whose `packed_end` is 244.01079, and the cursor cell 23 hugs that end. A
-    /// pointer at the cursor, x ~= 244, must land on cell 22/23, not cell 21.
+    /// The Tibetan drag: a pointer at the cursor lands on cell 22/23, not 21.
     #[test]
     fn packed_cell_col_at_the_cursor_lands_past_the_last_char() {
         let cell = Vec2::new(17.0, 36.0);
         let mut s = selection_surface(cell, 5);
         s.cache.cached_glyphs = Arc::new(vec![
-            // The packed tail of the Tibetan line, `cols 20..=22`, with the
-            // exact packed_end values from the log.
+            // The Tibetan tail, cols 20..=22, with the log's packed_end values.
             glyph_at(210.1954, 4, cell.y, 20, 13.72, 223.9154, false), // ར
             glyph_at(223.9154, 4, cell.y, 21, 13.99, 237.15079, false), // ད
             glyph_at(237.15079, 4, cell.y, 22, 6.86, 244.01079, false), // །
@@ -1957,15 +1851,12 @@ mod tests {
         // Inside the last char's packed range the pointer maps to cell 22.
         assert_eq!(s.packed_cell_col(237.16, 4), Some(22));
         assert_eq!(s.packed_cell_col(243.9, 4), Some(22));
-        // Exactly at the packed end, the cursor's left edge it maps to the
-        // cursor cell 23; past that the mono grid keeps counting from 23.
+        // At the packed end the cursor maps to cell 23; past it mono counts.
         assert_eq!(s.packed_cell_col(244.01079, 4), Some(23));
         assert_eq!(s.packed_cell_col(250.0, 4), Some(23));
     }
 
-    /// A narrow trailing glyph, the `།`'s ink is narrower than its 6.86px advance
-    /// must bound the highlight to its ink, so the highlight matches the visible
-    /// glyph and stops short of the cursor instead of reaching the advance.
+    /// A narrow trailing glyph bounds the highlight to its ink, not advance.
     #[test]
     fn proportional_selection_uses_the_ink_not_the_advance() {
         let cell = Vec2::new(17.0, 36.0);
@@ -1988,9 +1879,7 @@ mod tests {
         );
     }
 
-    /// Dragging past the last glyph into the trailing cells must not stretch the
-    /// highlight past the last glyph's ink: the trailing cells are empty spaces
-    /// with no ink, so they are skipped.
+    /// Dragging past the last glyph skips the empty trailing cells.
     #[test]
     fn proportional_selection_past_the_last_glyph_stays_on_the_ink() {
         let cell = Vec2::new(17.0, 36.0);
@@ -2002,8 +1891,7 @@ mod tests {
             glyph_at(244.01079, 4, cell.y, 23, 0.0, 261.010_8, false),  // trailing space, no ink
         ]);
         s.selection.anchor = Some(CellPoint { col: 21, line: 4 });
-        // Active past the text, col 23, the cursor cell: the trailing space has
-        // no ink, so the highlight must stay on the `།`'s ink edge.
+        // Past the text, the highlight stays on the `།`'s ink edge.
         s.selection.active = Some(CellPoint { col: 23, line: 4 });
 
         let rects = s.selection_rects();
@@ -2017,9 +1905,7 @@ mod tests {
         );
     }
 
-    /// A glyph before a shifted ligature must keep its own cell: the ligature's
-    /// cell grid starts after the preceding glyph's packed extent, so a pointer
-    /// over the preceding glyph must not be shadowed by the ligature.
+    /// A glyph before a shifted ligature keeps its own cell.
     #[test]
     fn packed_cell_col_maps_a_glyph_before_a_shifted_ligature() {
         let cell = Vec2::new(17.0, 36.0);
@@ -2034,9 +1920,7 @@ mod tests {
         assert_eq!(s.packed_cell_col(300.0, 4), Some(18), "pointer over the ไ maps to cell 18");
     }
 
-    /// A selection over the coeng subscript's own char cell must cover the
-    /// subscript's ink: the subscript is a 0-advance mark on the base's cell, but
-    /// its char occupies the next, empty cell.
+    /// A selection covers the coeng subscript's ink on its empty cell.
     #[test]
     fn proportional_selection_covers_a_coeng_subscript_cell() {
         let cell = Vec2::new(17.0, 34.0);
@@ -2074,9 +1958,7 @@ mod tests {
         assert_eq!(r.pos().x + r.size().x, 50.0, "highlight ends at the subscript's ink edge");
     }
 
-    /// A two-cell color emoji glyph at `, x, row * ch`: a `Bitmap` glyph whose
-    /// cell span is `cells`, 2 for an emoji, with ink `ink_w` centered in its
-    /// advance rect `[x, packed_end)`.
+    /// A two-cell emoji glyph with ink centered in its advance rect.
     fn wide_emoji_at(
         x: f32,
         row: usize,
@@ -2104,9 +1986,7 @@ mod tests {
         Primitive::Glyph(g)
     }
 
-    /// A drag edge landing inside a two-cell emoji snaps to the whole glyph's
-    /// boundary, never to a sub-cell: the emoji is one glyph and the highlight
-    /// must not cut it in half.
+    /// A drag edge inside a two-cell emoji snaps to the whole glyph.
     #[test]
     fn cell_drag_snaps_to_a_wide_emoji_boundary() {
         let cell = Vec2::new(17.0, 36.0);
@@ -2126,10 +2006,7 @@ mod tests {
         assert_eq!(s.snap_drag_edge(55.0, 4, true), 68.0);
     }
 
-    /// The drag-selection repro over `☝🏻 (`: pressing on the `(` and dragging
-    /// left across the two-cell emoji must span the emoji's whole glyph and the
-    /// paren's whole glyph, `[0, 68)`, not a sub-cell of the emoji and not a
-    /// rect that cuts the emoji in half.
+    /// The `☝🏻 (` drag spans both whole glyphs, not a sub-cell.
     #[test]
     fn selection_rects_cell_drag_over_emoji_and_paren_spans_whole_glyphs() {
         let cell = Vec2::new(17.0, 36.0);
@@ -2158,8 +2035,7 @@ mod tests {
             "the highlight must end at the paren's trailing edge"
         );
 
-        // Left-to-right, anchor on the emoji, drag to the paren spans the same
-        // whole-glyph extent.
+        // L-to-R, emoji to paren spans the same whole-glyph extent.
         s.selection.anchor = Some(CellPoint { col: 0, line: 4 });
         s.selection.active = Some(CellPoint { col: 3, line: 4 });
         s.selection.drag_anchor_x = 20.0; // inside the emoji
@@ -2171,9 +2047,7 @@ mod tests {
         assert_eq!(r.pos().x + r.size().x, 68.0);
     }
 
-    /// A two-cell emoji's trailing half maps to its trailing cell only through the
-    /// `cells` field, not the advance fallback: the active edge of a drag ends on
-    /// the emoji's last cell, so releasing over the emoji keeps it selected.
+    /// A two-cell emoji's trailing half maps via `cells`, not advance.
     #[test]
     fn packed_cell_col_sub_uses_the_wide_emojis_cells_field() {
         let cell = Vec2::new(17.0, 36.0);

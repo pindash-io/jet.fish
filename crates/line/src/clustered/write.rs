@@ -301,24 +301,18 @@ impl ClusteredLine {
         zwj_open: bool,
         trailing_selector: bool,
     ) -> bool {
-        // One `last_mut` lookup serves the merge check and the width bump. A text
-        // run never merges into a gap run, and a 0-width mark always merges into
-        // the last non-blank run.
+        // One lookup serves the merge check and the width bump.
         let merged = match self.runs.last_mut() {
             Some(last)
                 if !last.blank
                     && (cur_width == 0
                         || (last.style == style
                             && last.hyperlink(&self.extras) == hyperlink.as_ref()
-                            // A fresh base after a closed trailing ZWJ/VS must not
-                            // merge: the DFA would re-join it as a 0-cell
-                            // continuation and `to_cells` would drop its cells,
+                            // A fresh base after a closed ZWJ/VS must not merge.
                             // the 58 B `❤ VS16 ZWJ ESC h 👩`.
                             && !(trailing_selector && !(zwj_open && is_target)))) =>
             {
-                // The run's text before this run: only a 0-width mark needs it,
-                // so compute it lazily and let the merge hot paths skip the arena
-                // slice.
+                // The run's prior text, computed lazily; only 0-width marks need it.
                 let prefix = if cur_width == 0 {
                     Self::run_prefix(self.range, arena, offset, last.text_len)
                 } else {
@@ -362,9 +356,7 @@ impl ClusteredLine {
         zwj_open: bool,
         dfa: bool,
     ) -> u16 {
-        // A zero-width mark with no visible base is dropped. Gate on the char's own
-        // width, not the caller's cell count; autowrap-off writes a lone selector as
-        // one cell.
+        // A zero-width mark with no visible base is dropped.
         let first = text.chars().next().unwrap_or(' ');
         let ch_width = vtty_width::cell_width(first).unwrap_or(0);
         let mut promoted = false;
@@ -381,9 +373,7 @@ impl ClusteredLine {
         {
             return cells;
         }
-        // A trailing ZWJ/VS makes the run's first char a 0-cell continuation,
-        // UAX #29 GB9: a control does not break, so the naive `width`
-        // over-counts. The same scan is the merge guard, so it cannot be gated
+        // A trailing ZWJ/VS makes the first char a 0-cell continuation (GB9).
         // on `zwj_open`.
         let trailing_selector = self.trailing_zwj(arena, offset);
         let (text, width, widths, rebound) = if let Some((t, w, ws)) =
@@ -393,9 +383,7 @@ impl ClusteredLine {
         } else {
             (text, width, widths, false)
         };
-        // The merge gate keys off the current first char: a 0-width mark merges,
-        // but a width-consuming char after an open ZWJ merges only if it is a ZWJ
-        // target. A keycap base `9` breaks it, the 10 B.
+        // The merge gate keys off the first char: 0-width merges, ZWJ target too.
         let cur = text.chars().next().unwrap_or(' ');
         // Without a rebind `cur` is the original `first`, whose width is already
         // known: skip the second property lookup on the hot path.
@@ -416,9 +404,7 @@ impl ClusteredLine {
             trailing_selector,
         );
         self.push_text(arena, offset, text);
-        // A VS16/VS15 selector changes the base's width retroactively: VS16 widens a
-        // text-default emoji and VS15 narrows an emoji-presentation glyph; a ZWJ or
-        // combining mark does not.
+        // VS16/VS15 changes the base's width retroactively.
         let is_selector = crate::is_vs_selector(text.chars().next().unwrap_or('\0'));
         self.account_width(arena, offset, merged, width, is_selector, trailing_selector);
         width.saturating_add(promoted as u16)
@@ -438,9 +424,7 @@ impl ClusteredLine {
         promoted: &mut bool,
     ) -> Option<u16> {
         let is_selector = crate::is_selector(first);
-        // A blank gap between cursor and base breaks the grapheme. A selector there is
-        // stray; a plain mark converts the last blank to a space base, the `be59b297`
-        // fix.
+        // A blank gap breaks the grapheme; a selector there is stray.
         let last_blank = self.runs.last().is_some_and(|c| c.blank)
             || (self.runs.is_empty() && self.start_col > 0);
         if last_blank && !is_selector {
@@ -450,9 +434,7 @@ impl ClusteredLine {
         // the selector; a mark attaches to it, UAX #29 GB9.
         let last_visible =
             self.as_str(arena, offset).chars().rev().find(|&c| !vtty_width::is_zero_width(c));
-        // A plain mark with no cell and no gap, a blank line is a standalone
-        // 1-cell glyph. Gate on the DFA width, not `!is_selector`: U+FFA0 stays
-        // 0-cell.
+        // A plain mark with no cell is a standalone 1-cell glyph.
         if !is_selector
             && self.len == 0
             && self.start_col == 0
@@ -521,16 +503,12 @@ impl ClusteredLine {
             return None;
         }
         let first_len = first.len_utf8();
-        // Use the DFA width of the first char, its trailing selectors fold in, not the
-        // native width: a `❤ VS16` continuation drops both cells, the 23 B seed-23
-        // over-advance.
+        // Use the DFA width of the first char; its selectors fold in.
         let w = crate::first_cell_width(text).unwrap_or(0).min(width as usize) as u16;
         let mut buf = [0_u8; 4];
         let encoded = first.encode_utf8(&mut buf);
         self.push_text(arena, offset, encoded);
-        // The continuation is 0 cells; record it. If the tail skipped its width
-        // store, materialize its existing text first, per-char, so widths stay
-        // aligned with `text_len`.
+        // The continuation is 0 cells; record it.
         let last_text_len = self.runs.last().map_or(0, |c| c.text_len as usize);
         let prefix = &Self::run_prefix(self.range, arena, offset, last_text_len as u32)
             [..last_text_len - first_len];
@@ -555,9 +533,7 @@ impl ClusteredLine {
         is_selector: bool,
         trailing_selector: bool,
     ) {
-        // Only a VS16/VS15 selector may change the base's width; a combining mark
-        // or ZWJ must not re-widen a `REP`-flushed base, the 18 B seed-1. A char
-        // merged into a trailing ZWJ still recomputes.
+        // Only VS16/VS15 changes the base's width.
         if (width == 0 && is_selector) || (merged && trailing_selector && width > 0) {
             self.recompute_last_width(arena, offset, merged, width);
         } else {
@@ -568,9 +544,7 @@ impl ClusteredLine {
     /// Recomputes the last run's width after a VS16/VS15 selector or a merged
     /// ZWJ family changed it, then fixes `self.len` and the base run's width.
     fn recompute_last_width(&mut self, arena: &[u8], offset: usize, merged: bool, width: u16) {
-        // Recompute the last run only: the DFA re-joins a fresh base after a
-        // control-closed ZWJ and truncates it, the 37 B seed-37. Gap runs
-        // carry no text.
+        // Recompute the last run only; gap runs carry no text.
         let (last_cells, last_text_len) = match self.runs.last() {
             Some(c) => (c.cell_width as u32, c.text_len as usize),
             None => (0, 0),

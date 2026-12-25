@@ -96,9 +96,7 @@ pub fn prewarm_ascii_glyphs(font_bytes: &[u8], font: Font) -> Result<()> {
     let mut out = Vec::new();
     let res = Raster::shared().resources();
     build_runs_into(&mut out, &res, &runs, false, Vec2::new(cell_w, cell_h))?;
-    // Rasterize now, on this background thread, so the first render's drain
-    // finds the ASCII glyphs warm. `enqueue` alone would leave them pending
-    // until the main thread's first drain, defeating the prewarm.
+    // Rasterize now so the first render's drain finds ASCII warm.
     Raster::shared().drain(1)?;
     Ok(())
 }

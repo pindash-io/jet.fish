@@ -11,8 +11,7 @@ use jetfish_geometry::Grid;
 const COLS: usize = 80;
 const ROWS: usize = 25;
 
-/// Dump the visible viewport into a stable, diff-friendly string. Wide chars
-/// are annotated `{col}:w=2`. Non-default attributes are annotated per cell.
+/// Dumps the viewport as a stable, diff-friendly string.
 fn dump(screen: &CellScreen) -> String {
     let mut out = String::new();
     let lines = &screen.lines;

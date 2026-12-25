@@ -29,7 +29,7 @@ pub fn grapheme_tail_end(text: &str, byte: usize) -> usize {
 /// values, and the Lao `ອ`/`ຽ` override.
 #[must_use]
 #[inline]
-pub fn joins_preceding_base(c: char) -> bool {
+pub const fn joins_preceding_base(c: char) -> bool {
     // One packed lookup for both the GCB and the folded syllable class.
     let props = vtty_width::Properties::get(c);
     matches!(props.gcb(), vtty_width::Gcb::Extend | vtty_width::Gcb::SpacingMark)
@@ -42,7 +42,7 @@ pub fn joins_preceding_base(c: char) -> bool {
 /// preposed vowels.
 #[must_use]
 #[inline]
-pub fn joins_following_base(c: char) -> bool {
+pub const fn joins_following_base(c: char) -> bool {
     matches!(vtty_width::Properties::get(c).insc(), Insc::Virama)
         || is_preposed_vowel(c)
         || matches!(indic_join_override(c), IndicJoin::Following)
@@ -190,8 +190,7 @@ mod tests {
 
     #[test]
     fn thai_spacing_vowels_join_the_preceding_base() {
-        // The decomposed `ทำ`, `ท` + NIKHAHIT + SARA AA is one cursor-isolation
-        // cluster. Both the 0-width mark and the spacing vowel `า` join the base.
+        // Decomposed `ทำ` is one cursor-isolation cluster; both marks join the base.
         let text = "ท\u{0E4D}\u{0E32}";
         assert_eq!(grapheme_start(text, "ท".len()), 0);
         assert_eq!(grapheme_end(text, "ท".len()), text.len());
@@ -272,8 +271,7 @@ mod tests {
             super::cell_col_byte("👨\u{200D}👩\u{200D}👧\u{200D}👦x", 2),
             "👨\u{200D}👩\u{200D}👧\u{200D}👦".len(),
         );
-        // A column landing in the second cell of a wide char maps back to
-        // that wide char, not to the char after it.
+        // A column in a wide char's second cell maps back to that char.
         assert_eq!(super::cell_col_byte("泳ab", 1), 0);
         assert_eq!(super::cell_col_byte("a泳b", 2), 1);
         assert_eq!(super::cell_col_byte("⚠\u{FE0F}x", 1), 0);
@@ -281,8 +279,7 @@ mod tests {
 
     #[test]
     fn skin_tone_lone_is_a_two_cell_swatch() {
-        // A lone skin-tone modifier is 2 cells, the swatch, so the byte/cell
-        // mapping steps over it like a wide char.
+        // A lone skin-tone modifier is a 2-cell swatch, stepped like a wide char.
         let lone = "\u{1F3FB}"; // 🏻 light skin tone (4 bytes)
         assert_eq!(super::line_cell_width(lone), 2);
         assert_eq!(super::cell_col_byte(lone, 0), 0);
@@ -295,8 +292,7 @@ mod tests {
 
     #[test]
     fn skin_tones_attach_to_modifier_bases() {
-        // `☝`, U+261D is text-default 1 cell alone; a skin tone forces the
-        // emoji presentation, 2 cells and stays zero-width, for every shade.
+        // `☝` alone is 1 cell; a skin tone forces 2-cell presentation.
         assert_eq!(super::line_cell_width("☝"), 1);
         for s in ["☝\u{1F3FB}", "☝\u{1F3FC}", "☝\u{1F3FD}", "☝\u{1F3FE}", "☝\u{1F3FF}"] {
             assert_eq!(super::line_cell_width(s), 2);

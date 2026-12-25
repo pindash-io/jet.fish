@@ -12,16 +12,14 @@ use super::*;
 #[test]
 fn alt_screen_swaps_and_restores() {
     let s = parse(b"main\r\n\x1b[?1049halt\r\n\x1b[?1049lX", 80);
-    // After leaving alt screen, the main screen, "main" is restored and
-    // the cursor is back at its saved position, row 1, where X lands.
+    // Leaving alt restores "main" and the saved cursor position.
     assert_eq!(s.line_text(0), "main");
     assert_eq!(s.line_text(1), "X");
 }
 
 #[test]
 fn alt_screen_1047_clears_on_exit_1049_on_entry() {
-    // 1047 clears the alt screen on exit, not entry; 1049 clears on entry,
-    // vte `switchScreenMode`.
+    // 1047 clears on exit; 1049 clears on entry.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     // 1047: entering does not clear the alt screen.
@@ -46,8 +44,7 @@ fn alt_screen_1047_clears_on_exit_1049_on_entry() {
 fn alt_screen_scroll_region_keeps_fixed_grid() {
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
-    // Alt screen, scroll region rows 1-2, row 3 untouched: the region
-    // scrolls, so "one"/"two" scroll off and "three" lands on row 1.
+    // The region scrolls; "three" lands on row 1, row 3 untouched.
     parser.advance(&mut screen, b"\x1b[?1049h\x1b[1;2r\x1b[1;1Hone\r\ntwo\r\nthree");
     screen.flush();
     assert_eq!(screen.line_count(), 3); // fixed grid
@@ -90,13 +87,11 @@ fn autowrap_at_alt_bottom_scrolls_not_grows() {
 fn clear_screen_in_alt_keeps_fixed_grid() {
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
-    // Alt screen, scroll region rows 1-3, then J=2, clear must not
-    // shrink the grid: a later lf at the bottom scrolls within 3 rows.
+    // `J=2` must not shrink the grid; a later lf scrolls within 3 rows.
     parser.advance(&mut screen, b"\x1b[?1049h\x1b[1;3r\x1b[2J\x1b[1;1Ha\r\nb\r\nc\r\nd");
     screen.flush();
     assert_eq!(screen.line_count(), 3);
-    // `ED`=2 clears to the current bg, spaces, so the overwritten lines
-    // have trailing spaces.
+    // `ED`=2 clears to the current bg; overwritten lines get trailing spaces.
     assert_eq!(screen.line_text(0).trim_end(), "b");
     assert_eq!(screen.line_text(1).trim_end(), "c");
     assert_eq!(screen.line_text(2).trim_end(), "d");
@@ -104,9 +99,7 @@ fn clear_screen_in_alt_keeps_fixed_grid() {
 
 #[test]
 fn alt_reenetr_does_not_clobber_saved_main() {
-    // `?1049h` while already in the alt screen, via `?47h`, must clear the alt
-    // grid, not re-save the alt lines as the saved main screen, the old code lost
-    // the main content on exit.
+    // `?1049h` on the alt screen clears it, not re-save as main.
     let mut screen = screen(10, 5);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"main");
@@ -160,8 +153,7 @@ fn decaln_fills_alt_screen_with_e() {
 
 #[test]
 fn decaln_resets_margins_and_origin() {
-    // `DECALN`, `ESC # 8` fills with 'E' and resets the scroll region / margins
-    // and origin mode.
+    // `DECALN` fills with 'E' and resets region/margins/origin.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[2;4r\x1b[4;8s\x1b[?6h"); // region + margins + `DECOM`

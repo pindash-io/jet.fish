@@ -34,12 +34,10 @@ impl CellTerm {
         state.set_rows(config.grid.y as usize);
         // Reserve the scrollback ring once.
         let scrollback_limit = scrollback_lines();
-        // Reserve for the burst peak: the ring grows to 2× before the
-        // incremental trim.
+        // Reserve the burst peak: the ring grows to 2× before trim.
         state.reserve_lines(scrollback_limit.saturating_mul(2));
         state.set_cell_size(cell.x as usize, cell.y as usize);
-        // Honor the configured initial cursor style; `DECSCUSR`/`OSC 50` can
-        // still override it later.
+        // Honor the configured cursor style; DECSCUSR/OSC 50 overrides.
         state.buf.cursor_shape = config.cursor_style;
 
         let extend = CellTermExt {
@@ -82,8 +80,7 @@ mod tests {
 
     #[test]
     fn content_line_count_excludes_trailing_blank_rows() {
-        // The scrollable content height, and therefore the bottom-anchor
-        // `content_overflows` flag, must exclude the prefilled blank rows.
+        // The scrollable height excludes prefilled blank rows.
         let mut screen = CellScreen::new(Grid::new(80, 0));
         screen.set_rows(5);
         let mut parser = vtty::Parser::new();
@@ -92,15 +89,13 @@ mod tests {
         screen.flush();
         assert_eq!(screen.content_line_count(), 2);
 
-        // The cursor's empty last row is a trailing blank: it must not make
-        // the content overflow the viewport, the missing-margin-top jitter.
+        // The cursor's empty last row is a trailing blank, not content.
         assert!(screen.line_count() > 2, "prefilled rows still counted raw");
     }
 
     #[test]
     fn content_line_count_counts_blank_lines_inside_content() {
-        // Only trailing blanks are excluded: an interior blank line is
-        // content, it belongs to the scrollback.
+        // Only trailing blanks are excluded; an interior blank is content.
         let mut screen = CellScreen::new(Grid::new(80, 0));
         screen.set_rows(4);
         let mut parser = vtty::Parser::new();
@@ -111,9 +106,7 @@ mod tests {
 
     #[test]
     fn resize_growth_does_not_grow_scrollable_content() {
-        // Growing the grid appends a blank padding row. The scrollable
-        // content must not grow, or a bottom-anchored scrolled view shifts by
-        // a whole line at each row boundary, the 2-3-line resize jump.
+        // A blank padding row must not grow the scrollable content (resize jump).
         let mut screen = CellScreen::new(Grid::new(80, 0));
         screen.set_rows(3);
         let mut parser = vtty::Parser::new();

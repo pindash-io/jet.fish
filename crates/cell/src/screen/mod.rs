@@ -276,9 +276,7 @@ impl CellScreen {
         let state = self.0.state_mut();
         let text = &state.text;
         let offset = state.offset;
-        // One walk bulk-copies each range (memcpy, not `Iterator::flatten`, which
-        // pushed one `&u8` at a time and dominated the per-trim cost) and
-        // re-anchors it: live text is appended in line order, so each range is
+        // One walk bulk-copies (memcpy) each range and re-anchors it.
         // the next slice; grid lines own none.
         let mut pos = 0_usize;
         for line in &mut state.lines {
@@ -375,6 +373,7 @@ impl CellScreen {
         self.lines.drain(..drop);
         // Image anchors shift up by `drop` so they stay glued to their content;
         // `db_count` compensates, keeping `db_count + line` absolute.
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
         for img in self.buf.images.values_mut() {
             img.anchor.y = img.anchor.y.saturating_sub(drop);
         }
@@ -478,7 +477,7 @@ pub(crate) fn cur_line_at(lines: &mut VecDeque<Line>, y: usize) -> &mut Line {
 }
 
 /// Coerces the line at `y` to the cell grid, [`cur_line_at`] then
-/// [`coerce_to_cells`].
+/// [`Line::coerce_to_cells`].
 pub(crate) fn coerce_cells<'a>(
     lines: &'a mut VecDeque<Line>,
     text: &[u8],

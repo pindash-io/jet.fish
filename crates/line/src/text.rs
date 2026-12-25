@@ -66,9 +66,7 @@ impl Line {
     pub fn text(&self, arena: &[u8], offset: usize) -> String {
         match self {
             Self::Clustered(cl) => {
-                // The arena already holds the line's text with marks inline; only the gap
-                // runs, the leading `start_col` and mid-line blank runs, are implicit.
-                // Expand them directly instead of the `visible_cells` materialization round-
+                // Only gap runs are implicit; expand them directly.
                 // trip.
                 let text = cl.as_str(arena, offset);
                 let mut s = String::with_capacity(self.len());
@@ -82,9 +80,7 @@ impl Line {
                     s.push_str(&text[byte..byte + run.text_len as usize]);
                     byte += run.text_len as usize;
                 }
-                // An all-blank line carries its width in `len` with no runs,
-                // the `visible_cells` resize fallback: materialize the
-                // implicit trailing blanks.
+                // An all-blank line materializes its implicit trailing blanks.
                 if cl.runs.is_empty() {
                     s.extend(core::iter::repeat_n(' ', self.len() - s.len()));
                 }

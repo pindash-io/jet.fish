@@ -9,25 +9,18 @@ use super::*;
 
 #[test]
 fn ed0_erase_below_keeps_viewport_height() {
-    // `ED`-0, `CSI` J must blank the lines below the cursor, not truncate the
-    // buffer: a terminal's viewport is a fixed `rows` grid. Truncation made
-    // the grid height oscillate between a short prompt and the full viewport,
-    // the "unstable grid".
+    // `ED`-0 blanks the lines below, not truncating the buffer.
     let mut s = screen(10, 5);
     send_all(&mut s, &[b"ab\r\ncd", b"\x1b[J"]);
     assert_eq!(s.lines.len(), 5, "viewport must stay `rows` tall");
     assert_eq!(s.line_text(0), "ab");
-    // ED0 erases the cursor line from the cursor to the full line width, so
-    // `cd` gains materialized trailing erase blanks.
+    // ED0 erases the cursor line to full width; `cd` gains trailing blanks.
     assert_eq!(s.line_text(1).trim_end(), "cd");
 }
 
 #[test]
 fn erase_fill_stays_clustered() {
-    // `ED`=2, clear fills the viewport with blank lines carrying the `SGR` bg.
-    // They must stay in the compact Clustered shape, one blank cluster, not
-    // materialize into `grid.x` cells: the latter is 15× the memory once
-    // those blank rows scroll into the scrollback.
+    // `ED`=2 keeps blank lines as one compact cluster, not a materialized grid.
     let mut s = screen(10, 5);
     // Red background, then clear the screen.
     send(&mut s, b"\x1b[41m\x1b[2J");
@@ -41,10 +34,7 @@ fn erase_fill_stays_clustered() {
 
 #[test]
 fn scrolled_edited_line_reclusters_into_scrollback() {
-    // An edited, random-access line materializes as a cell grid, ~15× the
-    // clustered shape. Once it scrolls out of the viewport into the scrollback it
-    // must compact back to the clustered shape: history is read-only, so the per-
-    // cell `protected` bit is safe to drop.
+    // An edited line compacts back to the clustered shape in scrollback.
     let mut s = screen(10, 3);
     let mut parser = Parser::new();
     parser.advance(&mut s, b"abcdef");
@@ -62,8 +52,7 @@ fn scrolled_edited_line_reclusters_into_scrollback() {
 #[test]
 fn erase_line_and_dsr_reply() {
     let s = parse(b"hello\r\x1b[K\x1b[6n", 80);
-    // `EL` blanks the full line width with the current bg, spaces, not
-    // truncation and not just the materialized content.
+    // `EL` blanks the full width with the current bg, not truncating.
     assert_eq!(s.line_text(0).trim_end(), "");
     assert_eq!(s.lines[0].len(), 0);
     let reply = s.shared.pending_reply.clone().unwrap();
@@ -73,9 +62,7 @@ fn erase_line_and_dsr_reply() {
 #[test]
 fn insert_and_delete_chars() {
     let s = parse(b"abcd\x1b[2D\x1b[2@XX\x1b[2P", 80);
-    // "abcd": cursor left 2: insert 2 blanks: overwrite with "xx"
-    // : delete 2 chars at the cursor, "cd". The line is padded back to
-    // the grid width by `DCH`, vt100-rust `row.resize`, so trim the tail.
+    // Trim the tail: `DCH` pads the line back to the grid width.
     assert_eq!(s.line_text(0).trim_end(), "abXX");
 }
 
@@ -83,8 +70,7 @@ fn insert_and_delete_chars() {
 fn insert_delete_lines_keep_fixed_grid() {
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
-    // Alt screen: write a/b/c, insert 1 line at row 1, `IL`, then delete
-    // 1 line at row 1, `DL`. The grid must stay 3 rows.
+    // `IL` + `DL` at row 1: the grid stays 3 rows.
     parser.advance(&mut screen, b"\x1b[?1049h\x1b[1;3r\x1b[1;1Ha\r\nb\r\nc\x1b[1;1H\x1b[L");
     screen.flush();
     assert_eq!(screen.line_count(), 3);
@@ -121,11 +107,9 @@ fn delete_lines_multi_count() {
 
 #[test]
 fn decfra_fill_rect_and_decera_erase_rect() {
-    // `DECFRA`, `CSI Pch;Pt;Pl;Pb;Pr $ x` fills a rectangle; `DECERA`,
-    // `CSI Pt;Pl;Pb;Pr $ z` erases it, spaces.
+    // `DECFRA` fills a rectangle; `DECERA` erases it with spaces.
     let s = parse(b"\x1b[2;2;2;3$z\x1b[88;1;1;3;4$x", 10);
-    // Row 0 cols 0..2 = 'X', row 1 col 0..3 = 'X', row 2 cols 0..3 = 'X',
-    // and the erased row 1 cols 1..2 are spaces.
+    // `DECFRA` rows of X, then the erased cells are spaces.
     assert!(s.line_text(0).starts_with("XXX"));
     assert!(s.line_text(2).starts_with("XXXX"));
 }
@@ -155,8 +139,7 @@ fn rect_commands_clamp_to_grid() {
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"\x1b[?1049h");
     screen.flush();
-    // `DECFRA` with bottom = 999999999 fills rows 0..2, clamped, not a
-    // billion blank lines.
+    // `DECFRA` with bottom=999999999 fills rows 0..2, clamped.
     parser.advance(&mut screen, b"\x1b[65;1;1;999999999;2$x");
     screen.flush();
     assert_eq!(screen.lines.len(), 3, "grid must stay fixed");
@@ -189,8 +172,7 @@ fn decrcra_checksums_rectangular_area() {
 #[test]
 fn erase_above_blanks_from_top_to_cursor() {
     let s = parse(b"aaa\r\nbbb\r\nccc\x1b[2;3H\x1b[1J", 80);
-    // Cursor row 1, 0-based, col 2. `ED`=1 blanks line 0 entirely and
-    // line 1 columns 0..=2.
+    // Cursor row 1 col 2: `ED`=1 blanks line 0 and line 1 cols 0..=2.
     assert_eq!(s.line_text(0).trim_end(), "");
     assert_eq!(s.line_text(1), "   ");
     assert_eq!(s.line_text(2), "ccc");
@@ -198,8 +180,7 @@ fn erase_above_blanks_from_top_to_cursor() {
 
 #[test]
 fn ed1_preserves_scrollback() {
-    // `ED`=1 erases only the viewport rows above the cursor.
-    // `clearRows 0..cursor.y-1`), not the scrollback above the viewport.
+    // `ED`=1 erases only the viewport rows above the cursor, not scrollback.
     let mut s = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut s, b"a\r\nb\r\nc\r\nd\r\ne"); // scrollback 2 + viewport 3
@@ -215,8 +196,7 @@ fn ed1_preserves_scrollback() {
 
 #[test]
 fn ed2_preserves_scrollback_clears_viewport() {
-    // `ED`=2 clears the viewport only, preserving the scrollback above it,
-    // `ED` is 3 is what drops history.
+    // `ED`=2 clears the viewport only; `ED`=3 drops history.
     let mut s = screen(10, 3);
     let mut p = Parser::new();
     // Fill 5 lines: scrollback 2 + viewport 3.
@@ -254,8 +234,7 @@ fn csi22j_erases_scrollback_and_screen() {
 
 #[test]
 fn erase_scrollback_shifts_osc133_markers() {
-    // `ED`-3 erases the scrollback and must shift the prompt/output/input rows
-    // like trim_scrollback, or drop them when they were erased.
+    // `ED`-3 shifts the prompt/output/input rows like trim_scrollback.
     let mut screen = screen(20, 2);
     let mut p = Parser::new();
     // 4 rows of content; A/B/C markers land at rows 1,2,3.
@@ -277,8 +256,7 @@ fn erase_scrollback_shifts_osc133_markers() {
 
 #[test]
 fn decsca_protects_cells_from_selective_erase() {
-    // `DECSCA` 1 marks printed cells protected; `DECSEL`, `CSI ? K` skips them,
-    // while a normal `EL`, `CSI K` erases everything.
+    // `DECSEL` skips `DECSCA`-protected cells; `EL` erases everything.
     let mut screen = screen(20, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[1\"qPROTECT"); // protected "PROTECT"
@@ -297,8 +275,7 @@ fn decsca_protects_cells_from_selective_erase() {
 
 #[test]
 fn insert_lines_noops_outside_horizontal_margins() {
-    // `IL` is a no-op when the cursor is outside the `DECSLRM` left/right
-    // margins, `IL` checks x too, not just the row.
+    // `IL` is a no-op outside the `DECSLRM` margins.
     let mut screen = screen(20, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"row1\r\nrow2\r\nrow3\r\nrow4");
@@ -318,9 +295,7 @@ fn insert_lines_noops_outside_horizontal_margins() {
 
 #[test]
 fn insert_lines_respects_decsldrm_margins() {
-    // il inside a `DECSLRM` horizontal margin must shift only the margin
-    // columns; cells outside the margin, a vertical split's other pane
-    // stay put. nvim scrolls the left tree with `CSI 1;40s` + `CSI M`/`L`.
+    // `il` in a margin shifts only the margin columns.
     let mut screen = screen(6, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?1049h\x1b[1;4r\x1b[1;1HL1XR1\r\nL2XR2\r\nL3XR3\r\nL4XR4");
@@ -337,8 +312,7 @@ fn insert_lines_respects_decsldrm_margins() {
 
 #[test]
 fn delete_lines_respects_decsldrm_margins() {
-    // dl inside a `DECSLRM` horizontal margin shifts only the margin columns
-    // up; the editor columns outside the margin stay put.
+    // dl shifts only the margin columns; outside columns stay put.
     let mut screen = screen(6, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?1049h\x1b[1;4r\x1b[1;1HL1XR1\r\nL2XR2\r\nL3XR3\r\nL4XR4");
@@ -354,8 +328,7 @@ fn delete_lines_respects_decsldrm_margins() {
 
 #[test]
 fn ech_resets_wrap_and_decesech_skips_protected() {
-    // `ECH` resets the row's soft-wrap flag; `DECSECH`, `CSI ? X` skips `DECSCA`
-    // protected cells.
+    // `ECH` resets the soft-wrap flag; `DECSECH` skips protected cells.
     let mut screen = screen(6, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[1\"qABC"); // `DECSCA` 1, "ABC" protected
@@ -374,23 +347,20 @@ fn ech_resets_wrap_and_decesech_skips_protected() {
 
 #[test]
 fn ich_dch_clamp_to_decsldrm_right_margin() {
-    // `ICH`/`DCH` clamp to the remaining cells within the `DECSLRM` right margin,
-    // insert/delete blank cells.
+    // `ICH`/`DCH` clamp to the remaining cells within the right margin.
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s\x1b[4G"); // `DECSLRM` 4..8, `CHA` to left margin
     p.advance(&mut screen, b"abcde"); // cols 4..8 (5 chars)
     p.advance(&mut screen, b"\x1b[5G\x1b[999@"); // `CHA` col 5, `ICH` huge
     screen.flush();
-    // `ICH` clamps to, right - x + 1 = 4 and shifts within the margin region:
-    // 'b'..'e' are dropped, cells after the right margin are preserved.
+    // `ICH` clamps to `right-x+1=4`, shifting within the margin.
     assert_eq!(screen.line_text(0).trim(), "a");
 }
 
 #[test]
 fn ich_dch_noop_outside_horizontal_margins() {
-    // `ICH`/`DCH` do nothing when the cursor is outside the `DECSLRM` margins,
-    // insert/delete return early.
+    // `ICH`/`DCH` do nothing outside the `DECSLRM` margins.
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[?69h\x1b[4;8s"); // `DECSLRM` 4..8 (0-based 3..7)
@@ -407,8 +377,7 @@ fn ich_dch_noop_outside_horizontal_margins() {
 
 #[test]
 fn decesed_below_skips_protected_cells() {
-    // `DECSED`-0, selective erase below skips `DECSCA`-protected cells in the
-    // lines below the cursor, not just the current line.
+    // `DECSED`-0 skips protected cells in the lines below, not just current.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b[1\"qXXX"); // protected "XXX" on row 0
@@ -421,10 +390,7 @@ fn decesed_below_skips_protected_cells() {
 
 #[test]
 fn ed0_at_column_zero_keeps_the_row_full_width() {
-    // `CSI 0 J` at column 0 erases the cursor row whole. The trimmed row must
-    // stay the canonical full-width blank: restoring only its cell count left a
-    // row that reported a width but materialized no cells, which the replay
-    // snapshots caught as an empty row between two blank ones.
+    // `CSI 0 J` at column 0 erases the whole row, keeping it canonical.
     let mut screen = screen(10, 3);
     let mut p = Parser::new();
     p.advance(&mut screen, b"hello\r\nworld");

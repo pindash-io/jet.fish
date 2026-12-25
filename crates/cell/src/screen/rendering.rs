@@ -5,12 +5,14 @@
 //!
 //! Color resolution, palette, cursor shape/visibility, and image payloads.
 
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 use glam::USizeVec2;
 use jetfish_color::{ColorPair, Palette};
 use jetfish_command::DefaultColor;
 use jetfish_globals::Bold;
 use jetfish_image::Image;
 use jetfish_style::Attrs;
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 use log::info;
 use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags};
 
@@ -20,6 +22,7 @@ use crate::CellScreen;
 ///
 /// Fg color encodes the image id and the underline color
 /// encodes the placement id.
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 const IMAGE_PLACEHOLDER: char = '\u{10EEEE}';
 
 impl CellScreen {
@@ -125,6 +128,7 @@ impl CellScreen {
 
     /// Materializes a kitty `U=1` virtual placement. Returns `true` if
     /// consumed.
+    #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
     pub fn materialize_placeholder_if(&mut self, text: &str) -> bool {
         if !text.starts_with(IMAGE_PLACEHOLDER) {
             return false;
@@ -163,9 +167,23 @@ impl CellScreen {
         true
     }
 
+    /// No-op when every image protocol is disabled.
+    #[cfg(not(any(feature = "kitty", feature = "iterm2", feature = "sixel")))]
+    pub fn materialize_placeholder_if(&mut self, _text: &str) -> bool {
+        false
+    }
+
     /// Returns the most recently decoded image, Sixel / kitty / iTerm2.
     #[must_use]
+    #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
     pub fn image(&self) -> Option<&Image> {
         self.buf.image()
+    }
+
+    /// No image when every image protocol is disabled.
+    #[must_use]
+    #[cfg(not(any(feature = "kitty", feature = "iterm2", feature = "sixel")))]
+    pub const fn image(&self) -> Option<&Image> {
+        None
     }
 }

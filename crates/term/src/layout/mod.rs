@@ -162,9 +162,7 @@ pub(super) fn packed_cell_boundaries(
             boundary[ci] = boundary[ci].min(g.pos.x);
         }
     }
-    // Gap cells left at the grid, an absorbed mark after the last glyph that
-    // covers it, lower to the following packed boundary so the cursor never jumps
-    // back from the grid to a packed glyph.
+    // Lower gap cells to the packed boundary so the cursor never jumps back.
     for i in (1..=total_cells).rev() {
         if boundary[i] < boundary[i - 1] {
             boundary[i - 1] = boundary[i];

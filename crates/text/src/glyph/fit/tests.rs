@@ -13,8 +13,7 @@ use super::*;
 const CELL_W: f32 = 17.0;
 const CELL_H: f32 = 34.0;
 
-/// Returns the uniform scale for a color/bitmap glyph,
-/// [`GlyphFit::Contain`] with the emoji inset.
+/// Returns the uniform scale for a color/bitmap glyph (`Contain` + emoji inset).
 fn emoji_scale(cells: u8, cell: Vec2, slot: U16Vec2) -> f32 {
     GlyphFit::contain(crate::config::EMOJI_CELL_INSET).scale(cells, cell, slot)
 }
@@ -85,8 +84,7 @@ fn fill_glyph_classification_and_rects() {
 fn block_element_rects_cover_the_full_range() {
     const E: f32 = 0.125;
     const H: f32 = 0.5;
-    // The canonical cell-fraction decomposition of every block element,
-    // U+2580..U+259F in order; the shades keep their glyph, not rects.
+    // The canonical cell-fraction decomposition of every block element.
     const RECTS: [&[Rect]; 32] = [
         &[(0.0, 0.0, 1.0, H)],                 // ▀
         &[(0.0, 1.0 - E, 1.0, E)],             // ▁
@@ -181,9 +179,7 @@ fn classify_maps_the_class_to_a_mode() {
 
 #[test]
 fn cjk_punctuation_bears_left_not_centered() {
-    // `。`, U+3002 is 2 cells wide, but its ink is a small dot in the
-    // bottom-left of the fullwidth em-square: it must keep the font's
-    // natural left bearing, not center in the 2-cell span.
+    // `。` keeps its natural left bearing, not centered in 2 cells.
     assert_eq!(GlyphClass::new(2, 0, Some('\u{3002}')), GlyphClass::Wide);
     let m = GlyphMode::new(GlyphClass::Wide, 2);
     assert_eq!(m.h, HAlign::Bearing);
@@ -195,8 +191,7 @@ fn cjk_punctuation_bears_left_not_centered() {
         .x;
     assert_eq!(x, 0.0);
 
-    // Contrast: centering the same ink would push it 13px right, into the
-    // middle of the two cells.
+    // Centering the same ink would push it 13px right.
     let x_center = geom(Vec2::ZERO, I16Vec2::ZERO, 1.0, U16Vec2::new(8, 8), None, 0.0)
         .place(HAlign::Center { cells: 2, snap: false }, VAlign::Baseline)
         .x;
@@ -205,8 +200,7 @@ fn cjk_punctuation_bears_left_not_centered() {
 
 #[test]
 fn glyph_fit_scale_down_caps_at_one() {
-    // `scale-down` = contain capped at 1.0: a narrow icon never upscales,
-    // an over-wide one shrinks to the cell width.
+    // `scale-down` caps contain at 1.0; narrow icons never upscale.
     let s = GlyphFit::ScaleDown.scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(10, 10));
     assert_eq!(s, 1.0, "a narrow icon must not upscale");
     let s = GlyphFit::ScaleDown.scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(34, 34));
@@ -215,14 +209,12 @@ fn glyph_fit_scale_down_caps_at_one() {
 
 #[test]
 fn glyph_fit_contain_applies_the_inset() {
-    // `contain` shrinks the width fit by the per-side inset so the ink
-    // stays off the cell edges, the emoji pad.
+    // `contain` shrinks by the inset so ink stays off the cell edges.
     let s = GlyphFit::contain(0.95).scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(32, 32));
     assert!((s - CELL_W * 0.95 / 32.0).abs() < 1e-6, "got {s}");
 }
 
-/// Returns the [`GlyphGeom`] with the cell box defaults, used by the origin
-/// tests.
+/// Returns the [`GlyphGeom`] with the cell box defaults.
 fn geom(
     pos: Vec2,
     bearing: I16Vec2,
@@ -259,14 +251,12 @@ fn glyph_origin_centers_and_bears() {
 
 #[test]
 fn glyph_origin_mark_lifts_above_only() {
-    // An above mark, bearing_y < 0 is lifted so its ink bottom sits at
-    // the base's top; a below mark stays at its natural bottom.
+    // An above mark lifts to the base's top; a below mark stays.
     let above =
         geom(Vec2::new(0.0, 12.0), I16Vec2::new(0, -8), 1.0, U16Vec2::new(10, 10), None, 4.0)
             .place(HAlign::Center { cells: 1, snap: true }, VAlign::Mark)
             .y;
-    // mark_top = 12 - 8 = 4, mark_bottom = 14, lift = 14 - 4 = 10,
-    // y = 4 - 10 = -6 -> round(-6) -> max, 0 = 0.
+    // lift 10 from y=4 clamps to 0.
     assert_eq!(above, 0.0);
     let below =
         geom(Vec2::new(0.0, 12.0), I16Vec2::new(0, 2), 1.0, U16Vec2::new(10, 10), None, 4.0)
@@ -278,8 +268,7 @@ fn glyph_origin_mark_lifts_above_only() {
 
 #[test]
 fn emoji_scale_square_one_cell_fits_width() {
-    // A square 1-cell emoji, 32×32 in a 17×34 cell: the width fit wins,
-    // so it lands at 0.95× one cell wide.
+    // A 32×32 emoji in a 17×34 cell: width fit wins, 0.95× one cell.
     let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(32, 32));
     let w = CELL_W * crate::config::EMOJI_CELL_INSET;
     assert!((s - w / 32.0).abs() < 1e-6, "got {s}");
@@ -289,8 +278,7 @@ fn emoji_scale_square_one_cell_fits_width() {
 
 #[test]
 fn emoji_scale_wide_two_cell_fits_both_axes() {
-    // A wide 2-cell flag, 40×24 in a 34×34 box: the width fit must win,
-    // 0.95×34/40, never the old height-fit, 34/24 that would overflow.
+    // A 40×24 flag: width fit wins (0.95×34/40), never height fit.
     let s = emoji_scale(2, Vec2::new(CELL_W, CELL_H), U16Vec2::new(40, 24));
     let w = 2.0 * CELL_W * crate::config::EMOJI_CELL_INSET;
     assert!((s - w / 40.0).abs() < 1e-6, "got {s}");
@@ -300,8 +288,7 @@ fn emoji_scale_wide_two_cell_fits_both_axes() {
 
 #[test]
 fn emoji_scale_tall_one_cell_fits_height() {
-    // A 16×40 glyph in a 17×34 cell: the height fit wins, and a width fit
-    // would overflow.
+    // A 16×40 glyph: height fit wins; width fit would overflow.
     let s = emoji_scale(1, Vec2::new(CELL_W, CELL_H), U16Vec2::new(16, 40));
     assert!((s - CELL_H / 40.0).abs() < 1e-6, "got {s}");
     assert!(16.0 * s <= CELL_W + 1e-4);

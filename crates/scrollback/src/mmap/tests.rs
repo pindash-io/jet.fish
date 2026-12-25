@@ -10,8 +10,7 @@ use super::*;
 /// The archive filename inside each test's temp dir.
 const FILE: &str = "log.bin";
 
-/// Fresh archive in a unique temp dir, plus the dir for cleanup.
-/// Reopen the archive at `dir.join(file)`.
+/// Fresh archive in a temp dir, reopenable at `dir.join(file)`.
 fn temp_log(name: &str) -> (ScrollbackLog, PathBuf) {
     let dir = std::env::temp_dir().join(format!("jetfish-mmap-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -50,8 +49,7 @@ fn round_trip_and_persistence() {
 fn append_head_retained_caps_the_archive_but_advances_the_offset() {
     let (mut log, dir) = temp_log("head");
 
-    // limit 2: the first two lines are stored, the third is dropped, and
-    // db_line_count still advances by 3, the in-memory ring's offset.
+    // limit 2 stores two lines; db_line_count still advances by 3.
     let mut seq = 0_i64;
     log.append_head_retained("a\nb\nc", &mut seq, 2).unwrap();
     assert_eq!(log.fetch_range(0, 2), ["a", "b"]);
@@ -84,8 +82,7 @@ fn append_head_retained_caps_the_archive_but_advances_the_offset() {
 fn append_lines_stream_caps_and_advances_offset() {
     let (mut log, dir) = temp_log("stream");
 
-    // limit 2: the first two lines are stored, the third is dropped, and
-    // db_line_count still advances by 3, the in-memory ring's offset.
+    // limit 2 stores two lines; db_line_count still advances by 3.
     let mut seq = 0_i64;
     let appended = log
         .append_lines_stream(&mut seq, 2, |emit| {
@@ -115,8 +112,7 @@ fn append_lines_stream_caps_and_advances_offset() {
 
 #[test]
 fn append_lines_stream_matches_head_retained() {
-    // Streaming and the joined-`&str` path must write identical records,
-    // including the empty-line record.
+    // Streaming and joined `&str` write identical records.
     let (mut a, dira) = temp_log("stream-eq-a");
     let (mut b, dirb) = temp_log("stream-eq-b");
 
@@ -186,8 +182,7 @@ fn mark_cold_before_advances_watermark() {
     log.insert_batch(&[(10, "a"), (11, "bb"), (12, "ccc")]).unwrap();
     assert_eq!(log.cold_offset(), 0);
 
-    // Mark everything before seq 12 cold: the watermark lands on the
-    // byte offset of the seq-12 record, the records are variable-length.
+    // Marking before seq 12 cold lands the watermark on its byte offset.
     log.mark_cold_before(12);
     assert_eq!(log.cold_offset(), log.index[2]);
 
@@ -199,8 +194,7 @@ fn mark_cold_before_advances_watermark() {
     log.mark_cold_before(99);
     assert_eq!(log.cold_offset(), log.used);
 
-    // Fetching cold records still works: the file is the backing store,
-    // madvise is advisory, and a no-op on non-FreeBSD/Linux targets.
+    // Cold records still fetch; madvise is advisory.
     assert_eq!(log.fetch_line(10), Some("a".to_string()));
     assert_eq!(log.fetch_range(10, 13), ["a", "bb", "ccc"]);
 

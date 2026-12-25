@@ -24,8 +24,7 @@ impl Theme for CellTerm {
     fn set_theme(&mut self, theme: &jetfish_color::Theme) {
         let state = &mut self.0.state;
         state.shared.theme = theme.clone();
-        // A theme swap resets the per-buffer `OSC 4/10`-19 overrides; both
-        // buffers re-derive from the new shared default on next use.
+        // A theme swap resets per-buffer overrides; both re-derive next use.
         state.main.buf.palette = None;
         state.alt.buf.palette = None;
         self.0.ext.clear_layout_cache();
@@ -59,8 +58,7 @@ mod tests {
         let mut ansi = [0_u32; 16];
         ansi[7] = 0x6f_6e_69;
         term.set_theme(&jetfish_color::Theme::themed(&ansi, None, None, None, None, None));
-        // A full-screen TUI, btm/nvim switches to the alt buffer; the themed
-        // ANSI 7 must survive the switch, the old code themed only MAIN.
+        // The themed ANSI 7 survives the alt-buffer switch, not just MAIN.
         term.0.parser.advance(&mut term.0.state, b"\x1b[?1049h");
         term.0.parser.advance(&mut term.0.state, b"\x1b[38;5;7m");
         assert_eq!(term.0.state.resolve_fg(&term.0.state.pen, 0, 0), 0x6f_6e_69);

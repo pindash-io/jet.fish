@@ -245,7 +245,7 @@ fn coverage_glyphs(cov: &CoverageTable<'_>) -> Vec<u16> {
 /// The built-in pair table, used before the active font's pairs are extracted
 /// or when its `GSUB` cannot be read.
 #[must_use]
-pub(crate) fn builtin_ligature_pair(a: char, b: char) -> bool {
+pub(crate) const fn builtin_ligature_pair(a: char, b: char) -> bool {
     matches!(
         (a, b),
         ('=', '=')
@@ -322,15 +322,12 @@ mod tests {
     use super::extract_ligature_pairs;
 
     const LILEX: &[u8] =
-        include_bytes!("../../../assets/fonts/lilex/LilexNerdFontMono-Regular.ttf");
+        include_bytes!("../../../assets/fonts/lilex/LilexNerdFontMono-Regular-subset.ttf");
 
     #[test]
     fn lilex_extraction_covers_the_hash_pairs() {
         let pairs = extract_ligature_pairs(LILEX);
-        // The `#`-prefixed ligatures that once slipped out of the hand-written table:
-        // an unbroken pair collapses the leading `#` into an empty glyph, so the
-        // extractor must report them. `##` is folded into the built-in table via a
-        // backtrack chain the extractor doesn't chase.
+        // `#`-prefixed ligatures: an unbroken pair collapses the `#` into empty.
         for (a, b) in
             [('#', '{'), ('#', '['), ('#', ':'), ('#', '='), ('#', '!'), ('#', '('), ('#', '?')]
         {
@@ -340,8 +337,7 @@ mod tests {
 
     #[test]
     fn ligature_pair_covers_the_standard_pairs() {
-        // The built-in baseline table keeps the ordinary multi-cell ligatures,
-        // regardless of whether the extractor has run yet.
+        // The baseline table keeps ordinary multi-cell ligatures.
         for (a, b) in [('=', '>'), ('-', '>'), ('.', '.'), ('|', '|'), ('=', '='), ('#', '#')] {
             assert!(super::ligature_pair(a, b), "missing baseline pair `{a}{b}`");
         }
@@ -350,9 +346,7 @@ mod tests {
     #[test]
     fn lilex_extraction_does_not_include_single_glyph_alternates() {
         let pairs = extract_ligature_pairs(LILEX);
-        // `:` centered between digits is a single-cell contextual alternate:
-        // splitting it would change the glyph's font/baseline, so it must not
-        // be reported as a multi-cell ligature.
+        // `:` digit-centering is single-cell, not a multi-cell ligature.
         assert!(!pairs.contains(&(':', '0')), "`:` digit-centering is not multi-cell");
     }
 }

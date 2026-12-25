@@ -25,8 +25,7 @@ fn trim_scrollback_drops_oldest_and_shifts_indices() {
 
 #[test]
 fn trim_scrollback_preserves_blank_lines_byte_for_byte() {
-    // A blank clustered line contributes an empty segment, so the archived
-    // text keeps the separating newline rather than collapsing it.
+    // A blank clustered line keeps its separating newline in the archive.
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"abc\r\n\r\ntail\r\nmore\r\nend\r\nzzz");
@@ -37,8 +36,7 @@ fn trim_scrollback_preserves_blank_lines_byte_for_byte() {
 
 #[test]
 fn trim_scrollback_preserves_leading_gap_spaces() {
-    // A raw-lf column pad, cursor positioned past the content archives its
-    // leading gap as literal spaces.
+    // A raw-lf column pad archives its leading gap as spaces.
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"\x1b[3Gx\r\nabc\r\ntail\r\nend");
@@ -48,8 +46,7 @@ fn trim_scrollback_preserves_leading_gap_spaces() {
 
 #[test]
 fn trim_scrollback_preserves_materialized_line_text() {
-    // A mid-line overwrite coerces Clustered: Cells; the archived text is
-    // the materialized view, a blank continuation stays a space.
+    // A mid-line overwrite archives the materialized view; blanks stay spaces.
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"abcdef\rX\r\ntail\r\nmore\r\nend");
@@ -59,9 +56,7 @@ fn trim_scrollback_preserves_materialized_line_text() {
 
 #[test]
 fn trim_after_full_clear_reanchors_multibyte_ranges() {
-    // A full-screen clear (ED2) blanks every line but leaves the old arena
-    // bytes dead. The first trim must rebuild the arena before re-anchoring,
-    // or the shifted ranges land mid-char and the next read panics.
+    // The first trim rebuilds the arena before re-anchoring.
     let mut screen = screen(80, 3);
     let mut parser = Parser::new();
     for i in 0..10 {
@@ -81,6 +76,7 @@ fn trim_after_full_clear_reanchors_multibyte_ranges() {
     }
 }
 
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 #[test]
 fn image_anchor_shifts_on_scrollback_trim() {
     let (mut s, mut p) = fresh(80);
@@ -100,8 +96,7 @@ fn image_anchor_shifts_on_scrollback_trim() {
     assert_eq!(before.saturating_sub(drop), after, "image anchor shifts with the trim");
 }
 
-/// Out-of-order appends, TUI redraws re-append a row's text to the arena
-/// tail, leaving the old copy dead. `compact_text_arena` reclaims it.
+/// Out-of-order appends leave dead copies; `compact_text_arena` reclaims them.
 #[test]
 fn compact_text_arena_reclaims_out_of_order_dead_bytes() {
     let mut s = screen(80, 24);
@@ -111,9 +106,7 @@ fn compact_text_arena_reclaims_out_of_order_dead_bytes() {
     s.flush();
     let before = s.text.len();
 
-    // Alternate appends between the two rows, tracking each row's 1-based end
-    // column so every write lands exactly at the end, an out-of-order append, not
-    // a mid-line overwrite.
+    // Alternate appends between rows, tracking each row's end column.
     let mut end_cols = [4_usize, 4_usize];
     for i in 0..200 {
         let r = i % 2;

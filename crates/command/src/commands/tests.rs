@@ -6,9 +6,7 @@
 use super::*;
 use crate::OscCommand;
 
-/// Fluent helpers must buffer commands in push order.
-///
-/// `apply_to` must drain the queue into the target in that order.
+/// Fluent helpers buffer in push order; `apply_to` drains in that order.
 #[test]
 fn fluent_helpers_buffer_and_apply_in_order() {
     struct Recorder(Vec<Command>);
@@ -57,9 +55,7 @@ fn fluent_helpers_buffer_and_apply_in_order() {
     core::assert_matches!(target.0[3], Command::SaveCursor);
 }
 
-/// As a `Perform` sink, the parser decodes a byte stream without a screen.
-///
-/// Text is dropped and `CSI`/`ESC`/`OSC` are captured.
+/// A `Perform` sink decodes bytes; text drops, `CSI`/`ESC`/`OSC` are captured.
 #[test]
 fn parses_bytes_into_commands_without_a_screen() {
     let mut commands = Commands::new();
@@ -75,8 +71,7 @@ fn parses_bytes_into_commands_without_a_screen() {
     core::assert_matches!(commands.iter().nth(3), Some(Command::Sgr(_)));
 }
 
-/// An empty `OSC 52` selector copies to the default `c` clipboard. Tmux
-/// copies a mouse selection with `OSC 52 ;; <base64>`.
+/// An empty `OSC 52` selector copies to the default `c` clipboard.
 #[test]
 fn osc52_empty_selector_copies_to_the_default_clipboard() {
     let mut commands = Commands::new();

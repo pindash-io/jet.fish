@@ -58,8 +58,7 @@ fn osc133_parses_aid_and_exit_code() {
 
 #[test]
 fn starship_prompt_ed_sgr_and_wide_emoji() {
-    // A realistic starship prompt: fish `ESC[J` (`ED`), bold+faint truecolor
-    // directory emoji, bold 256-color package emoji, bold truecolor char.
+    // A starship prompt: truecolor emoji + 256-color spans keep their pens.
     let s = parse(
         b"\x1b[J\
           \x1b[1;2;38;2;64;160;43m\xf0\x9f\x8c\x90\x1b[0m\
@@ -69,9 +68,7 @@ fn starship_prompt_ed_sgr_and_wide_emoji() {
     );
     assert_eq!(s.line_text(0).trim_end(), "\u{1F310}\u{1F4E6}\u{03BB}");
     let cells = s.visible_cells_at(0);
-    // ED0 first materializes the full 80-column row, then the prompt
-    // overwrites the first five columns: three content cells plus the
-    // trailing erased blanks follow.
+    // ED0 materializes the full row, then the prompt overwrites the first columns.
     assert_eq!(cells.len(), 78);
     // `🌐`: wide emoji, bold + faint + truecolor green.
     assert_eq!((cells[0].ch(), cells[0].width()), ('\u{1F310}', 2));
@@ -88,9 +85,7 @@ fn starship_prompt_ed_sgr_and_wide_emoji() {
 
 #[test]
 fn bubbletea_v2_frame_lifecycle() {
-    // A representative bubbletea v2 frame: enter alt screen, set the full input-
-    // mode surface, sync update, hide cursor, bracketed paste, mouse, kitty
-    // keyboard, draw `SGR` content, then tear everything down.
+    // A bubbletea frame: alt screen, input surface, sync, kitty keyboard, draw.
     let mut s = screen(80, 24);
     let mut p = Parser::new();
 
@@ -140,8 +135,7 @@ fn bubbletea_v2_frame_lifecycle() {
 
 #[test]
 fn focus_blur_preserves_footer_rows() {
-    // pi's footer, cwd path + mode-usage lines must survive a focus blur:
-    // `report_focus` must only emit the focus event, never mutate the grid.
+    // pi's footer survives a focus blur; report_focus never mutates the grid.
     let mut s = CellScreen::new(Grid::new(80, 24));
     s.set_rows(24);
     let mut p = Parser::new();
@@ -165,8 +159,7 @@ fn focus_blur_preserves_footer_rows() {
 
 #[test]
 fn osc133_tracks_prompt_and_output_rows() {
-    // `OSC 133` C/A rows let a caller cut the command output out of the
-    // transcript.
+    // `OSC 133` C/A lets a caller cut the command output from the transcript.
     let mut screen = screen(20, 4);
     let mut p = Parser::new();
     // Prompt, then the shell marks output start, prints, and marks the prompt.
@@ -181,8 +174,7 @@ fn osc133_tracks_prompt_and_output_rows() {
 
 #[test]
 fn osc133_rows_survive_scrollback_trim() {
-    // Markers whose row is trimmed away become `None`; rows still in the buffer
-    // shift down by the dropped count.
+    // Trimmed markers become `None`; remaining rows shift down.
     let mut screen = screen(20, 2);
     let mut p = Parser::new();
     // C marker at row 0, so it scrolls off, A marker at row 3, it shifts.
@@ -199,8 +191,7 @@ fn osc133_rows_survive_scrollback_trim() {
 
 #[test]
 fn osc133_tracks_input_row_and_command_text() {
-    // `OSC 133` B, input start: C, output start brackets the command the
-    // user typed, completing the A/B/C row-level semantic set.
+    // `OSC 133 B`/C bracket the typed command, completing A/B/C.
     let mut screen = screen(20, 4);
     let mut p = Parser::new();
     p.advance(&mut screen, b"\x1b]133;A\x1b\\$ ");
@@ -219,8 +210,7 @@ fn spinner_selection_copy_paste_roundtrip() {
         let mut s = screen(20, 2);
         // The pi loading line: spinner + message.
         send(&mut s, format!("{frame} Working").as_bytes());
-        // Select just the spinner cell (0,0), copy it, selection_text + the window
-        // shell's trim_copy, and paste it back.
+        // Select the spinner cell, copy + trim_copy, paste it back.
         let text = s.selection_text(CellPoint { col: 0, line: 0 }, CellPoint { col: 0, line: 0 });
         let trimmed = {
             let mut lines: Vec<&str> = text.lines().collect();
@@ -253,17 +243,14 @@ fn spinner_copy_is_isolated_from_the_neighbour_cursor() {
     assert_eq!(text, "⠸", "spinner cell must copy exactly the frame");
 }
 
-/// `cat` of a file with no trailing newline: the shell, fish writes a dim
-/// `⏎` marker on the output's last line, then the prompt on the next line.
-/// The last `}` and the `⏎` must both stay on that line.
+/// fish's missing-newline `⏎` stays on the output's last line.
 #[test]
 fn cat_without_trailing_newline_keeps_brace_and_marker() {
     const JSON: &[u8] = include_bytes!("../../../tests/fixtures/cat_no_trailing_newline.json");
     let mut s = screen(80, 25);
     // A little history so the output lands mid-screen like a real session.
     send(&mut s, b"~\r\n> \r\ncat file.json\r\n");
-    // The `cat` output: `\n` becomes `\r\n` on the PTY; the file has no
-    // trailing newline, so the last byte is `}`.
+    // `\n` becomes `\r\n`; no trailing newline, so the last byte is `}`.
     let mut cat = Vec::new();
     for &b in JSON {
         if b == b'\n' {
@@ -290,10 +277,7 @@ fn cat_without_trailing_newline_keeps_brace_and_marker() {
     );
 }
 
-/// The shell's `OSC 133` A, prompt start collapses wrapped prompt rows, but
-/// must not collapse a wrapped output tail: fish's missing-newline marker
-/// fills the last output line and wraps, so the `}⏎` line is wrapped output,
-/// not a prompt continuation.
+/// `OSC 133 A` must not collapse a wrapped output tail.
 #[test]
 fn osc133a_keeps_a_wrapped_output_tail() {
     let mut s = screen(80, 25);
@@ -309,8 +293,7 @@ fn osc133a_keeps_a_wrapped_output_tail() {
     send(&mut s, &marker);
     assert_eq!(s.line_text(5).trim_end(), "}\u{23CE}");
 
-    // The next prompt's `OSC 133` A + clear-below must not erase the wrapped
-    // output tail.
+    // The next prompt's clear-below must not erase the wrapped output tail.
     send(&mut s, b"\x1b]133;A;aid=x\x1b\\\x1b[J\r\n\x1b[K");
     assert_eq!(
         s.line_text(5).trim_end(),
@@ -319,8 +302,7 @@ fn osc133a_keeps_a_wrapped_output_tail() {
     );
 }
 
-/// `LF` at the viewport bottom must append a line, scrollback growth, not
-/// clamp the cursor or drop the top line.
+/// `LF` at the bottom appends a line (scrollback growth), not clamp.
 #[test]
 fn line_feed_at_bottom_appends_a_line() {
     let mut screen = CellScreen::new(Grid::new(48, 0));

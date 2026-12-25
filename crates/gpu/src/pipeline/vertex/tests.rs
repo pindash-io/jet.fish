@@ -13,8 +13,7 @@ fn build_vertices_splits_paths_into_under_cursor_over() {
     let mut over = Primitive::solid(0.0, 0.0, 1.0, 1.0, 0x0000_0033);
     over.set_page(CURSOR_PAGE + 1);
 
-    // Deliberately unsorted: the builder buckets paths by z-order, it no
-    // longer relies on the caller pre-sorting by page.
+    // Unsorted: the builder buckets paths by z-order, not caller order.
     let prims = [over, cursor, under];
 
     let mut scratch = VertexScratch::default();
@@ -53,8 +52,7 @@ fn rounded(page: u32) -> Primitive {
     p
 }
 
-/// Glyphs stay in cell order and carry their atlas layer as `page`, so a
-/// single texture-array draw needs no per-page ranges.
+/// Glyphs stay in cell order; `page` carries the atlas layer.
 #[test]
 fn build_vertices_carries_the_atlas_page_as_a_layer() {
     let mut visible = vec![glyph(0), glyph(0), glyph(1), glyph(2)];
@@ -70,8 +68,7 @@ fn build_vertices_carries_the_atlas_page_as_a_layer() {
     assert_eq!(scratch.glyph_vertices.len(), 4);
 }
 
-/// Carries the run's color as it is: a green-then-red bar keeps its order
-/// without a table or an index to resolve.
+/// The run color is carried as-is, order preserved.
 #[test]
 fn build_vertices_carries_the_color_inline() {
     let green = 0x6666_800a;
@@ -112,8 +109,7 @@ fn pack_uv_round_trips_origin_and_kind() {
     }
 }
 
-/// Supplies exactly the `@location`s each shader reads, since a missing
-/// or extra one only fails at pipeline creation on a real device.
+/// Supplies exactly the `@location`s each shader reads.
 #[test]
 fn vertex_layouts_match_the_shader_inputs() {
     fn shader_locations(source: &str) -> Vec<u32> {

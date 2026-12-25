@@ -43,7 +43,7 @@ pub struct Ipc {
 impl Ipc {
     /// Returns a disabled channel.
     #[must_use]
-    pub fn disabled() -> Self {
+    pub const fn disabled() -> Self {
         Self { listener: None }
     }
 

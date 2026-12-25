@@ -136,8 +136,7 @@ mod tests {
         let tabs = TabStops::new(40); // stops at 8, 16, 24, 32
         // A stop inside the limit.
         assert_eq!(tabs.next_clamped(0, 30), Some(8));
-        // When no stop follows `pos` but the limit lies inside, use the
-        // limit.
+        // When no stop follows but the limit lies inside, use the limit.
         assert_eq!(tabs.next_clamped(33, 34), Some(34));
         // A stop beyond the limit is clamped to it.
         assert_eq!(tabs.next_clamped(20, 25), Some(24));
@@ -150,8 +149,7 @@ mod tests {
         let tabs = TabStops::new(40); // stops at 8, 16, 24, 32
         // A stop inside the limit.
         assert_eq!(tabs.prev_clamped(20, 4), Some(16));
-        // When no stop precedes `pos` but the limit lies inside, use the
-        // limit.
+        // When no stop precedes but the limit lies inside, use the limit.
         assert_eq!(tabs.prev_clamped(4, 2), Some(2));
         // At or left of the limit, return `None`, `CBT` stops.
         assert_eq!(tabs.prev_clamped(2, 2), None);

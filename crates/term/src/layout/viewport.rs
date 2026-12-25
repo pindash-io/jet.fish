@@ -77,14 +77,25 @@ impl CellTerm {
         (self.0.state.cursor_visible() as u8).hash(&mut hasher);
         (self.0.state.cursor_shape() as u8).hash(&mut hasher);
         self.0.ext.pointer.selection.hash(&mut hasher);
-        // Hover underline folds into the key; line/col join it, hashing only the
-        // URI would serve a stale underline when the cursor moved to the same
-        // URL on another row.
+        // Fold hover + line/col into the key, not just the URI.
         self.0.ext.pointer.hyperlink.hash(&mut hasher);
         self.0.ext.pointer.abs_line.hash(&mut hasher);
         self.0.ext.pointer.col.hash(&mut hasher);
         LayoutKey { width_bits: width.to_bits(), scroll_lines, content_hash: hasher.finish() }
     }
+}
+
+/// Maps a grid column to the visible-cell index; wide glyphs occupy one
+/// visible cell but `width()` grid columns.
+fn visible_cell_index(cells: &[Cell], col: usize) -> usize {
+    let mut grid = 0;
+    for (ci, cell) in cells.iter().enumerate() {
+        grid += cell.width() as usize;
+        if col < grid {
+            return ci;
+        }
+    }
+    cells.len().saturating_sub(1)
 }
 
 impl CellTerm {
@@ -112,8 +123,9 @@ impl CellTerm {
         let (hover_line, hover_line_start, _) =
             line_offsets.iter().copied().find(|(a, _, _)| *a == self.0.ext.pointer.abs_line)?;
         let hover_cells = self.line_cells_at(hover_line);
-        // `col` is the cell column the pointer hit, so it is the index.
-        let hover_cell_idx = self.0.ext.pointer.col;
+        // `pointer.col` is a grid column; map it to the visible-cell index,
+        // which is what `line_cell_offset` and the underline loop count.
+        let hover_cell_idx = visible_cell_index(&hover_cells.cells, self.0.ext.pointer.col);
         // Cell offsets count cells; `url_at` counts chars of the joined text.
         let hover_cell = self.line_cell_offset(line_offsets, hover_line) + hover_cell_idx;
         let hover_char = hover_line_start + hover_cell_idx;

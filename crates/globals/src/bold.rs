@@ -40,8 +40,7 @@ mod tests {
     fn the_mapping_round_trips() {
         let _g = crate::lock(&LOCK);
         let before = Bold::is_bright();
-        // Restore the process-wide flag on drop so a failing assertion can't
-        // leak a flipped `Bold` into the other tests.
+        // Restore the flag on drop so a failing assertion can't leak it.
         let _restore = std::mem::DropGuard::new(before, Bold::set_bright);
         Bold::set_bright(!before);
         assert_eq!(Bold::is_bright(), !before);

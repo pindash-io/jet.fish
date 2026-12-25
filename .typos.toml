@@ -1,7 +1,11 @@
 [files]
 # Fixture byte streams are data, not prose (app names, latin corpus,
 # escape sequences).
-extend-exclude = ["assets/fixtures/"]
+extend-exclude = [
+    "assets/fixtures/",
+    "crates/cell/tests/fixtures/",
+    "crates/replay/tests/fixtures/",
+]
 
 [default.extend-words]
 # DECID (CSI c) is the DEC ID query, an alias of DA1.
@@ -15,3 +19,12 @@ PN = "PN"
 # Replay test byte strings: SGR `4:1m` + `one`, and a visible-text probe.
 mone = "mone"
 BA = "BA"
+# Truncated "command" in the reflow wrap test.
+ommand = "ommand"
+# Tai Tham (U+1A20) is a Unicode script, not "Than".
+Tham = "Tham"
+
+[default.extend-identifiers]
+# OpenType Font files, the `.otf` extension, not "to/of/or/not/it".
+OTF = "OTF"
+OTFs = "OTFs"

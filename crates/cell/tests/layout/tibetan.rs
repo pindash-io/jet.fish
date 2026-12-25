@@ -13,7 +13,7 @@ const TIBETAN: &str = "ཤེལ་སྒོ་ཟ་ནས་ང་ན་གི
 /// Glyph shapes: `(cell_col, atlas_size)`.
 type Shapes = Vec<(u32, U16Vec2)>;
 
-/// Registers Kailasa if the system ships it. `false` means "skip these tests".
+/// Registers Kailasa; `false` means skip.
 fn register_kailasa() -> bool {
     register_font("Kailasa")
 }
@@ -79,8 +79,7 @@ fn tibetan_glyphs(input: &[u8]) -> Option<(f32, Vec<Primitive>)> {
     Some((cell_w, glyphs))
 }
 
-/// Renders `text` in the main or alt screen with the cursor at `col`, returning
-/// the cell height and the resolved primitives, glyphs + cursor block.
+/// Renders `text`, returning the cell height and resolved primitives.
 fn tibetan_render_full(
     text: &str,
     col: usize,
@@ -117,8 +116,7 @@ fn tibetan_render_full(
     Some((cell_h, glyphs))
 }
 
-/// Renders `text` in the main or alt screen with the cursor at `col`,
-/// returning the glyphs' `(cell_col, atlas_size)` and the cursor block x.
+/// Renders `text`, returning glyphs and the cursor x.
 fn tibetan_render(
     text: &str,
     col: usize,
@@ -136,8 +134,7 @@ fn tibetan_render(
     Some((shapes, cursor))
 }
 
-/// The width model is the write-time truth: 26 chars: 21 cells, the five
-/// vowel/subjoined marks are zero-width, bases/tsheg/shad are one.
+/// The width model: 26 chars pack to 21 cells (five zero-width marks).
 #[test]
 fn tibetan_width_model_is_21_cells() {
     let mut screen = CellScreen::new(Grid::new(80, 0));
@@ -151,8 +148,7 @@ fn tibetan_width_model_is_21_cells() {
     assert_eq!(total, 21, "the visible row must be 21 cells");
 }
 
-/// The width model is screen-agnostic: the alt screen, Pi/Tmux/Herdr must
-/// also land the cursor after 21 cells.
+/// The alt screen also lands the cursor after 21 cells.
 #[test]
 fn tibetan_width_model_is_21_cells_in_alt() {
     let mut screen = CellScreen::new(Grid::new(80, 0));
@@ -168,17 +164,14 @@ fn tibetan_width_model_is_21_cells_in_alt() {
     assert_eq!(total, 21, "the alt visible row must be 21 cells");
 }
 
-/// The tsheg before `མ` keeps its own cell in the grid, but renders at its
-/// narrow natural advance: the quads are adjacent, not a full 1-cell, 17px
-/// apart with a half-cell blank space.
+/// The tsheg keeps its cell but renders at its narrow natural advance.
 #[test]
 fn tibetan_tsheg_sits_before_next_base() {
     let _g = atlas_guard();
     let Some((cell_w, glyphs)) = tibetan_glyphs(TIBETAN.as_bytes()) else {
         return;
     };
-    // Outline glyphs in visual order; the tsheg is the narrow, w < 8 glyph
-    // at cell 15, the `མ` is the wide glyph at cell 16.
+    // The tsheg is the narrow w<8 glyph; the `མ` is the wide one.
     let tsheg = glyphs
         .iter()
         .filter_map(|g| g.glyph())
@@ -195,17 +188,14 @@ fn tibetan_tsheg_sits_before_next_base() {
     assert!(gap < cell_w, "tsheg→མ must be a tight proportional gap, got {gap}",);
 }
 
-/// A box-drawing border after a proportional run stays on the cell grid, so
-/// table columns rejoin instead of drifting left by the fallback's shorter
-/// advances.
+/// A box border after a proportional run stays on the cell grid.
 #[test]
 fn tibetan_box_border_stays_on_grid() {
     let _g = atlas_guard();
     let Some((cell_w, glyphs)) = tibetan_glyphs("│ཤེ│".as_bytes()) else {
         return;
     };
-    // The two `│` borders sit at cells 0 and 2; their quad gap must stay
-    // `2 × cell_w`, the second is not dragged left by `ཤེ`'s narrower advance.
+    // The two `│` borders stay `2 × cell_w` apart, not dragged left.
     let mut borders =
         glyphs.iter().filter_map(|g| g.glyph()).filter(|g| g.is_outline() && g.size.x < 8.0);
     let first = borders.next().expect("opening │ at cell 0");
@@ -217,8 +207,7 @@ fn tibetan_box_border_stays_on_grid() {
     );
 }
 
-/// A cursor moved onto the start of a proportional run pins to its own cell;
-/// it must not jump to the run's tight ink end.
+/// A cursor at a proportional run's start pins to its own cell.
 #[test]
 fn tibetan_cursor_at_run_start_pins_to_cell() {
     let _g = atlas_guard();
@@ -228,8 +217,7 @@ fn tibetan_cursor_at_run_start_pins_to_cell() {
     assert!(x.abs() <= 1.0, "cursor at the run start must sit at cell 0, got x={x}",);
 }
 
-/// Moving the cursor through the packed run moves the block monotonically
-/// forward and returns it monotonically backward.
+/// The cursor moves monotonically through the packed run.
 #[test]
 fn tibetan_cursor_moves_forward_then_backward() {
     let _g = atlas_guard();
@@ -254,7 +242,7 @@ fn tibetan_cursor_moves_forward_then_backward() {
     }
 }
 
-/// The same monotonic forward/backward behavior through the alt-screen path.
+/// Same monotonic behavior through the alt-screen path.
 #[test]
 fn tibetan_cursor_moves_forward_then_backward_in_alt() {
     let _g = atlas_guard();
@@ -270,8 +258,7 @@ fn tibetan_cursor_moves_forward_then_backward_in_alt() {
     }
 }
 
-/// A block cursor on a glyph pins its left edge to the glyph's advance
-/// origin but stays one cell wide, matching the terminal's cell cursor.
+/// A block cursor pins to the glyph's advance origin, one cell wide.
 #[test]
 fn tibetan_cursor_block_hugs_the_glyph_ink() {
     let _g = atlas_guard();
@@ -300,9 +287,7 @@ fn tibetan_cursor_block_hugs_the_glyph_ink() {
     assert!(block_w <= 17.0 + 1.0, "cursor must stay one cell wide, got {block_w}",);
 }
 
-/// A reverse-video cell over a base + centered mark must keep the base's
-/// packed left edge: the mark's centered pos.x must not overwrite the cell
-/// boundary, or a selection starting on that cell shifts right.
+/// A reverse-video cell keeps the base's packed left edge, not the mark's.
 #[test]
 fn tibetan_mark_does_not_overwrite_the_cell_boundary() {
     let _g = atlas_guard();
@@ -333,8 +318,7 @@ fn tibetan_mark_does_not_overwrite_the_cell_boundary() {
     );
 }
 
-/// Renders the Tibetan text followed by a reverse-video space, a TUI cursor
-/// and returns the bg block's x. `None` when the fonts are unavailable.
+/// Renders the Tibetan text + a reverse-video space, returning the bg x.
 fn tibetan_reverse_video_x(alt: bool) -> Option<f32> {
     if !register_kailasa() {
         return None;
@@ -369,7 +353,7 @@ fn tibetan_reverse_video_cursor_hugs_the_packed_text() {
     assert!(x < 300.0, "reverse-video cursor must hug the packed text (x={x}, grid=357)");
 }
 
-/// Same as the main screen, through the alt-screen path, Pi/Tmux/Herdr.
+/// Same through the alt-screen path.
 #[test]
 fn tibetan_reverse_video_cursor_hugs_the_packed_text_in_alt() {
     let _g = atlas_guard();
@@ -379,9 +363,7 @@ fn tibetan_reverse_video_cursor_hugs_the_packed_text_in_alt() {
     assert!(x < 300.0, "alt reverse-video cursor must hug the packed text (x={x}, grid=357)");
 }
 
-/// A reverse-video selection over the packed text ends at the last glyph's
-/// advance, matching the glyph extent and the cursor. Replays the same bytes
-/// as the `langs/tibetan/selection.stdout` replay fixture.
+/// A reverse-video selection over packed text ends at the last advance.
 #[test]
 fn tibetan_reverse_video_selection_ends_at_the_advance() {
     let _g = atlas_guard();
@@ -422,10 +404,7 @@ fn tibetan_reverse_video_selection_ends_at_the_advance() {
     );
 }
 
-/// The block cursor on a middle cell must sit on that cell's packed advance
-/// origin, not the mono grid's `col * cell_w`: the packed run is shorter
-/// than the cell grid, so a mono fallback would leave the cursor far to the
-/// right of the glyph it covers.
+/// The cursor on a middle cell hugs its packed advance origin, not the mono grid.
 #[test]
 fn tibetan_cursor_on_a_middle_cell_uses_the_packed_x() {
     let _g = atlas_guard();
@@ -453,9 +432,7 @@ fn tibetan_cursor_on_a_middle_cell_uses_the_packed_x() {
     }
 }
 
-/// The block cursor past the packed run hugs the last glyph's packed end,
-/// not the mono grid: the text is shorter than its cell span, so a grid
-/// cursor would sit far right of the visible text.
+/// The cursor past the run hugs the last glyph's packed end.
 #[test]
 fn tibetan_cursor_past_the_text_hugs_the_packed_end() {
     let _g = atlas_guard();
@@ -480,10 +457,7 @@ fn tibetan_cursor_past_the_text_hugs_the_packed_end() {
     );
 }
 
-/// The reverse-video selection, the fish-style inline selection splits the
-/// run into styled spans. The packed glyphs after the selected range must
-/// keep their cell index so the cursor on a later middle cell still hugs the
-/// packed ink rather than the mono grid.
+/// The packed glyphs after a selection keep their cell columns.
 #[test]
 fn tibetan_cursor_after_a_selected_range_uses_the_packed_x() {
     let _g = atlas_guard();
@@ -497,8 +471,7 @@ fn tibetan_cursor_after_a_selected_range_uses_the_packed_x() {
     let mut parser = vtty::Parser::new();
     parser.advance(&mut state, b"\x1b[?1049h");
     parser.advance(&mut state, b"\xe2\x9d\xaf\x1b[C");
-    // The text once, with the fish-style reverse-video on the middle slice,
-    // `་སྒོ་ཟ་ན, the text's cols 2..=7`.
+    // Fish-style reverse-video on the middle slice, cols 2..=7.
     parser.advance(&mut state, "\u{0f64}\u{0f7a}\u{0f63}".as_bytes()); // ཤེལ
     parser.advance(&mut state, b"\x1b[38;2;26;26;26m\x1b[48;2;184;134;11m");
     parser.advance(
@@ -519,8 +492,7 @@ fn tibetan_cursor_after_a_selected_range_uses_the_packed_x() {
         jetfish_globals::Phase::toggle_cursor_blink();
     }
     let glyphs = layout_glyphs(&mut ct, 80.0 * cw);
-    // The cursor block is the last full-height solid rect, the reverse-video bg
-    // rects precede it; the cursor's own solid draws on top of them.
+    // The cursor's solid draws over the reverse-video bg rects.
     let cursor_x = glyphs
         .iter()
         .filter(|g| is_solid(g) && path(g).size.y >= cell_h - 1.0)
@@ -540,9 +512,7 @@ fn tibetan_cursor_after_a_selected_range_uses_the_packed_x() {
     );
 }
 
-/// Every reverse-video slice length, the fish selection growing from its
-/// anchor, must keep the packed glyphs' cell columns continuous. A gap makes
-/// the cursor and selection fall back to the mono grid on the later cells.
+/// Every selection slice keeps the packed glyph columns continuous.
 #[test]
 fn tibetan_selected_range_keeps_continuous_cells() {
     let _g = atlas_guard();
@@ -550,8 +520,7 @@ fn tibetan_selected_range_keeps_continuous_cells() {
         return;
     }
     let (cw, cell_h) = test_font().expect("font");
-    // The full text split at the fish selection anchor, `ལ` with a moving
-    // active: the reverse-video slice grows from `ལ` to `end`.
+    // The reverse-video slice grows from the `ལ` anchor to the end.
     let prefix = "\u{0f64}\u{0f7a}"; // ཤེ
     let rv = "\u{0f63}\u{0f0b}\u{0f66}\u{0f92}\u{0f7c}\u{0f0b}\u{0f5f}\u{0f0b}\u{0f53}\u{0f66}\u{0f0b}\u{0f44}\u{0f0b}\u{0f53}"; // ལ་སྒོ་ཟ་ནས་ང་ན
     let suffix = "\u{0f0b}\u{0f42}\u{0f72}\u{0f0b}\u{0f58}\u{0f0b}\u{0f62}\u{0f7a}\u{0f51}\u{0f0d}"; // ་གི་མ་རེད།
@@ -586,10 +555,7 @@ fn tibetan_selected_range_keeps_continuous_cells() {
     }
 }
 
-/// The cursor, the fish selection's active cell splits the shaping run, so a
-/// reverse-video slice followed by the cursor on each nearby cell must keep
-/// the packed glyphs' cell columns continuous. A gap drops the cursor and
-/// selection back to the mono grid on the cells after the cursor.
+/// The cursor splitting the run keeps the glyph columns continuous.
 #[test]
 fn tibetan_cursor_near_a_small_selection_keeps_continuous_cells() {
     let _g = atlas_guard();
@@ -597,8 +563,7 @@ fn tibetan_cursor_near_a_small_selection_keeps_continuous_cells() {
         return;
     }
     let (cw, cell_h) = test_font().expect("font");
-    // The fish selection anchored at `ས` with the active one cell past it: the
-    // reverse-video is a single base, and the red text resumes immediately.
+    // The reverse-video is one base; red text resumes after it.
     let prefix =
         "\u{0f64}\u{0f7a}\u{0f63}\u{0f0b}\u{0f66}\u{0f92}\u{0f7c}\u{0f0b}\u{0f5f}\u{0f0b}\u{0f53}"; // ཤེལ་སྒོ་ཟ་ན
     let rv = "\u{0f66}"; // ས
@@ -639,8 +604,7 @@ fn tibetan_cursor_near_a_small_selection_keeps_continuous_cells() {
     }
 }
 
-/// A cursor past the packed text sits on a blank, space cell. The block must
-/// span that monospace cell, not the space's 1px ink, a 2px sliver.
+/// A cursor on a blank space spans the full cell, not the space's ink.
 #[test]
 fn tibetan_cursor_on_a_trailing_space_uses_the_full_cell() {
     let _g = atlas_guard();

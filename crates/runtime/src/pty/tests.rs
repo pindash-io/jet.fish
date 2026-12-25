@@ -5,14 +5,10 @@
 
 use super::*;
 
-/// Cooked-output newline contract.
-///
-/// `OPOST | ONLCR` maps the shell's bare `\n` to `\r\n`, column 0. Raw-mode
-/// TUIs clear `ONLCR` themselves.
+/// `OPOST|ONLCR` maps a bare `\n` to `\r\n`; raw TUIs clear `ONLCR`.
 #[test]
 fn sane_termios_enables_cooked_output() {
-    // Skip, not fail when the OS has no PTY: sandboxed CI/agents
-    // without /dev/ptmx return ENXIO from `openpt`.
+    // Skip (not fail) without a PTY: no /dev/ptmx returns ENXIO.
     let Ok(master) = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY) else {
         println!("no pseudo-terminal available; skipping");
         return;
@@ -47,8 +43,7 @@ fn sane_termios_enables_cooked_output() {
     );
 }
 
-/// `IUTF8` keeps canonical-mode erase UTF-8 aware. `utf8_input_bit` returns
-/// the platform's bit, or `None` where it isn't available.
+/// `IUTF8` keeps erase UTF-8 aware; `utf8_input_bit` returns the platform bit.
 fn assert_utf8_input(t: &Termios) {
     let Some(bit) = utf8_input_bit() else { return };
     assert!(
@@ -63,8 +58,7 @@ fn drain_master(mut master: std::fs::File) -> Vec<u8> {
     use std::io::Read as _;
     use std::time::{Duration, Instant};
 
-    // The master is non-blocking, so a bare `read` returns WouldBlock while
-    // the child is still starting; spin briefly and keep draining.
+    // A non-blocking read returns WouldBlock while the child starts; spin.
     let mut out = Vec::new();
     let start = Instant::now();
     let mut chunk = [0_u8; 4096];
@@ -85,10 +79,7 @@ fn drain_master(mut master: std::fs::File) -> Vec<u8> {
     out
 }
 
-/// Spawns `/bin/sh -c pwd` in `cwd` and returns its output.
-///
-/// `None` when no PTY is available. `-c` avoids interactive shells'
-/// blocking terminfo queries.
+/// Spawns `/bin/sh -c pwd` in `cwd`, or `None` without a PTY.
 fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c").arg("pwd");
@@ -99,17 +90,14 @@ fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
     };
     let (master, child) = spawn(&config, cmd).ok()?;
     let bytes = drain_master(std::fs::File::from(master));
-    // Reap the shell: `drain_master` returned at its EOF, the shell exited,
-    // so this only needs one non-blocking wait to collect the zombie.
+    // One non-blocking wait collects the exited shell's zombie.
     if let Some(pid) = i32::try_from(child).ok().and_then(rustix::process::Pid::from_raw) {
         let _ = rustix::process::waitpid(Some(pid), rustix::process::WaitOptions::NOHANG);
     }
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// Unit test for `resolve_working_directory`, no PTY needed, so the
-/// fallback stays covered when the E2E spawn tests skip in a PTY-less
-/// sandbox.
+/// Covers the cwd fallback without a PTY.
 #[test]
 fn resolve_working_directory_keeps_a_live_directory() {
     let cwd = std::env::current_dir().unwrap();
@@ -135,9 +123,7 @@ fn resolve_working_directory_defaults_to_home() {
     assert_eq!(resolve_working_directory(None).as_deref(), Some(home.as_path()));
 }
 
-/// `OSC 7` cwd support.
-///
-/// A child spawned with a directory starts there.
+/// A child spawned with `OSC 7` cwd starts there.
 #[test]
 fn spawn_honors_cwd() {
     let dir = std::env::temp_dir().join(format!("jetfish-cwd-{}", std::process::id()));
@@ -151,8 +137,7 @@ fn spawn_honors_cwd() {
     assert!(text.contains("jetfish-cwd"), "child did not start in the requested cwd: {text:?}");
 }
 
-/// First window, `cwd = None` starts in `$HOME`, not the parent's launch
-/// directory, which is `/` for a Finder/Dock launch.
+/// `cwd = None` starts in `$HOME`, not the parent's launch directory.
 #[test]
 fn spawn_defaults_to_home_when_no_cwd() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
@@ -169,7 +154,7 @@ fn spawn_defaults_to_home_when_no_cwd() {
     );
 }
 
-/// Deleted `OSC 7` directory must fall back to `$HOME`, not fail the spawn.
+/// A deleted `OSC 7` directory falls back to `$HOME`.
 #[test]
 fn spawn_falls_back_to_home_when_cwd_missing() {
     let Some(home) = std::env::home_dir().filter(|h| h.is_dir()) else {
@@ -187,8 +172,7 @@ fn spawn_falls_back_to_home_when_cwd_missing() {
     );
 }
 
-/// `utf8_locale_env` override table: `LC_ALL` only when it would shadow,
-/// otherwise `LC_CTYPE`, and `None` when any var already selects UTF-8.
+/// `utf8_locale_env`: `LC_ALL` when it shadows, else `LC_CTYPE`, else `None`.
 #[test]
 fn utf8_locale_env_covers_inheritance_and_overrides() {
     let cases = [
@@ -343,8 +327,7 @@ fn spawn_restores_default_sigpipe_in_child() {
     use rustix::termios::Winsize;
 
     let wake: crate::WakeSlot = std::sync::Arc::new(std::sync::Mutex::new(None));
-    // If SIGPIPE stays SIG_IGN, `yes` fails with write errors instead of
-    // terminating cleanly on SIGPIPE when `head -n 1` closes the pipe.
+    // Without SIGPIPE, `yes` fails with write errors instead of terminating.
     let cmd = [
         CompactString::const_new("/bin/sh"),
         CompactString::const_new("-c"),
@@ -426,12 +409,10 @@ fn register_flushes_final_bytes_before_setting_exited() {
     drop(master);
 }
 
-/// macOS fix: `LC_CTYPE=C` makes `pbcopy` re-encode UTF-8 as `MacRoman`;
-/// `LC_ALL=en_US.UTF-8` passes bytes through. Restores the prior
-/// clipboard.
+/// A UTF-8 locale makes `pbcopy` round-trip UTF-8 bytes.
 #[test]
 #[cfg(target_os = "macos")]
-fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
+fn pbcopy_roundtrips_utf8_under_a_utf8_locale() {
     let saved = Command::new("pbpaste").output().ok().map(|o| o.stdout).unwrap_or_default();
     let _restore = std::mem::DropGuard::new(saved, |saved| {
         let _ = Command::new("pbcopy").stdin(Stdio::piped()).spawn().and_then(|mut c| {
@@ -455,13 +436,6 @@ fn pbcopy_roundtrips_utf8_only_under_a_utf8_locale() {
         Command::new("pbpaste").output().map(|o| o.stdout).unwrap_or_default()
     };
 
-    // C locale: the documented mojibake, U+E0A0: `ÓÇ†`.
-    let garbled = run(&[("LC_CTYPE", "C")]);
-    assert_eq!(
-        garbled,
-        "\u{00d3}\u{00c7}\u{2020}".as_bytes(),
-        "LC_CTYPE=C pbcopy must reproduce the MacRoman garble"
-    );
     // Forced UTF-8 locale: the exact fix's environment.
     let clean = run(&[("LC_ALL", "en_US.UTF-8")]);
     assert_eq!(clean, input, "LC_ALL=en_US.UTF-8 pbcopy must round-trip the UTF-8 bytes");

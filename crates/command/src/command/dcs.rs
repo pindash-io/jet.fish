@@ -51,8 +51,7 @@ impl DecodeSeq for Dcs<'_> {
                 }
                 Command::SetMode { mode: TermFlags::SYNC_OUTPUT, on: param == 1 }
             }
-            // Kitty graphics / Sixel needs the stateful reassembly path,
-            // not decodable to a single Command here.
+            // Kitty graphics / Sixel needs stateful reassembly.
             _ => return None,
         };
         Some(cmd)
@@ -61,8 +60,7 @@ impl DecodeSeq for Dcs<'_> {
 
 impl EncodeSeq for Dcs<'_> {
     fn encode(self) -> Encoded {
-        // `DCS` params never carry colon separators, the parser's `hook` callback has no
-        // `sep`, so `Event::DcsHook` is a faithful re-encoding.
+        // `DCS` params never carry colons; `DcsHook` re-encodes faithfully.
         let mut params = SmallVec::new();
         params.extend_from_slice_copy(self.params);
         let mut intermediates = SmallVec::new();

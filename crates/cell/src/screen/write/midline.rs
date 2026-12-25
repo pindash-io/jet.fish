@@ -13,7 +13,9 @@ use jetfish_line::{CellWrite, Line, StyleSet};
 use jetfish_protocol::Hyperlink;
 use jetfish_style::Attrs;
 
-use super::{CellState, Flags, cur_line_at, erase_sixel_overlap};
+#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
+use super::erase_sixel_overlap;
+use super::{CellState, Flags, cur_line_at};
 
 impl CellState {
     /// Advances the cursor after an in-place ASCII write.
@@ -22,9 +24,9 @@ impl CellState {
         &mut self,
         written: usize,
         right_limit: usize,
-        cell: Option<glam::Vec2>,
-        start_x: usize,
-        y: usize,
+        _cell: Option<glam::Vec2>,
+        _start_x: usize,
+        _y: usize,
     ) {
         self.cursor.x += written;
         let wrap = self.cursor.x >= right_limit;
@@ -32,8 +34,9 @@ impl CellState {
         if wrap {
             self.cursor.x = right_limit - 1;
         }
-        if let Some(cell) = cell {
-            erase_sixel_overlap(&mut self.buf, cell, start_x, y, written);
+        #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
+        if let Some(cell) = _cell {
+            erase_sixel_overlap(&mut self.buf, cell, _start_x, _y, written);
         }
     }
 
@@ -124,9 +127,7 @@ pub(crate) fn write_mid_line_run(
         let mut combining = CompactString::default();
         jetfish_line::collect_combining(&mut iter, &mut combining);
         if skip_first {
-            // A 0-cell continuation appends to the base's combining; on the
-            // base's continuation advance to the grapheme end, at the base
-            // overwrite.
+            // A 0-cell continuation appends to the base's combining.
             skip_first = false;
             if let Some(lead) = skip_lead {
                 let cells = line.coerce_cells(arena, offset);

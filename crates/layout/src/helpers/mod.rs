@@ -81,45 +81,30 @@ pub fn packed_extents<'a>(
     let glyphs: Vec<&GlyphPrimitive> = glyphs.into_iter().collect();
     let mut packed_left: Vec<f32> = (0..=total_cells).map(|i| i as f32 * cell_w).collect();
     let mut packed_right: Vec<f32> = (0..=total_cells).map(|i| i as f32 * cell_w).collect();
-    // Lazy: the spacing-cell set and the per-cell mark maps only materialize
-    // when the line actually has a proportional glyph or a 0-advance mark. A
-    // plain mono line, the common case pays no set/map allocation per line.
+    // Lazy: the spacing/mark maps materialize only when needed.
     let mut spacing_cells: Option<HashSet<usize>> = None;
     for g in &glyphs {
         let c = g.cell_col as usize;
-        // Cells that carry a spacing glyph: a 0-advance mark owns the next
-        // cell only when that next cell is empty, a coeng subscript, not when
-        // the next base already occupies it, a Tibetan subjoined consonant.
+        // A 0-advance mark owns the next cell only when it's empty.
         if !g.mono && g.advance > 0.0 {
-            // A multi-cell glyph, a Devanagari conjunct occupies every
-            // cell of its span, so a 0-advance mark must not treat the
-            // glyph's later cells as empty and overwrite their packed
-            // edge with its own ink.
+            // A multi-cell glyph occupies every cell of its span.
             let span = g.cells.max(1) as usize;
             let set = spacing_cells.get_or_insert_with(HashSet::default);
             for i in 0..span {
                 set.insert(c + i);
             }
         }
-        // Only spacing glyphs write a cell boundary, a mark has no advance and centers
-        // over its base; its centered pos.x must not overwrite the base's packed left
-        // edge. The selection/background stays on the cell grid: it highlights whole
-        // cells, never the packed ink, so it lines up with the terminal's reverse-
+        // Only spacing glyphs write a cell boundary; marks center over their base.
         // video columns.
         if c < total_cells && !g.mono {
             if g.cells == 0 {
-                // A 0-cell sign, Khmer coeng `្` extends its base's packed
-                // right edge to its ink, not its 0 advance, so the
-                // selection and background still cover the sign's ink.
+                // A coeng extends its base's right edge to its ink.
                 let ink_end = g.pos.x + g.size.x;
                 if c < total_cells && ink_end > packed_right[c + 1] {
                     packed_right[c + 1] = ink_end;
                 }
             } else if g.packed_end > g.pos.x {
-                // A multi-cell glyph, a conjunct, a ligature fills its whole cell span, so its
-                // selection right edge reaches the cell boundary even when the packed advance
-                // is narrower; a single-cell glyph keeps its packed end, a proportional base
-                // or a reverse-video cursor hugs the packed text.
+                // A multi-cell glyph's selection edge reaches the cell boundary.
                 let cells = g.cells.max(1) as usize;
                 for i in 0..cells {
                     let ci = c + i;
@@ -137,9 +122,7 @@ pub fn packed_extents<'a>(
             }
         }
     }
-    // A 0-advance mark whose char is the next empty cell, a coeng subscript
-    // maps that cell to its ink extent; combine marks per cell with min left
-    // and max right, overwriting the grid sentinel.
+    // A coeng subscript maps its empty cell to its ink extent.
     let mut mark_left: Option<HashMap<usize, f32>> = None;
     let mut mark_right: Option<HashMap<usize, f32>> = None;
     for g in &glyphs {
@@ -203,9 +186,7 @@ pub fn flush_bg_run(
         return;
     };
     let start = packed_left.get(r.start).copied().unwrap_or(0.0);
-    // A run reaching the full grid width is a row-wide block bg and extends to the
-    // mono grid edge; a run ending mid-row, a reverse-video selection or cursor,
-    // stops at the last glyph's ink.
+    // A row-wide block bg extends to the grid edge; mid-row stops at ink.
     let end = if col == grid_cols {
         col as f32 * cell_w
     } else {
@@ -225,11 +206,12 @@ pub fn dashed_underline(
     advance: f32,
     color: [f32; 4],
     decor_t: f32,
+    style: UnderlineStyle,
 ) {
     let mut x0 = x;
     while x0 < x + w {
         let sw = seg.min(x + w - x0);
-        rects.push(Primitive::solid(x0, base, sw, decor_t, vtty::rgba_to_u32(color)));
+        rects.push(Primitive::underline(x0, base, sw, decor_t, vtty::rgba_to_u32(color), style));
         x0 += advance;
     }
 }
@@ -317,24 +299,47 @@ pub fn cell_decoration_quads(
     if flags.contains(SgrFlags::UNDERLINE) {
         let color = ul_color.unwrap_or(fg);
         let base = y + cell_h - decor_t;
+        let ul = |x: f32, y: f32, w: f32, style: UnderlineStyle| {
+            Primitive::underline(x, y, w, decor_t, vtty::rgba_to_u32(color), style)
+        };
         match ul_style {
             UnderlineStyle::Double => {
-                rects.push(mk(x, base, w, color));
-                rects.push(mk(x, base - decor_t * 2.0, w, color));
+                rects.push(ul(x, base, w, UnderlineStyle::Double));
+                rects.push(ul(x, base - decor_t * 2.0, w, UnderlineStyle::Double));
             }
             UnderlineStyle::Curly => {
                 rects.push(curly_quad(x, base, w, decor_t, color));
             }
             UnderlineStyle::Dotted => {
                 let dot = (decor_t * 2.0).max(2.0);
-                dashed_underline(&mut rects, x, base, w, dot, dot * 2.0, color, decor_t);
+                dashed_underline(
+                    &mut rects,
+                    x,
+                    base,
+                    w,
+                    dot,
+                    dot * 2.0,
+                    color,
+                    decor_t,
+                    UnderlineStyle::Dotted,
+                );
             }
             UnderlineStyle::Dashed => {
                 let dash = (w / 3.0).max(3.0);
-                dashed_underline(&mut rects, x, base, w, dash, dash * 1.7, color, decor_t);
+                dashed_underline(
+                    &mut rects,
+                    x,
+                    base,
+                    w,
+                    dash,
+                    dash * 1.7,
+                    color,
+                    decor_t,
+                    UnderlineStyle::Dashed,
+                );
             }
             UnderlineStyle::Single | UnderlineStyle::None => {
-                rects.push(mk(x, base, w, color));
+                rects.push(ul(x, base, w, UnderlineStyle::Single));
             }
             _ => {}
         }
@@ -353,5 +358,12 @@ pub fn cell_decoration_quads(
 /// Path shader computes the anti-aliased sine SDF over this bounding box.
 /// Centered on the underline baseline.
 fn curly_quad(x: f32, base: f32, w: f32, decor_t: f32, color: [f32; 4]) -> Primitive {
-    Primitive::curly(x, base - decor_t, w, decor_t * 3.0, vtty::rgba_to_u32(color))
+    Primitive::underline(
+        x,
+        base - decor_t,
+        w,
+        decor_t * 3.0,
+        vtty::rgba_to_u32(color),
+        UnderlineStyle::Curly,
+    )
 }

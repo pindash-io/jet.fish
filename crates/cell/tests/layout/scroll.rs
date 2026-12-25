@@ -7,10 +7,7 @@ use jetfish_text::Raster;
 
 use super::*;
 
-/// Regression: a 2-line prompt, short content + blank padding below must stay
-/// top-anchored. The padding's space cells emitted empty-ink glyph quads,
-/// dragging `text_bottom` to the grid bottom, so `compute_y_shift` treated the
-/// prompt as bottom-anchored and it jumped per row step during a height drag.
+/// A short prompt + blank padding stays top-anchored.
 #[test]
 fn short_prompt_stays_top_anchored_across_heights() {
     let _g = atlas_guard();
@@ -34,9 +31,7 @@ fn short_prompt_stays_top_anchored_across_heights() {
     p.advance(&mut ct.0.state, b"\x1b]133;B\x1b\\\x1b[J\r\x1b[2C");
     ct.0.state.flush();
 
-    // Render at several heights and record the text glyphs', non-Solid
-    // min-Y / max-Y. A top-anchored prompt must be identical at every
-    // height: no bottom-anchor glue.
+    // A top-anchored prompt renders identically at every height.
     let mut reference: Option<(f32, f32)> = None;
     for h in [604, 670, 740, 808, 876, 944, 1012] {
         let rows_new = (h as f32 / cell_h).floor().max(1.0) as usize;
@@ -63,8 +58,7 @@ fn short_prompt_stays_top_anchored_across_heights() {
     }
 }
 
-/// Sub-cell scroll, `frac > 0` leaves the space above the viewport empty
-/// the previous line is not partially rendered, no sliver at y=-cell_h.
+/// Sub-cell scroll leaves no partial sliver of the previous line above.
 #[test]
 fn sub_cell_scroll_keeps_the_previous_line_hidden() {
     let _g = atlas_guard();
@@ -91,9 +85,7 @@ fn sub_cell_scroll_keeps_the_previous_line_hidden() {
         glyphs.iter().filter(|g| !is_solid(g)).map(|g| g.pos().y).fold(f32::MAX, f32::min)
     };
 
-    // Whole-cell scroll: no extra line above, min y stays >= 0, ink sits inside
-    // the top cell row. Layout + drain + re-layout so the scrolled-into-view line
-    // is rasterized.
+    // Whole-cell scroll keeps min y >= 0, ink inside the top cell row.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, cell_h, cell_h + 5.0 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);
@@ -101,8 +93,7 @@ fn sub_cell_scroll_keeps_the_previous_line_hidden() {
     let GlyphBatch { glyphs, .. } = ct.layout(width, cell_h, cell_h + 5.0 * cell_h).unwrap();
     assert!(text_min_y(&glyphs) >= 0.0, "whole-cell scroll must not render a line above y=0");
 
-    // Sub-cell scroll: the previous line is not rendered above, the sub-cell
-    // gap stays empty.
+    // Sub-cell scroll: no previous line above, the gap stays empty.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, cell_h + cell_h * 0.5, cell_h + 5.0 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);
@@ -116,10 +107,7 @@ fn sub_cell_scroll_keeps_the_previous_line_hidden() {
     );
 }
 
-/// Viewport height that is not a whole multiple of the cell height leaves
-/// a bottom margin. For a scrolled viewport the next line's top sliver is
-/// rendered at y = rows*`cell_h` so the margin fills smoothly instead of the
-/// line popping in at the row boundary.
+/// A partial bottom margin fills smoothly, not popping in at the row boundary.
 #[test]
 fn bottom_margin_keeps_the_next_line_hidden() {
     let _g = atlas_guard();
@@ -150,8 +138,7 @@ fn bottom_margin_keeps_the_next_line_hidden() {
             .fold(f32::MIN, f32::max)
     };
 
-    // Whole-cell viewport, bottom margin = 0: the next line is not
-    // rendered: text stays within the 5-row grid.
+    // Whole-cell viewport: the next line stays within the 5-row grid.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.0 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);
@@ -163,8 +150,7 @@ fn bottom_margin_keeps_the_next_line_hidden() {
         "whole-cell viewport must not render the next line below the grid"
     );
 
-    // Half-cell bottom margin: the next line is not rendered, the margin stays
-    // empty.
+    // Half-cell margin: the next line is not rendered.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, 3.0 * cell_h, 3.0 * cell_h + 5.5 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);
@@ -178,9 +164,7 @@ fn bottom_margin_keeps_the_next_line_hidden() {
     );
 }
 
-/// At the very bottom, `scroll_y` = 0, the bottom-anchor glue puts the
-/// leftover margin above the grid. The margin stays empty: the previous
-/// line is never partially rendered above `y=0`.
+/// At the bottom, the leftover margin sits empty above the grid.
 #[test]
 fn bottom_anchor_margin_keeps_the_previous_line_hidden() {
     let _g = atlas_guard();
@@ -207,8 +191,7 @@ fn bottom_anchor_margin_keeps_the_previous_line_hidden() {
         glyphs.iter().filter(|g| !is_solid(g)).map(|g| g.pos().y).fold(f32::MAX, f32::min)
     };
 
-    // Whole-cell viewport, margin is 0 at the bottom: nothing above the
-    // grid: min y stays >= 0.
+    // At the bottom: nothing above the grid, min y >= 0.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, 0.0, 5.0 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);
@@ -219,8 +202,7 @@ fn bottom_anchor_margin_keeps_the_previous_line_hidden() {
         "whole-cell viewport at the bottom must not render above y=0"
     );
 
-    // Half-cell margin at the bottom: the previous line is not rendered:
-    // the margin stays empty, no partial line above the grid.
+    // Half-cell margin at the bottom: no partial line above the grid.
     ct.0.ext.shaping.layout_gen = ct.0.ext.shaping.layout_gen.wrapping_add(1);
     let _ = ct.layout(width, 0.0, 5.5 * cell_h).unwrap();
     let _ = Raster::shared().drain(1);

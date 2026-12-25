@@ -210,14 +210,10 @@ impl CellScreen {
         let state = self.state_mut();
         let style = state.styles.intern(pen_attrs);
         let len = state.lines.len();
-        // Erase the cursor line only at or below the prompt start, `CUU` can overshoot
-        // into history. A box border below the prompt is the TUI's own, so erase it
-        // even after a shrink.
+        // Erase the cursor line at or below the prompt start.
         if prompt_row.is_none_or(|p| y >= p) {
             let y = state.cursor.y;
-            // With the default pen on a clustered row, the erased tail is the
-            // implicit blank past the content, so trimming the clusters is the
-            // erase. The row keeps its full width.
+            // The erased tail is the implicit blank; trimming clusters is the erase.
             let col = state.cursor.x;
             let mut trimmed = false;
             if !selective
@@ -541,9 +537,7 @@ fn selective_blank_line(
 ) {
     let cells = line.coerce_cells(text, offset);
     let has_protected = cells.iter().any(|c| c.protected());
-    // Without protection, or on an empty row, use a plain full-width blank,
-    // since the per-cell loop would leave an empty row and lose the erase
-    // background.
+    // Without protection or on an empty row, use a full-width blank.
     if !has_protected {
         *line = blank_line.clone();
         return;

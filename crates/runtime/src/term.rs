@@ -313,13 +313,13 @@ fn hup_pgid(pgid: i32) {
 /// failure.
 pub(crate) fn foreground_pgrp(fd: &OwnedFd) -> i32 {
     use rustix::fd::AsFd;
-    use rustix::ioctl::{Getter, Opcode, ioctl, opcode};
+    use rustix::ioctl::{Getter, Opcode, ioctl};
 
     // Linux uses the legacy fixed `0x540F` number; the BSDs and macOS
     // compute it as `_IOR('t', 119, int)`.
     const TIOCGPGRP: Opcode = cfg_select! {
         target_os = "linux" => 0x540F,
-        _ => opcode::read::<i32>(b't', 119),
+        _ => rustix::ioctl::opcode::read::<i32>(b't', 119),
     };
 
     // SAFETY: `fd` is a valid open PTY master, and `TIOCGPGRP` fills a single
@@ -334,8 +334,7 @@ mod tests {
 
     #[test]
     fn bracketed_paste_wraps_multiline_text() {
-        // The core fix: multi-line pastes stay inside the `ESC[200~...201~`
-        // frame, so the child keeps them in its input buffer.
+        // Multi-line pastes stay inside the bracketed-paste frame.
         assert_eq!(paste_bytes("line1\nline2", true), b"\x1b[200~line1\nline2\x1b[201~");
     }
 

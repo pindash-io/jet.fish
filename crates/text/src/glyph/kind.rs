@@ -86,9 +86,7 @@ mod tests {
     use super::*;
     use crate::glyph::fill::GlyphFill;
 
-    /// The full char → class path: width, then block char, then
-    /// [`GlyphClass::new`]. The emoji/mark refinements live in
-    /// `collect/positioned.rs`.
+    /// The full char→class path; emoji/mark refinements live elsewhere.
     fn classify(c: char) -> GlyphClass {
         let cells = vtty_width::cell_width(c).unwrap_or(0) as u8;
         let block_char = if cells == 1 && GlyphFill::new(c).is_some() { c as u32 } else { 0 };

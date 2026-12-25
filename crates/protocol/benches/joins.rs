@@ -9,7 +9,7 @@ use jetfish_protocol::{joins_following_base, joins_preceding_base};
 
 /// The old hardcoded `joins_preceding_base`.
 #[inline]
-fn old_joins_preceding(c: char) -> bool {
+const fn old_joins_preceding(c: char) -> bool {
     matches!(c, '\u{0E30}' | '\u{0E32}' | '\u{0EAD}' | '\u{0EB0}' | '\u{0EB2}' | '\u{0EBD}')
         || matches!(
             vtty_width::Properties::get(c).gcb(),
@@ -19,7 +19,7 @@ fn old_joins_preceding(c: char) -> bool {
 
 /// The old hardcoded `joins_following_base`.
 #[inline]
-fn old_joins_following(c: char) -> bool {
+const fn old_joins_following(c: char) -> bool {
     matches!(
         c,
         '\u{0EC0}'..='\u{0EC4}' | '\u{17D2}' | '\u{1031}' | '\u{1039}' | '\u{0DCA}' | '\u{0D4D}'

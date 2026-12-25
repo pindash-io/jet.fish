@@ -139,9 +139,7 @@ impl ClusteredLine {
 
     /// Resets to a full-width blank in place, reusing the run.
     pub fn reset_to_blank(&mut self, style: u16, width: usize) {
-        // Fast exit for the repeated-clear shape: one full-width blank run
-        // of the same style. The post-state below is the gate, so skipping is
-        // always correct.
+        // Fast exit for the repeated-clear shape: one full-width blank run.
         if self.start_col == 0
             && self.len == width as u32
             && !self.wrapped
@@ -338,9 +336,7 @@ impl ClusteredLine {
         let line = self.as_str(arena, offset);
         let start = line.len().saturating_sub(last.text_len as usize);
         let tail = &line[start..];
-        // The joiner is open when the tail is a ZWJ plus only 0-width marks: a
-        // combining mark continues it, so the next width-consuming non-target
-        // breaks it, the 18 B `❤ VS16 REP ́ ZWJ ̣ J`.
+        // The joiner is open when the tail is a ZWJ plus only 0-width marks.
         let rev = tail.chars().rev();
         for c in rev {
             let sel = vtty_width::Selector::from_char(c);

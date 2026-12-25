@@ -10,8 +10,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 #[test]
 fn write_to_pty_round_trips_to_slave() {
     let bytes = b"hello\r\nworld".to_vec();
-    // Skip, not fail, when the sandbox has no pseudo-terminal, openpty returns
-    // ENXIO, matching the runtime PTY test.
+    // Skip (not fail) without a pseudo-terminal, matching the runtime.
     let Ok(slave) = write_to_pty(&bytes, U16Vec2::new(80, 24)) else {
         println!("no pseudo-terminal available; skipping");
         return;

@@ -57,8 +57,7 @@ mod tests {
         // At the bottom outside the margins, the motion is a no-op, `DEC STD 070`.
         assert_eq!(line_feed(true, false, false), VerticalMotion::Noop);
         assert_eq!(line_feed(true, false, true), VerticalMotion::Noop);
-        // At the bottom inside the margins, grow on the main full region, else
-        // scroll.
+        // At the bottom in the margins: grow on main full region, else scroll.
         assert_eq!(line_feed(true, true, true), VerticalMotion::Grow);
         assert_eq!(line_feed(true, true, false), VerticalMotion::Scroll);
     }

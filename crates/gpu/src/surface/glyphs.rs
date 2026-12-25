@@ -125,10 +125,7 @@ impl SurfaceRender {
         // own buffer, so a drag re-uploads only the selection rects.
         self.build_selection(gpu, &selection, pad, vscale);
 
-        // Damage-track the glyph pipeline: when the glyphs, the view transform,
-        // the atlas page count and the UI overlay are all unchanged, the
-        // clipped/sorted/built vertices are still correct in the scratch
-        // buffers, so the whole clip `→` sort `→` build pass is skipped.
+        // Damage-track: skip clip→sort→build when nothing changed.
         let clip_hit = self
             .clip_cache
             .as_ref()
@@ -201,10 +198,7 @@ impl SurfaceRender {
             return;
         }
 
-        // Re-upload the atlas only when new glyphs were rasterized; scrolling
-        // within the same layout window reuses them. The atlas is shared
-        // across windows, so whichever window observes the generation bump
-        // first uploads once and every window binds the same texture.
+        // Re-upload the atlas only when new glyphs rasterized.
         {
             let mut atlas = jetfish_globals::lock(&gpu.atlas);
             if atlas_gen != atlas.last_gen {
@@ -313,9 +307,7 @@ impl SurfaceRender {
                     let mut size = gl.size;
                     offset_quad(&mut pos, &mut size, vscale, pad);
                     if gl.cells == 0 {
-                        // The mark is kept unclipped iff its base is on-screen;
-                        // it never clips to its own quad, so the overhanging
-                        // vowel signs stay at their natural position.
+                        // The mark is unclipped iff its base is on-screen.
                         let base_on_screen = current_base.is_some_and(|(col, top, bottom)| {
                             col == gl.cell_col && bottom > inner_top && top < inner_bottom
                         });
@@ -392,7 +384,6 @@ impl SurfaceRender {
     /// Shrinks the vertex scratch with hysteresis, after [`SHRINK_FRAMES`]
     /// frames with the used length under half capacity.
     fn shrink_scratch_buffers(&mut self) {
-        const SHRINK_FRAMES: u32 = 16;
         let path = self.vertex_scratch.path_vertices.len();
         let glyph = self.vertex_scratch.glyph_vertices.len();
         let image = self.image_vertex_scratch.len();

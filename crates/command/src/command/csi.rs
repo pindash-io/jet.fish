@@ -174,9 +174,7 @@ impl Csi<'_> {
             (b'm', None) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
             // `CSI > ... m` is kitty keyboard, not `SGR`. Only plain `CSI` m.
             (b'm', Some(b'>')) if p0 == 4 => {
-                // xterm modifyOtherKeys uses `CSI >4;1m`, format 1,
-                // `CSI >4;2m`, format 2, `CSI >4;0m` / `CSI >4m`, off.
-                // fish enables it when kitty keyboard is unavailable.
+                // xterm modifyOtherKeys: `CSI >4;1m`/`2m` formats, `0m` off.
                 Command::ModifyOtherKeys(p(1, 0) as u8)
             }
             // `CSI ? 4 m` is the modifyOtherKeys query, xterm, not `SGR`.
@@ -249,9 +247,7 @@ impl Csi<'_> {
             }
             // `XTITLEMODES`, `CSI > Ps t`.
             //
-            // - 0 = hex.
-            // - 1 = UTF-8.
-            // - 2 = unconditional UTF-8.
+            // 0 = hex, 1 = UTF-8, 2 = unconditional UTF-8.
             (b't', Some(b'>')) if matches!(p0, 0..=2) => Command::SetTitleMode(p0 as u8),
             (b't', _) => Self::window_command(params, rows, cols)?,
             (b'h' | b'l', _) => Self::set_mode(params, private, p0, final_byte == b'h')?,
@@ -294,9 +290,7 @@ impl Csi<'_> {
             }
             (b'W', _) => Command::TabControl(p0 as u8), // `CTC`
             (b's', Some(b'?')) => Command::SaveModes(params.to_vec()), // `XTSAVE`
-            // A param-less `CSI s` is ambiguous between `DECSLRM`, full-width reset, when
-            // `DECLRMM`, `?69` is on and `SCOSC` save-cursor when off; the screens resolve
-            // it in `AnsiSaveCursor`.
+            // Param-less `CSI s`: `DECSLRM` reset vs save-cursor, resolved by the screens.
             (b's', _) => match params {
                 [] => Command::AnsiSaveCursor,
                 [pl] => Command::SetLeftRightMargins {
@@ -334,9 +328,7 @@ impl Csi<'_> {
                     right,
                 }
             }
-            // `DECRQCRA`, `CSI Pi;Pg;Pt;Pl;Pb;Pr * y`, checksums a
-            // rectangular area. The page number, param 1, is dropped. Both
-            // screens are single-page.
+            // `DECRQCRA` checksums a rect; the page param is dropped.
             (b'y', Some(b'*')) => {
                 let (top, left, bottom, right) = Self::rect(params, 2, rows, cols);
                 Query::ChecksumRect { id: p0, top, left, bottom, right }.into()

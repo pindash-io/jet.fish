@@ -8,9 +8,7 @@ use jetfish_text::Raster;
 
 use super::*;
 
-/// Every superscript/subscript char is a single-cell char and must shape a
-/// glyph; none may be dropped. The subscript small `n` `ₙ` (U+2099) is the
-/// reported case.
+/// Every superscript/subscript shapes a glyph; none are dropped.
 #[test]
 fn superscripts_and_subscripts_shape_one_glyph_each() {
     let _g = atlas_guard();
@@ -42,11 +40,7 @@ fn superscripts_and_subscripts_shape_one_glyph_each() {
     assert_eq!(cols, vec![0, 1, 2, 3, 4, 5, 6, 7], "one glyph per consecutive cell");
 }
 
-/// `ₙ` (U+2099) is not in the default mono, Menlo, so it falls back to the
-/// system UI font, whose glyph is narrower than a cell. The cell grid is
-/// still one cell per char: the fallback glyph must advance a full cell so
-/// the cursor, the selection, and the following text stay on the grid, not
-/// hug the narrower ink.
+/// A fallback subscript glyph still advances a full cell, not its ink width.
 #[test]
 fn subscript_n_fallback_advances_one_full_cell() {
     let _g = atlas_guard();

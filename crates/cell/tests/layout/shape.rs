@@ -5,11 +5,7 @@
 
 use super::*;
 
-/// Re-laying out unchanged content must not re-shape.
-///
-/// Per-line shape cache, `line_layouts` is content-addressed, so the
-/// second pass hits and `build_into`, parley itemize + shape is skipped for
-/// every line.
+/// Re-laying out unchanged content must not re-shape (cache hit).
 #[test]
 fn unchanged_content_reuses_the_shape_cache() {
     let _g = atlas_guard();
@@ -40,9 +36,7 @@ fn unchanged_content_reuses_the_shape_cache() {
     );
 }
 
-/// Overwriting one line must shape only that line, plus its cursor-isolation
-/// variant: the other lines are content-addressed and reused. If the whole
-/// window re-shaped on every change, this would add 5 shapes, not <= 2.
+/// Overwriting one line shapes only that line, not the whole window.
 #[test]
 fn overwriting_one_line_shapes_only_that_line() {
     let _g = atlas_guard();
@@ -62,8 +56,7 @@ fn overwriting_one_line_shapes_only_that_line() {
     let _ = layout_glyphs(&mut ct, width);
     let _ = jetfish_term::take_shape_misses();
 
-    // Overwrite row 3, index 2 with new text; the cursor lands there, so
-    // the old cursor line also re-shapes once, cursor isolation removed.
+    // The cursor lands on row 3; the old cursor line re-shapes once.
     parser.advance(&mut ct.0.state, b"\x1b[3;1Hxxxxx");
     ct.0.state.flush();
     let _ = layout_glyphs(&mut ct, width);
@@ -92,8 +85,7 @@ fn hover_hyperlink_underlines_the_link() {
 
     let mut ct = test_term(state, U16Vec2::new(80, 5), glam::Vec2::new(cw, cell_h), true);
     let width = 80.0 * cw;
-    // A thin solid quad near the bottom is the underline decoration, the text
-    // glyph and any cursor fill are cell-height.
+    // A thin bottom solid is the underline; text and cursor are cell-height.
     let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
 
     // No hover: no underline.
@@ -168,15 +160,41 @@ fn wrapped_plain_url_underlines_both_pieces() {
 }
 
 #[test]
+fn hover_re_layouts_every_wrapped_piece_after_a_cached_pass() {
+    let _g = atlas_guard();
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    let mut state = CellScreen::new(Grid::new(10, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(&mut state, b"https://x.com/home");
+    state.flush();
+
+    let mut ct = test_term(state, U16Vec2::new(10, 2), glam::Vec2::new(cw, cell_h), true);
+    let width = 10.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    // First pass with no hover caches both physical lines.
+    let _ = layout_glyphs(&mut ct, width);
+    // Hover the second piece; the cached first piece re-lays out too.
+    ct.set_hover_link(Some("https://x.com/home"), 1, 0);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(
+        glyphs.iter().filter(thin).count(),
+        "https://x.com/home".len(),
+        "a wrapped URL must underline across every physical piece after a cached pass"
+    );
+}
+
+#[test]
 fn hover_underlines_the_hovered_row_of_identical_rows() {
     let _g = atlas_guard();
     let Some((cw, cell_h)) = test_font() else {
         return;
     };
 
-    // Four rows with the *same* content and no cursor among them, like a
-    // screen printing one link four times: content alone cannot tell them
-    // apart, so the cache key must carry which row is hovered.
+    // Same content across rows still needs a hover row in the cache key.
     let mut state = CellScreen::new(Grid::new(80, 0));
     state.set_rows(6);
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -247,9 +265,7 @@ fn hover_underlines_a_link_on_a_wrapped_line_after_wide_glyphs() {
         return;
     };
 
-    // Ten columns of wide glyphs wrap the line, so the second physical line's
-    // cell offset, 10 and char offset, 5 disagree; the underline test
-    // compares cells.
+    // Cell and char offsets disagree on the wrapped line; compare cells.
     let mut state = CellScreen::new(Grid::new(10, 0));
     state.set_rows(4);
     state.set_cell_size(cw as usize, cell_h as usize);
@@ -273,6 +289,33 @@ fn hover_underlines_a_link_on_a_wrapped_line_after_wide_glyphs() {
         "https://dev.local".len(),
         "a link wrapped past wide glyphs must underline whole"
     );
+}
+
+#[test]
+fn hover_underlines_a_link_whose_grid_column_past_wide_glyphs_exceeds_cells() {
+    let _g = atlas_guard();
+    let Some((cw, cell_h)) = test_font() else {
+        return;
+    };
+
+    // The hover column is a grid column; map it to a visible cell first.
+    let mut state = CellScreen::new(Grid::new(22, 0));
+    let mut parser = vtty::Parser::new();
+    parser.advance(
+        &mut state,
+        b"\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\
+          \xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\xe4\xb8\xad\
+          \x1b]8;;https://ab\x1b\\ab\x1b]8;;\x1b\\",
+    );
+    state.flush();
+
+    let mut ct = test_term(state, U16Vec2::new(22, 1), glam::Vec2::new(cw, cell_h), true);
+    let width = 22.0 * cw;
+    let thin = |g: &&Primitive| is_solid(g) && g.size().y < cell_h * 0.5;
+
+    ct.set_hover_link(Some("https://ab"), 0, 20);
+    let glyphs = layout_glyphs(&mut ct, width);
+    assert_eq!(glyphs.iter().filter(thin).count(), 2, "both link cells must underline");
 }
 
 #[test]
@@ -377,10 +420,7 @@ fn clearing_hover_does_not_relayout_when_none_active() {
     assert_ne!(ct.layout_generation(), gen_hover, "hover clear must relayout");
 }
 
-/// SCP-style streaming: `\r` rewrite the current line, then `\r\n` scroll.
-/// Each scroll adds one new line. The old lines that scroll up must hit the
-/// shape cache, their content is unchanged, so each scroll is exactly one
-/// shape miss, never a re-shape of an old line.
+/// SCP streaming scrolls are one shape miss each; old lines hit the cache.
 #[test]
 fn scp_scroll_only_shapes_new_lines() {
     let _g = atlas_guard();
@@ -441,8 +481,7 @@ fn reshape_shorter_line_does_not_leave_stale_glyphs() {
     let first_outline = first.iter().filter(|g| is_outline(g)).count();
     assert_eq!(first_outline, 5, "the five border glyphs render first");
 
-    // Overwrite with a single 'x': the cached layout must not keep the old
-    // four border glyphs, a build_into reuse bug left them behind.
+    // Overwrite with one 'x'; the cache must not keep the old borders.
     parser.advance(&mut ct.0.state, b"\x1b[H\x1b[Kx");
     ct.0.state.flush();
     let second = layout_glyphs(&mut ct, width);

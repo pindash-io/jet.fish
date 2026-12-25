@@ -91,8 +91,7 @@ mod tests {
 
     #[test]
     fn control_bytes_get_their_short_forms() {
-        // The four a terminal log has to stay greppable: a raw `ESC` would
-        // swallow the rest of the line in any terminal that renders it.
+        // Escape the `ESC` so a rendered log stays greppable.
         assert_eq!(escape_bytes(b"\x1b[0m").as_str(), "\\x1b[0m");
         assert_eq!(escape_bytes(b"\r\n\t\x07\0").as_str(), "\\r\\n\\t\\a\\0");
     }
@@ -109,8 +108,7 @@ mod tests {
 
     #[test]
     fn multibyte_text_escapes_per_byte() {
-        // "`é`" is two UTF-8 bytes; the escape is per byte, so the log stays
-        // ASCII and a reader can still see the raw payload.
+        // The escape is per byte, so the log stays ASCII.
         assert_eq!(escape_bytes("é".as_bytes()).as_str(), "\\xc3\\xa9");
     }
 

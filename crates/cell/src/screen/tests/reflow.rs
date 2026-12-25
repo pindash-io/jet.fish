@@ -11,8 +11,7 @@ use super::*;
 
 #[test]
 fn reflow_keeps_blank_padding_rows() {
-    // A prompt on an `EL`/`ED`-erased viewport is followed by blank padding rows;
-    // reflowing to a new width must keep them, Foot keeps the null slots.
+    // Blank padding rows survive a width reflow.
     let mut s = screen(10, 5);
     send_all(&mut s, &[b"ab\r\ncd", b"\x1b[J"]);
     assert_eq!(s.lines.len(), 5);
@@ -27,8 +26,7 @@ fn reflow_keeps_blank_padding_rows() {
 
 #[test]
 fn decawm_reset_wide_emoji_overflow_no_panic() {
-    // `DECAWM` reset, ?7l: a 2-cell emoji overflowing the last column is
-    // dropped, not written overflowing, and never panics.
+    // `?7l`: an overflowing 2-cell emoji is dropped, never panicking.
     let s = parse("\u{1b}[?7lA🌐".as_bytes(), 2);
     let text = s.line_text(0);
     assert_eq!(text.trim_end(), "A", "wide emoji dropped: {text:?}");
@@ -62,8 +60,7 @@ fn reflow_on_resize() {
 
 #[test]
 fn reflow_preserves_long_line_after_narrow_and_widen() {
-    // A history line much longer than the viewport must survive a narrow +
-    // widen resize, the "longest line was cleared" bug.
+    // A long history line survives a narrow + widen resize.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"short line\r\n");
@@ -78,9 +75,7 @@ fn reflow_preserves_long_line_after_narrow_and_widen() {
 
 #[test]
 fn reflow_preserves_cell_colors() {
-    // Resize reflow re-clusters the viewport lines; the rebuilt clusters must
-    // intern their `SGR` attrs into the screen's StyleSet, not a local table,
-    // the dropped-local-intern bug changed glyph colors on every resize.
+    // Reflow re-clusters; SGR attrs intern into the StyleSet.
     let mut s = screen(12, 4);
     send(&mut s, b"\x1b[31maaaa\x1b[34mbbbb\x1b[32mcccc");
 
@@ -104,8 +99,7 @@ fn reflow_preserves_cell_colors() {
 
 #[test]
 fn reflow_widen_keeps_wrapped_history_line() {
-    // The `target ->` symlink line, ~140 cells wraps at 80 cols. Narrowing
-    // to 92 then widening to 95 must keep it,  lost it.
+    // The ~140-cell symlink line survives narrowing and widening.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     // Fill with the ls -la output so the target-> line is not the first row.
@@ -150,8 +144,7 @@ fn reflow_widen_keeps_wrapped_history_line() {
 
 #[test]
 fn reflow_narrow_then_widen_preserves_content() {
-    // A wide window narrowed to ~10 cols then widened again must preserve the
-    // wrapped content, successive reflows reported `cells=250->10->…`.
+    // Widening preserves wrapped content across successive reflows.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     for line in [
@@ -181,8 +174,7 @@ fn reflow_narrow_then_widen_preserves_content() {
 
 #[test]
 fn reflow_narrow_keeps_last_output_lines() {
-    // The capture lost the last ls output lines,
-    // `scripts`, `target -> …` once the viewport was reflowed to ~29 cols.
+    // The last ls lines survive a reflow to ~29 cols.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     for line in [
@@ -227,8 +219,7 @@ fn reflow_narrow_keeps_last_output_lines() {
 
 #[test]
 fn resize_clips_prompt_first_line() {
-    // The starship prompt's first line, the cwd clips at the right edge
-    // instead of wrapping: a too-long cwd must be cut, never pushed down.
+    // A too-long cwd clips at the right edge, never pushed down.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\");
@@ -240,8 +231,7 @@ fn resize_clips_prompt_first_line() {
     let cursor_before = s.cursor_row();
     s.set_cols(20); // narrow: the prompt's first line clips, not wraps
 
-    // The prompt's first line stays a single line, so the prompt's second
-    // line and the cursor keep their row.
+    // The prompt's first line stays one line; the next line keeps its row.
     let cursor = s.cursor_row();
     assert_eq!(cursor, cursor_before, "prompt must stay single-line");
     let top = cursor.saturating_sub(1);
@@ -252,9 +242,7 @@ fn resize_clips_prompt_first_line() {
 
 #[test]
 fn prompt_first_line_clips_on_print() {
-    // A too-long cwd printed onto the `OSC 133` prompt's first line clips at
-    // the right edge, no autowrap, so the prompt's second line and the
-    // cursor stay put: the `autowrap_at` gate, independent of the reflow.
+    // A too-long cwd clips at the right edge; the next line and cursor stay put.
     let mut s = screen(20, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\");
@@ -275,8 +263,7 @@ fn prompt_first_line_clips_on_print() {
 
 #[test]
 fn fish_prompt_title_clips_on_print() {
-    // The fish prompt emits `\r\n` between `OSC 133` A and the starship title,
-    // so the title prints one row below the marker; it must still clip.
+    // The title prints one row below the marker and still clips.
     let mut s = screen(40, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\\x1b[J\r\n\x1b[K");
@@ -296,9 +283,7 @@ fn fish_prompt_title_clips_on_print() {
 
 #[test]
 fn bracketed_paste_unclips_the_prompt_row() {
-    // A single-line prompt types its command on the `OSC 133` A row, and zsh,
-    // unlike fish emits no `OSC 133` B. The bracketed-paste enable is the
-    // input-start signal: past that the command must wrap, not clip.
+    // Past the bracketed-paste signal, the command wraps, not clips.
     let mut s = screen(20, 4);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\");
@@ -317,9 +302,7 @@ fn bracketed_paste_unclips_the_prompt_row() {
 
 #[test]
 fn fish_prompt_title_clips_on_resize() {
-    // The fish prompt's title row, one below the `OSC 133` A marker must also
-    // clip on a width shrink: re-wrapping it would push the `❯` line and the
-    // cursor down, the title jitter.
+    // The title row also clips on shrink; re-wrapping it jitters the prompt.
     let mut s = screen(40, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\\x1b[J\r\n\x1b[K");
@@ -342,9 +325,7 @@ fn fish_prompt_title_clips_on_resize() {
 
 #[test]
 fn cuu_reaches_prompt_in_scrollback() {
-    // After an extreme shrink, 1 row, the prompt sits in scrollback one row
-    // above the cursor. The shell's relative `CSI A` redraw must still reach
-    // it, otherwise the redraw lands one row low and duplicates the prompt
+    // After a 1-row shrink, the relative `CSI A` redraw still reaches the prompt.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     for i in 0..23 {
@@ -355,8 +336,7 @@ fn cuu_reaches_prompt_in_scrollback() {
 
     s.set_rows(1); // extreme shrink: the prompt moves above the viewport
     let cursor_before = s.cursor_row(); // the λ line, now the viewport top
-    // The shell's 1-row redraw starts with `CSI A`, up 1. It must move up
-    // into the scrollback to the prompt row, not clamp at the viewport top.
+    // The shell's 1-row redraw moves up into the scrollback, not clamping.
     send(&mut s, b"\x1b[A");
     assert_eq!(
         s.cursor_row(),
@@ -367,9 +347,7 @@ fn cuu_reaches_prompt_in_scrollback() {
 
 #[test]
 fn shrink_bottom_anchors_with_history() {
-    // After output, the prompt has history above it. A height shrink must
-    // keep the content glued to the buffer bottom, blanks above, not float
-    // the prompt with blank rows beneath it,  jitter.
+    // A height shrink keeps content glued to the bottom, blanks above.
     let mut s = screen(80, 30);
     let mut p = Parser::new();
     for i in 0..23 {
@@ -393,9 +371,7 @@ fn shrink_bottom_anchors_with_history() {
 
 #[test]
 fn grow_shorter_than_viewport_stays_top_anchored() {
-    // When the content is shorter than the viewport, `lines < rows`, a grow
-    // must not shift the prompt to the bottom: the blank rows stay below the
-    // content.
+    // A grow keeps the blank rows below shorter content.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     for i in 0..23 {
@@ -419,9 +395,7 @@ fn grow_shorter_than_viewport_stays_top_anchored() {
 
 #[test]
 fn grow_after_reflow_with_cursor_at_bottom_stays_top_anchored() {
-    // After a width reflow re-anchors the cursor to the bottom, a height grow
-    // leaving content shorter than the new viewport must not rotate the cursor
-    // down, the blank rows stay below the content.
+    // A height grow after width reflow keeps the blanks below the content.
     let mut s = screen(80, 10);
     let mut p = Parser::new();
     for i in 0..8 {
@@ -431,8 +405,7 @@ fn grow_after_reflow_with_cursor_at_bottom_stays_top_anchored() {
     p.advance(&mut s, b"\x1b]133;A\x1b\\");
     p.advance(&mut s, b"jetfish\r\n\x1b]133;B\x1b\\");
     send(&mut s, "λ ".as_bytes());
-    // Width reflow: re-wraps the long lines, re-anchors the cursor to the
-    // bottom, and sets PROMPT_REFLOWED.
+    // Width reflow re-wraps, re-anchors to the bottom, sets PROMPT_REFLOWED.
     s.set_cols(40);
     s.flush();
     let reflowed_lines = s.lines.len();
@@ -456,8 +429,7 @@ fn grow_after_reflow_with_cursor_at_bottom_stays_top_anchored() {
 
 #[test]
 fn grow_after_reflow_with_short_prompt_stays_top_anchored() {
-    // A short, 2-line prompt has blank padding below it: a width reflow +
-    // height grow must keep it top-anchored, blank rows stay below.
+    // A short prompt stays top-anchored through reflow + grow.
     let mut s = screen(80, 25);
     send_all(&mut s, &[b"\x1b]133;A\x1b\\jetfish\r\n\x1b]133;B\x1b\\", "ls ".as_bytes()]);
     assert_eq!(s.cursor_row(), 1, "prompt + input on rows 0 and 1");
@@ -482,8 +454,7 @@ fn grow_after_reflow_with_short_prompt_stays_top_anchored() {
 
 #[test]
 fn shrink_with_cursor_at_bottom_keeps_prompt() {
-    // After `ls` output + prompt, the cursor sits at the bottom. Shrinking
-    // rows must not drop the prompt/`λ`, the top rows become scrollback.
+    // Shrinking rows keeps the prompt; the top rows become scrollback.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     for line in [
@@ -516,8 +487,7 @@ fn shrink_with_cursor_at_bottom_keeps_prompt() {
 
 #[test]
 fn reflow_preserves_wrapped_history_and_prompt() {
-    // A wrapped history line and a wrapped prompt must both survive a narrow
-    // : widen: narrow width sweep without duplication.
+    // Wrapped history and prompt survive a narrow→widen sweep.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     let long_history = "lrwxr-xr-x@ - user target -> /home/user/.cache/build/targets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -559,8 +529,7 @@ fn reflow_preserves_wrapped_history_and_prompt() {
 
 #[test]
 fn resize_does_not_blank_single_line_prompt() {
-    // A single-line prompt redraws via the shell's own `CSI A` + erase-below,
-    // so `clear_prompt_for_redraw` must leave it alone, blanking it flickered.
+    // `clear_prompt_for_redraw` leaves a single-line prompt alone.
     let mut s = screen(80, 25);
     send_all(
         &mut s,
@@ -579,14 +548,11 @@ fn resize_does_not_blank_single_line_prompt() {
 
 #[test]
 fn prompt_redraw_overshoot_does_not_clear_history() {
-    // Fish's relative prompt redraw can overshoot one row into the command
-    // history during a rapid resize; the erase-line + erase-below must not
-    // clear the history line above the prompt.
+    // Fish's overshooting redraw must not clear the history line above.
     let mut s = screen(20, 5);
     send_all(&mut s, &[b"history line\r\n", b"\x1b]133;A\x1b\\prompt"]);
     assert_eq!(s.prompt_start_row(), Some(1));
-    // Overshoot: cursor up into the history line, then the prompt redraw's
-    // `\x1b[K`, erase line + `\x1b[J`, erase below.
+    // Overshoot: cursor up into history, then erase line + below.
     send(&mut s, b"\x1b[A\x1b[K\x1b[J");
     assert_eq!(
         s.line_text(0).trim_end(),
@@ -598,9 +564,7 @@ fn prompt_redraw_overshoot_does_not_clear_history() {
 
 #[test]
 fn erase_below_blanks_viewport_rows_above_the_prompt() {
-    // A main-screen TUI, fzf/zi draws its box above the prompt/input line.
-    // `ED`-0 from the box must blank the viewport rows below the cursor, not
-    // skip them up to the prompt, the old prompt_row guard left stale glyphs.
+    // `ED`-0 blanks the viewport rows below the cursor, not just to the prompt.
     let mut s = screen(20, 5);
     send_all(&mut s, &[b"box1\r\nbox2\r\nbox3\r\n", b"\x1b]133;A\x1b\\", b"input"]);
     assert_eq!(s.prompt_start_row(), Some(3));
@@ -618,8 +582,7 @@ fn erase_below_blanks_viewport_rows_above_the_prompt() {
 
 #[test]
 fn long_line_wraps_then_narrow_reflow_preserves_cells() {
-    // Write a line longer than the grid, it autowraps, then narrow the grid
-    // so it wraps into more rows: every cell must survive the re-split.
+    // A wrapped long line survives narrowing into more rows.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     let long = "L".repeat(200);
@@ -637,8 +600,7 @@ fn reflow_preserves_cursor_on_wrapped_row() {
     let mut s = parse(b"abcdefghij", 5);
     assert_eq!((s.cursor.x, s.cursor.y), (4, 1), "wrap_pending clamps to col 4");
     assert!(s.scratch.contains(Flags::WRAP_PENDING));
-    // Widen to 10: one row; the cursor is at the right edge, col 9, one
-    // cell past "j", with wrap still pending.
+    // Widening to 10: one row, cursor one past "j", wrap pending.
     s.set_cols(10);
     assert_eq!((s.cursor.x, s.cursor.y), (9, 0));
     assert!(s.scratch.contains(Flags::WRAP_PENDING), "still one-past the edge");
@@ -650,9 +612,7 @@ fn reflow_preserves_cursor_on_wrapped_row() {
 
 #[test]
 fn resize_resets_horizontal_margins() {
-    // Reset the whole scroll region on resize, including the
-    // `DECSLRM` horizontal margins. Without it, the stale `margin.y` from
-    // the old width leaks into `ICH`/`DCH`/autowrap/cr and the lf/ri gate.
+    // Resize resets the whole scroll region, including the `DECSLRM` margins.
     let mut screen = screen(10, 2);
     screen.set_cols(20); // margin.y must reset to 19, not stay 9
     assert_eq!(screen.right_margin(), 19, "margin resets to the new width");
@@ -668,8 +628,7 @@ fn resize_resets_horizontal_margins() {
 
 #[test]
 fn set_cols_alt_clamps_cursor_to_new_width() {
-    // The alt screen is a fixed grid; a width shrink must clamp the cursor
-    // so output arriving before the TUI redraws can't land out of bounds.
+    // A width shrink clamps the alt-screen cursor in bounds.
     let mut s = screen(80, 24);
     s.set_cols_alt(80);
     s.cursor.x = 79;
@@ -679,8 +638,7 @@ fn set_cols_alt_clamps_cursor_to_new_width() {
 
 #[test]
 fn set_cols_alt_does_not_wrap_rows() {
-    // A MAIN-screen sync TUI, fzf/zi keeps its rows intact on a width shrink:
-    // `set_cols_alt` clips, never re-wraps.
+    // A sync TUI keeps rows on shrink: `set_cols_alt` clips, never re-wraps.
     let mut s = screen(80, 24);
     let mut p = Parser::new();
     // One long row the TUI placed explicitly, no autowrap, then a second.
@@ -703,8 +661,7 @@ fn set_cols_alt_does_not_wrap_rows() {
 
 #[test]
 fn set_rows_clip_does_not_drop_rows() {
-    // A MAIN-screen sync TUI keeps its blank bottom margin on a height shrink:
-    // `set_rows_clip` never drops the blank rows below the cursor.
+    // `set_rows_clip` never drops the blank margin below the cursor.
     let mut s = screen(80, 24);
     let mut p = Parser::new();
     p.advance(&mut s, b"history\r\n");
@@ -728,9 +685,7 @@ fn set_rows_clip_does_not_drop_rows() {
 
 #[test]
 fn set_rows_keeps_csi_j_blanked_rows() {
-    // A row blanked by a TUI's `CSI J` erase still carries `width` space
-    // cells, so `set_rows` must not drop it, the fzf "history dropped" bug.
-    // Only genuinely empty rows, `len == 0` drop.
+    // A `CSI J`-blanked row still has width cells, so `set_rows` keeps it.
     let mut s = screen(80, 24);
     let mut p = Parser::new();
     p.advance(&mut s, b"history\r\n");
@@ -741,8 +696,7 @@ fn set_rows_keeps_csi_j_blanked_rows() {
     let before = s.lines.len();
     s.set_rows(2);
     assert_eq!(s.lines.len(), before, "CSI-J-blanked rows must survive the shrink");
-    // The same content without the `CSI J` blank drops the prefilled empty
-    // rows, the ordinary shell path.
+    // Without the `CSI J` blank, the empty rows drop (ordinary path).
     let mut r = screen(80, 24);
     let mut p2 = Parser::new();
     p2.advance(&mut r, b"history\r\n");
@@ -753,9 +707,7 @@ fn set_rows_keeps_csi_j_blanked_rows() {
 
 #[test]
 fn set_cols_clip_rewraps_scrollback_not_viewport() {
-    // A width shrink via `set_cols_clip`, the sync-TUI path re-wraps the
-    // scrollback, the shell history but clips the viewport, the TUI's live overlay
-    // rows stay put.
+    // `set_cols_clip` re-wraps scrollback but clips the viewport overlay.
     let mut s = screen(80, 3);
     let mut p = Parser::new();
     let long = "L".repeat(500);
@@ -777,8 +729,7 @@ fn set_cols_clip_rewraps_scrollback_not_viewport() {
 
 #[test]
 fn reflow_reanchors_prompt_marker() {
-    // prompt, `OSC 133` A marks `prompt_start_row=0`, then `ls` output, then the
-    // resize reflow must keep prompt_start_row on the prompt's new visual row.
+    // The resize reflow keeps `prompt_start_row` on the prompt's new row.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\prompt\r\n");
@@ -800,9 +751,7 @@ fn reflow_reanchors_prompt_marker() {
 
 #[test]
 fn reflow_keeps_prompt_in_scrollback() {
-    // A prompt scrolled above the viewport must keep its absolute row through a
-    // width reflow, the old `saturating_sub` underflow re-anchored it and the
-    // shell's `\x1b[J` cleared the output above: "history cleared".
+    // A scrolled-up prompt keeps its absolute row through a width reflow.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\$ "); // prompt at line 0
@@ -846,9 +795,7 @@ fn selection_anchor_round_trips_across_width_reflow() {
 
 #[test]
 fn streaming_set_cols_rewraps_the_viewport() {
-    // A pager, less / git diff streams below the prompt: a width shrink must
-    // re-wrap the whole buffer: clipping the viewport to the old width
-    // truncates the diff until the pager redraws.
+    // A width shrink re-wraps the whole buffer, including streamed diff.
     let mut s = screen(80, 3);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]133;A\x1b\\$ "); // prompt at line 0 (clips)

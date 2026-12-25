@@ -1,8 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Replays captured Lao, Lao Sangam MN prompts: preposed/postposed vowels,
-//! tone marks, and a reverse-video selection over the run.
+//! Replays captured Lao Sangam MN prompts: vowels, tone marks, selection.
 
 const COLS: usize = 80;
 const ROWS: usize = 5;

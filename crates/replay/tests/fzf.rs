@@ -11,8 +11,7 @@ use jetfish_geometry::Grid;
 const COLS: usize = 80;
 const ROWS: usize = 24;
 
-/// Dump the visible viewport into a stable, diff-friendly string. Wide chars
-/// are annotated `{col}:w=2`. Non-default attributes are annotated per cell.
+/// Dumps the viewport as a stable, diff-friendly string.
 fn dump(screen: &CellScreen) -> String {
     let mut out = String::new();
     let lines = &screen.lines;
@@ -97,9 +96,7 @@ fn fzf_session() {
     assert_eq!(got, expected, "fzf session snapshot diverged (run UPDATE_SNAPSHOTS=1)");
 }
 
-/// fzf's `▌`, U+258C pointer survives the alt-screen replay: 10 items, 10
-/// pointers. The selected item's pointer is bold + colored + highlighted;
-/// the others are plain.
+/// fzf's `▌` pointer survives the replay; only the selected one is styled.
 #[test]
 fn fzf_thumb_pointer_preserved() {
     let path = jetfish_replay::app_dir("fzf").join("thumb.session.stdout");
@@ -126,8 +123,7 @@ fn fzf_thumb_pointer_preserved() {
     }
     assert_eq!(pointers.len(), 10, "one `▌` pointer per item");
 
-    // The selected item is the first pointer row, reverse layout: bold +
-    // colored fg + highlighted bg. The rest are plain, no bold, no bg.
+    // Only the selected pointer is bold + colored + highlighted.
     let (_, sel_col, sel_attrs) = pointers[0];
     assert!(sel_attrs.bold(), "selected item's pointer must be bold");
     assert_ne!(
@@ -151,9 +147,7 @@ fn fzf_thumb_pointer_preserved() {
     }
 }
 
-/// fzf's `▌` pointer follows the selection: after a Down arrow the selected
-/// pointer becomes bold + highlighted, the previous turns plain, and the
-/// cursor lands back on the prompt.
+/// The pointer follows the selection; the cursor lands back on the prompt.
 #[test]
 fn fzf_move_session_keeps_pointer_and_cursor() {
     let path = jetfish_replay::app_dir("fzf").join("move.session.stdout");
@@ -169,14 +163,12 @@ fn fzf_move_session_keeps_pointer_and_cursor() {
     screen.flush();
     assert!(screen.is_alt(), "move session must still be in the alt screen");
 
-    // The hardware cursor rests on the prompt, row 1, after "> " and stays
-    // visible.
+    // The hardware cursor rests on the prompt and stays visible.
     assert_eq!(screen.cursor_row(), 1, "cursor must return to the prompt");
     assert_eq!(screen.cursor_col(), 4, "cursor sits after the prompt");
     assert!(screen.cursor_visible(), "cursor must stay visible");
 
-    // The pointer moved from "one", row 3 to "two", row 4: row 4's pointer
-    // is now bold, row 3's is plain.
+    // The pointer moved to row 4; row 3 turns plain.
     let mut selected = None;
     let mut plain = 0_usize;
     for r in 0..screen.lines.len() {

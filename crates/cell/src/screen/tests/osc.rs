@@ -58,8 +58,7 @@ fn osc_133_and_osc_9_4_drive_activity_state() {
     screen.flush();
     assert_eq!(screen.activity(), Activity::Idle);
 
-    // `OSC 9;4` progress: percent, 1 and indeterminate, 0 = running,
-    // done, 2 = idle, `vtty_screen` Progress semantics.
+    // `OSC 9;4` progress: 1/0 running, 2 idle.
     parser.advance(&mut screen, b"\x1b]9;4;1;50\x1b\\");
     screen.flush();
     assert_eq!(screen.activity(), Activity::Running);
@@ -96,8 +95,7 @@ fn osc9_and_777_queue_notifications() {
 
 #[test]
 fn osc9_conemu_commands_are_not_notifications() {
-    // ConEmu uses `OSC 9;<command>[;<data>]`; only a free-form second param
-    // is an iTerm2 notification. A tab title must not raise a notification.
+    // Only a free-form second param is an iTerm2 notification, not a title.
     let mut s = parse(b"\x1b]9;3;mytab\x1b\\", 80);
     assert_eq!(s.take_notification(), None);
     let mut s = parse(b"\x1b]9;1\x1b\\", 80);
@@ -121,9 +119,7 @@ fn hyperlink_is_stored_per_cell() {
 
 #[test]
 fn hyperlink_uri_with_semicolon_is_not_truncated() {
-    // vte rebuilds the URI from params[2..] joined by ';', so a URI with
-    // semicolons survives, our old `params.last()` truncated it. `a` is
-    // printed before the link opens, so only `b` carries the URL.
+    // The URI joins params[2..] by ';', so semicolons survive.
     let s = parse(b"a\x1b]8;;https://x.com/a;b;c\x1b\\b", 80);
     let cells = s.visible_cells_at(0);
     assert_eq!(cells.hyperlink(0), None);
@@ -132,9 +128,7 @@ fn hyperlink_uri_with_semicolon_is_not_truncated() {
 
 #[test]
 fn fd_hyperlink_and_color_output() {
-    // fd's exact entry shape: `OSC 8` open, file://host/percent-encoded path + `SGR`
-    // bold-blue + basename + `SGR` reset + `OSC 8` close. The URL is stored verbatim,
-    // percent-encoding is fd's, not ours.
+    // fd's URL is stored verbatim; the percent-encoding is fd's.
     let s = parse(
         b"\x1b]8;;file://host/home/user/code/main.rs\x1b\\\x1b[1;34mcode/main.rs\x1b[0m\x1b]8;;\x1b\\",
         80,
@@ -147,9 +141,7 @@ fn fd_hyperlink_and_color_output() {
 
 #[test]
 fn osc8_hyperlink_text_is_not_eaten_at_line_start() {
-    // eza `--hyperlink always` puts the `OSC 8` open at the very start of the
-    // line; the hyperlinked filename must survive intact. Both the cell
-    // materialization and the clustered line text must keep the first char.
+    // The hyperlinked filename survives, keeping its first char.
     let s = parse(b"\x1b]8;;file://x/dirs-ext\x1b\\dirs-ext\x1b]8;;\x1b\\", 80);
     let text: String = s.visible_cells_at(0).iter().map(|c| c.ch()).collect();
     assert_eq!(text, "dirs-ext");
@@ -179,8 +171,7 @@ fn osc99_and_osc777_desktop_notifications() {
 
 #[test]
 fn osc8_hyperlink_with_id_param() {
-    // glamour emits `OSC 8;id=N;URI`, a param before the URI. The `id=` is
-    // skipped; the URI is everything after the second `;`.
+    // `id=` is skipped; the URI is everything after the second `;`.
     let s = parse(b"\x1b]8;id=123;https://example.com\x07", 80);
     assert_eq!(s.hyperlink(), Some("https://example.com"));
     let s = parse(b"a\x1b]8;id=1;https://x.com\x07b\x1b]8;;\x07c", 80);
@@ -196,8 +187,7 @@ fn osc8_hyperlink_with_id_param() {
     let link = cells.hyperlink_arc(1);
     assert_eq!(link.as_deref().map(|h| h.uri.as_str()), Some("https://x.com"));
     assert_eq!(link.as_deref().and_then(|h| h.id.as_deref()), None);
-    // An empty URI with an `id=` is invalid: the link
-    // stays closed rather than closing with a dangling id.
+    // An empty URI with `id=` keeps the link closed.
     let s = parse(b"a\x1b]8;;https://x.com\x07b\x1b]8;id=1;\x07c", 80);
     let cells = s.visible_cells_at(0);
     assert_eq!(cells.hyperlink(1), Some("https://x.com"));
@@ -206,9 +196,7 @@ fn osc8_hyperlink_with_id_param() {
 
 #[test]
 fn program_status_osc_7501_is_routed_and_stored() {
-    // `OSC 7501`, Program Status Protocol is a `Perform` extension plugin:
-    // the screen's `osc_dispatch` routes it before the built-in `OSC` handler
-    // and stores the typed report.
+    // `OSC 7501` routes to the plugin before the built-in `OSC` handler.
     let mut s = screen(80, 25);
     let mut p = Parser::new();
     p.advance(&mut s, b"\x1b]7501;state=working:app=brew:title=SGVsbG8=\x1b\\");
@@ -240,8 +228,7 @@ fn osc_title_edge_cases() {
 
 #[test]
 fn osc_title_keeps_a_0x9c_byte_inside_utf8() {
-    // U+2733 is E2 9C B3. `0x9c` is a data byte in UTF-8; it only ends a
-    // string in 8-bit C1 mode, which this terminal never enters.
+    // `0x9c` is a data byte in UTF-8, not a C1 string terminator here.
     let s = parse(b"\x1b]2;a\xe2\x9c\xb3b\x1b\\", 80);
     assert_eq!(s.title(), Some("a\u{2733}b"));
 
@@ -252,8 +239,7 @@ fn osc_title_keeps_a_0x9c_byte_inside_utf8() {
 
 #[test]
 fn osc_title_hex_mode_is_opt_in() {
-    // The default mode is UTF-8: a title that happens to look like hex is
-    // taken literally.
+    // Default mode is UTF-8: a hex-looking title is taken literally.
     let s = parse(b"\x1b]2;abc\x07", 80);
     assert_eq!(s.title(), Some("abc"));
 
@@ -264,8 +250,7 @@ fn osc_title_hex_mode_is_opt_in() {
 
 #[test]
 fn osc52_query_is_refused_by_default() {
-    // The default policy is copy-only: a read is refused outright, which is
-    // what keeps a hostile program from exfiltrating the user's clipboard.
+    // The default policy is copy-only; a read is refused outright.
     let mut s = parse(b"\x1b]52;c;aGVsbG8=\x1b\\", 80);
     assert_eq!(
         s.shared.clipboard.payload.as_deref(),
@@ -312,8 +297,7 @@ fn osc52_query_reaches_the_host_when_the_policy_allows_it() {
 
 #[test]
 fn osc52_selections_and_terminators() {
-    // PRIMARY and SECONDARY are accepted as well as CLIPBOARD; the selection
-    // byte is what the host routes on.
+    // PRIMARY/SECONDARY are accepted alongside CLIPBOARD.
     let s = parse(b"\x1b]52;p;cHJpbWFyeQ==\x07", 80);
     assert_eq!(
         s.shared.clipboard.payload.as_deref(),
@@ -329,8 +313,7 @@ fn osc52_selections_and_terminators() {
     let s = parse(b"\x1b]52;aGVsbG8=\x1b\\", 80);
     assert_eq!(s.shared.clipboard.payload, None);
 
-    // An empty payload is stored empty, which the host copies as a clear,
-    // xterm's `OSC 52 ; Pc ;` writes an empty clipboard the same way.
+    // An empty payload is stored empty, copied as a clear.
     let s = parse(b"\x1b]52;c;\x1b\\", 80);
     assert_eq!(
         s.shared.clipboard.payload.as_deref(),
@@ -341,8 +324,7 @@ fn osc52_selections_and_terminators() {
 
 #[test]
 fn osc52_payload_is_not_capped() {
-    // A fixed escape buffer has to grow to carry a real clipboard; here the
-    // payload is bounded only by memory.
+    // The escape buffer grows; the payload is bounded only by memory.
     let payload = "A".repeat(4096);
     let seq = format!("\x1b]52;c;{payload}\x1b\\");
     let s = parse(seq.as_bytes(), 80);

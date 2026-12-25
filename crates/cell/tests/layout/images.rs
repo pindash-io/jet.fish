@@ -7,9 +7,7 @@ use std::sync::Arc;
 
 use super::*;
 
-/// Cell engine, the default terminal must emit an image quad for a
-/// decoded kitty/Sixel image: `CellTerm::images()` was a stub returning
-/// nothing, so images never rendered.
+/// A decoded kitty/Sixel image emits an image quad.
 #[test]
 fn images_returns_decoded_image_quad() {
     let state = CellScreen::new(Grid::new(40, 0));
@@ -31,8 +29,7 @@ fn images_returns_decoded_image_quad() {
     let quads = ct.images().unwrap();
     assert_eq!(quads.len(), 1, "the cell screen must render the decoded image");
     let q = &quads[0];
-    // Both `c` and `r` set: the wide 200×66 image is aspect-fitted into the
-    // 12×6 cell box, 108×108 px: width-bound, so 108×35.64 px.
+    // A 200×66 image aspect-fits into the 12×6 cell box, 108×35.64 px.
     assert!((q.w - 108.0).abs() < 0.01, "w={}", q.w);
     assert!((q.h - 35.64).abs() < 0.01, "h={}", q.h);
     // col 2 × 9px, line 3 × 18px, view_start 0, no scrollback.
@@ -41,8 +38,7 @@ fn images_returns_decoded_image_quad() {
     assert_eq!(q.pixels.len(), 200 * 66 * 4);
 }
 
-/// End-to-end: a kitty image decoded through the parser on the MAIN screen
-/// must reach `images()` at the cursor anchor.
+/// A kitty image on the main screen reaches `images()` at its anchor.
 #[test]
 fn images_renders_decoded_kitty_image_on_main_screen() {
     let mut state = CellScreen::new(Grid::new(40, 0));
@@ -66,9 +62,7 @@ fn images_renders_decoded_kitty_image_on_main_screen() {
     assert_eq!(q.pixels.len(), 16);
 }
 
-/// End-to-end: the same kitty image decoded on the alternate screen must
-/// also reach `images()`: the alt buffer has its own `last_image` and a
-/// top-anchored viewport, `view_start` 0, no scrollback.
+/// The same kitty image on the alt screen also reaches `images()`.
 #[test]
 fn images_renders_decoded_kitty_image_on_alt_screen() {
     let mut state = CellScreen::new(Grid::new(40, 0));
@@ -92,9 +86,7 @@ fn images_renders_decoded_kitty_image_on_alt_screen() {
     assert_eq!(q.pixels.len(), 16);
 }
 
-/// `U=1` virtual placement materializes when a `U+10EEEE` placeholder cell
-/// is written: the fg color is the image id, the underline color the
-/// placement id, and the anchor is the placeholder cell's grid position.
+/// A `U=1` virtual placement materializes when a `U+10EEEE` cell is written.
 #[test]
 fn u1_placeholder_materializes_the_image_at_the_cell() {
     let mut state = CellScreen::new(Grid::new(40, 0));
@@ -107,8 +99,7 @@ fn u1_placeholder_materializes_the_image_at_the_cell() {
     );
     // Register a U=1 virtual placement id 42 with a 4×2 cell box.
     parser.advance(&mut state, b"\x1b_Ga=p,U=1,i=7,p=42,c=4,r=2,q=2;\x1b\\");
-    // Write the placeholder at 1-based (3,5) = 0-based, row 2, col 4, with
-    // fg = image id 7, RGB 0,0,7 and underline = placement id 42.
+    // Placeholder at 1-based (3,5); fg = image 7, underline = placement 42.
     parser.advance(&mut state, b"\x1b[3;5H");
     parser.advance(&mut state, "\x1b[38;2;0;0;7m\x1b[58;2;0;0;42m\u{10EEEE}\x1b[m".as_bytes());
     let img = state.image().expect("the placeholder must materialize");
@@ -117,9 +108,7 @@ fn u1_placeholder_materializes_the_image_at_the_cell() {
     assert_eq!(img.cell_size, glam::UVec2::new(4, 2));
 }
 
-/// Pi's selection redraw, cursor left away from the emoji line recolors the
-/// first emoji with a truecolor fg/bg swap. The color-boundary split must
-/// not mis-position/recolor the following emojis, the "emoji jitter".
+/// Selection redraw must not mis-position the following emojis ("jitter").
 #[test]
 fn selection_redraw_keeps_following_emojis_stable() {
     let _g = atlas_guard();

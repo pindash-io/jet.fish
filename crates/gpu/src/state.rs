@@ -21,7 +21,7 @@ impl SharedAtlas {
     /// Builds an empty shared atlas. The first `update_glyphs` creates the
     /// real texture array, uploading every page.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self { texture: None, bg: None, scratch: Vec::new(), last_gen: u64::MAX }
     }
 }

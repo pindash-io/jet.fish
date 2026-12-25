@@ -136,9 +136,7 @@ impl Materialized {
         self.append_combining(lead, marks);
         if target == 2 {
             let cont = Cell::pad(0, protected);
-            // Reuse an adjacent blank cell as the continuation, so a VS16 widening in a
-            // full line cannot `insert` and shift the tail off the edge, the 126 B seed-3
-            // `DCH` case. At the line end this equals `push`.
+            // Reuse an adjacent blank as the continuation, so VS16 can't push the tail off.
             if lead + 1 < self.cells.len()
                 && self.cells[lead + 1].ch() == ' '
                 && self.cells[lead + 1].width() == 1
@@ -236,13 +234,9 @@ impl Materialized {
                 && let Some(base) = self.get_mut(lead)
                 && is_mark_base(*base, selector)
             {
-                // A ZWJ/VS after a non-emoji base is a stray, the DFA rejects it;
-                // marks pass, and a stray selector may still attach at the next
-                // candidate, a VS16 after a bulk run widens a later emoji.
+                // A ZWJ/VS after a non-emoji base is stray; marks pass.
                 if !vtty_width::Selector::from_char(ch).is_attachable_to(base.ch()) {
-                    // A ZWJ at a non-target at the cursor still attaches to the target before it,
-                    // the line screen's `zwj_base_at` fallback. A VS16/VS15 whose predecessor is a
-                    // non-emoji stays a stray.
+                    // A ZWJ at a non-target attaches to the target before it.
                     if selector == vtty_width::Selector::Zwj && !prefer_before {
                         continue;
                     }
@@ -254,9 +248,7 @@ impl Materialized {
                 return (1, lead < x);
             }
         }
-        // No base cell: a lone plain mark at the row start of an empty line is a
-        // standalone 1-cell glyph. A mark past content attaches to the blank
-        // above.
+        // No base cell: a lone mark is a standalone 1-cell glyph.
         if selector.is_none() {
             let at_mark = self.get(x).is_some_and(|c| vtty_width::cell_width(c.ch()) == Some(0));
             if (self.is_empty() && x == 0) || at_mark {

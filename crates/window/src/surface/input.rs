@@ -189,7 +189,7 @@ impl TerminalSurface {
     }
 
     /// Handles a surface-local event; window-level events are handled by
-    /// [`Window`].
+    /// [`crate::window::Window`].
     pub(crate) fn handle_event(
         &mut self,
         ev: &winit::event::WindowEvent,

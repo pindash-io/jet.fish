@@ -17,22 +17,76 @@ fn sgr_sets_pen() {
     assert!(s.pen.bold());
 }
 
+/// A fused `0m` reset flushes buffered text before resetting the pen.
+#[test]
+fn print_sgr_reset_flushes_the_buffered_pua_run() {
+    let s = parse(b"\x1b[1;35m\xee\x82\xa0 main\x1b[0m \x1b[1;31m[$!?]\x1b[0m", 40);
+    let cells = s.visible_cells_at(0);
+    // `U+E0A0` + " main" is six cells, all bold magenta.
+    for (i, cell) in cells.iter().take(6).enumerate() {
+        let attrs = cell.attrs(&s.styles);
+        assert_eq!(attrs.fg(), ColorId(5), "cell {i} must stay magenta");
+        assert!(attrs.bold(), "cell {i} must stay bold");
+    }
+    // The `[$!?]` run after the reset keeps the bold red.
+    for (i, cell) in cells.iter().skip(7).take(5).enumerate() {
+        let attrs = cell.attrs(&s.styles);
+        assert_eq!(attrs.fg(), ColorId(1), "cell {} must stay red", i + 7);
+    }
+}
+
+/// Every span of the shell prompt keeps its own pen across resets.
+#[test]
+fn shell_prompt_spans_keep_their_colors() {
+    let s = parse(
+        b"\x1b[1;36mdev.jet.fish\x1b[0m on \x1b[1;35m\xee\x82\xa0 main\x1b[0m \x1b[1;31m[$!]\x1b[0m is \x1b[1;38;5;208m\xf0\x9f\x93\xa6 v0.1.0\x1b[0m",
+        80,
+    );
+    let cells = s.visible_cells_at(0);
+    let attrs: Vec<u16> = cells.iter().map(|c| c.attrs(&s.styles).fg().0).collect();
+    // Each prompt span keeps its own pen (cyan/magenta/red/orange).
+    let expected = [
+        vec![6; 12],
+        vec![256; 4],
+        vec![5; 6],
+        vec![256; 1],
+        vec![1; 4],
+        vec![256; 4],
+        vec![208; 8],
+    ]
+    .concat();
+    assert_eq!(attrs, expected, "prompt spans must keep their colors");
+}
+
 #[test]
 fn direct_sgr_matches_general_sgr() {
     let mut shapes: Vec<Vec<i32>> = vec![vec![], vec![0]];
+    // Single attribute flags, set and reset.
+    shapes.extend(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22, 23, 24, 25, 27, 28, 29, 53, 55].map(|c| vec![c]),
+    );
     shapes.extend((30..=37).map(|c| vec![c]));
     shapes.extend((40..=47).map(|c| vec![c]));
     shapes.extend((90..=97).map(|c| vec![c]));
     shapes.extend((100..=107).map(|c| vec![c]));
+    // Bold + ANSI color.
+    for c in [31, 35, 36, 37, 44, 96, 107] {
+        shapes.push(vec![1, c]);
+    }
     for n in 0..=255 {
         shapes.push(vec![38, 5, n]);
         shapes.push(vec![48, 5, n]);
+        shapes.push(vec![58, 5, n]);
     }
     for r in [0, 128, 255, 300, -1] {
         for g in [0, 128, 255, 300, -1] {
             for b in [0, 128, 255, 300, -1] {
                 shapes.push(vec![1, 38, 2, r, g, b]);
                 shapes.push(vec![1, 48, 2, r, g, b]);
+                shapes.push(vec![38, 2, r, g, b]);
+                shapes.push(vec![48, 2, r, g, b]);
+                shapes.push(vec![58, 2, r, g, b]);
+                shapes.push(vec![1, 58, 2, r, g, b]);
             }
         }
     }
@@ -47,6 +101,26 @@ fn direct_sgr_matches_general_sgr() {
     }
 }
 
+/// The colon truecolor form `X:2::r:g:b` hits the fast path too.
+#[test]
+fn direct_sgr_handles_the_colon_colorspace_form() {
+    // `sep` marks the params colon-separated; `parse` routes the raw -1.
+    for params in [
+        vec![58, 2, -1, 197, 59, 83],
+        vec![38, 2, -1, 200, 211, 245],
+        vec![48, 2, -1, 34, 36, 54],
+        vec![1, 58, 2, -1, 197, 59, 83],
+    ] {
+        let mut fast = screen(80, 24);
+        assert!(fast.direct_sgr(&params, false), "colon shape must be direct: {params:?}");
+        // The semicolon form with the same channels must yield the same pen.
+        let semi: Vec<i32> = params.iter().filter(|&&p| p != -1).copied().collect();
+        let mut general = screen(80, 24);
+        general.sgr(&semi, 0);
+        assert_eq!(fast.pen, general.pen, "colon vs semicolon divergence for {params:?}");
+    }
+}
+
 #[test]
 fn empty_sgr_resets_pen() {
     // fish's `reset_text_face` emits `\x1b[m`, empty param = full reset.
@@ -57,17 +131,14 @@ fn empty_sgr_resets_pen() {
 
 #[test]
 fn sgr_trailing_empty_param_does_not_reset() {
-    // ConPTY emits `SGR` with a trailing `;`, `ESC[48;2;R;G;B;m`. The trailing
-    // empty param must be ignored, not treated as `SGR` 0, reset, otherwise
-    // the just-set background is wiped.
+    // A trailing `;` empty param is ignored, not a `SGR 0` reset.
     let s = parse(b"\x1b[48;2;255;128;0;m", 80);
     assert_eq!(resolve(&s, s.pen.bg()), 0xff8000ff);
 }
 
 #[test]
 fn sgr_tracks_blink_strike_conceal_overline() {
-    // iTerm2, and our own `vt` crate track these; the newer cell screen
-    // dropped them and must not silently discard the `SGR` state.
+    // The cell screen must not silently discard the `SGR` state.
     let s = parse(b"\x1b[5;9;8;53m", 80);
     assert!(s.pen.blink());
     assert!(s.pen.strikethrough());
@@ -89,8 +160,7 @@ fn sgr_tracks_blink_strike_conceal_overline() {
 
 #[test]
 fn resolve_fg_applies_faint_and_invisible() {
-    // The cell screen must apply faint, 50% blend toward bg and invisible,
-    // fg is bg when resolving colors.
+    // Faint blends 50% toward bg; invisible sets fg to bg.
     let (mut s, mut parser) = fresh(10);
     parser.advance(&mut s, b"\x1b[38;5;1m\x1b[48;5;2m"); // red fg, green bg
     let red = resolve(&s, ColorId(1)); // palette entry 1 (red-ish)
@@ -109,9 +179,7 @@ fn resolve_fg_applies_faint_and_invisible() {
 
 #[test]
 fn resolve_pair_returns_fg_then_bg() {
-    // The tuple order is (fg, bg). The cell term's bg-rect loop destructured
-    // it backwards once, wxmzozzz, assigning the foreground to `bg` and
-    // flooding every cell with a background quad. Lock the order here.
+    // The tuple order is (fg, bg); lock it against the backwards destructure.
     let (mut s, mut parser) = fresh(10);
     parser.advance(&mut s, b"\x1b[38;5;1m\x1b[48;5;2m"); // red fg, green bg
     let red = resolve(&s, ColorId(1));
@@ -123,8 +191,7 @@ fn resolve_pair_returns_fg_then_bg() {
 
 #[test]
 fn bold_maps_ansi_fg_to_bright() {
-    // `SGR` 1 + 31 resolves to bright red, palette 9 when bold_is_bright is
-    // on. Non-ANSI fg is untouched.
+    // `SGR 1`+`31` resolves to bright red when bold_is_bright.
     Bold::set_bright(true);
     let (mut s, mut parser) = fresh(10);
     parser.advance(&mut s, b"\x1b[31m");
@@ -136,9 +203,7 @@ fn bold_maps_ansi_fg_to_bright() {
 
 #[test]
 fn sgr_58_underline_color_is_stored_per_cell() {
-    // A cell written with an underline color keeps it in its packed Attrs, the old
-    // separate pen field lost it at render: the cell-span bridge set
-    // `underline_color = None`.
+    // The underline color lives in packed Attrs, not a separate pen field.
     let s = parse(b"\x1b[58;5;196m\x1b[4mtext", 80);
     let cells = s.visible_cells_at(0);
     for c in &cells {
@@ -178,8 +243,7 @@ fn sgr_58_underline_color_is_tracked() {
 
 #[test]
 fn sgr_direct_color_skips_colorspace_param() {
-    // The ISO colon form may carry a colorspace, `38:2`:cs:r:g:b; xterm
-    // skips it: no CMY conversion, and reads the triplet as RGB.
+    // The colon form's colorspace is skipped; the triplet reads as RGB.
     let s = parse(b"\x1b[38:2:0:10:20:30m", 80);
     assert_eq!(resolve(&s, s.pen.fg()), 0x0a141eff);
     let s = parse(b"\x1b[38:2:1:10:20:30m", 80);
@@ -267,8 +331,7 @@ fn sgr_underline_styles() {
 
 #[test]
 fn color_stack_push_pop() {
-    // `XTPUSHCOLORS`/`XTPOPCOLORS` must round-trip the pen colors, the cell screen
-    // used to no-op them.
+    // `XTPUSHCOLORS`/`XTPOPCOLORS` round-trip the pen colors.
     let s = parse(b"\x1b[31m\x1b[#P\x1b[32m\x1b[#Q", 80);
     // After pop, the pen fg is back to palette 1, red, not 2, green.
     assert_eq!(s.pen.fg(), ColorId(1));
@@ -354,8 +417,7 @@ fn osc104_resets_palette() {
 
 #[test]
 fn sgr_leading_empty_param_means_reset() {
-    // fzf emits `\x1b[;<codes>m`: the empty first parameter is `SGR` 0, reset,
-    // so the sequence fully determines the `SGR` state.
+    // fzf's empty first param is `SGR 0`, fully determining the state.
     let s = parse(b"\x1b[4m\x1b[;1mX", 80);
     let cells = s.visible_cells_at(0);
     let cell = &cells[0];
@@ -368,8 +430,7 @@ fn sgr_leading_empty_param_means_reset() {
 
 #[test]
 fn osc11_background_query_doubled_hex() {
-    // lipgloss's `BackgroundColor` queries `OSC 11;?` for adaptive colors;
-    // the reply uses the X11 doubled-hex form, `XParseColor`-compatible.
+    // `OSC 11;?` replies with the X11 doubled-hex form.
     let mut s = CellScreen::new(Grid::new(80, 0));
     send(&mut s, b"\x1b]11;#ff0000\x1b\\\x1b]11;?\x07");
     assert_eq!(
@@ -382,8 +443,7 @@ fn osc11_background_query_doubled_hex() {
 fn sweep_styles_compacts_dead_styles_and_preserves_live_colors() {
     let mut screen = screen(10, 2);
     let mut p = Parser::new();
-    // Red X at col 0, then a mid-line edit, bs + Y forces the cell grid so
-    // the red style is interned into the screen table.
+    // A mid-line edit interns the red style into the screen table.
     p.advance(&mut screen, b"\x1b[31mX");
     p.advance(&mut screen, b"\x08");
     p.advance(&mut screen, b"Y");
@@ -397,8 +457,7 @@ fn sweep_styles_compacts_dead_styles_and_preserves_live_colors() {
     let before = screen.styles.len();
     assert!(before > 1);
 
-    // Erase the scrollback, `ED` 3: the sweep compacts the table but the
-    // live red cell keeps its color.
+    // `ED 3` compacts the table; the live red cell keeps its color.
     p.advance(&mut screen, b"\x1b[3J");
     screen.flush();
     let after = screen.styles.len();
@@ -422,8 +481,7 @@ fn style_table_sweeps_at_threshold() {
         let _ = screen.styles.intern(Attrs::DEFAULT.with_fg(ColorId(i)));
     }
     assert!(screen.styles.len() >= STYLE_SWEEP_THRESHOLD);
-    // The next content change crosses STYLE_SWEEP_THRESHOLD and compacts
-    // every unreferenced style away, only the pinned blank id 0 survives.
+    // Crossing the sweep threshold compacts unreferenced styles.
     screen.bump_content();
     assert_eq!(screen.styles.len(), 1, "the threshold sweep must drop all unreferenced styles");
 }

@@ -4,24 +4,30 @@
 //! Shape quad.
 
 use glam::Vec2;
+use vtty_core::UnderlineStyle;
 
 /// The shape the path shader evaluates.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathShape {
-    /// Rectangle, cell background, cursor, split divider, underline.
+    /// Rectangle, cell background, cursor, split divider, strikethrough, overline.
     Solid = 0,
     /// Rounded rectangle, the scrollbar thumb and track.
     Rounded = 1,
-    /// Sine wave across the quad, the curly underline.
-    Curly = 2,
+    /// An underline; `Curly` maps to the sine shader, the rest to a rect.
+    Underline(UnderlineStyle),
 }
 
 impl PathShape {
-    /// Returns the shader's `kind` discriminant.
+    /// Returns the shader's `kind` discriminant: 0 rect, 1 rounded, 2 curly.
     #[must_use]
     pub const fn kind(self) -> u32 {
-        self as u32
+        match self {
+            Self::Solid => 0,
+            Self::Rounded => 1,
+            Self::Underline(UnderlineStyle::Curly) => 2,
+            Self::Underline(_) => 0,
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Dispatch shims from [`Perform`] to [`Apply`].
+//! Dispatch shims from [`vtty::Perform`] to [`Apply`].
 //!
 //! `CSI`/`ESC`/`OSC` are screen-agnostic. Print and `DCS` stay screen-specific.
 
@@ -127,57 +127,37 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
 ) {
     let first = params.first().copied();
 
-    // Direct relative motion, `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr spellings.
-    if ints.is_empty() {
-        let n = csi_param_1(params, 0);
-        match final_byte {
-            b'A' | b'k' => {
-                s.dispatch_move(Move::Up(n));
-                return;
-            }
-            b'B' | b'e' => {
-                s.dispatch_move(Move::Down(n));
-                return;
-            }
-            b'C' | b'a' => {
-                s.dispatch_move(Move::Right(n));
-                return;
-            }
-            b'D' | b'j' => {
-                s.dispatch_move(Move::Left(n));
-                return;
-            }
-            _ => {}
-        }
-    }
-
-    // Direct erase, `CSI Ps J` / `CSI Ps K` and their `?` selective forms.
-    if matches!(final_byte, b'J' | b'K') {
-        let bare = ints.is_empty();
-        let selective = ints == *b"?";
-        if bare || selective {
-            s.dispatch_erase(first.unwrap_or(0).clamp(0, 255) as u8, final_byte == b'K', selective);
-            return;
-        }
-    }
-
-    // Direct single mode, `CSI Ps h` / `CSI Ps l`, including `?2026h`.
-    if matches!(final_byte, b'h' | b'l') && ints.len() <= 1 {
-        let private = ints == *b"?";
-        if (private || ints.is_empty())
-            && let [code] = params
-            && !(private && *code == 1048)
-        {
-            s.dispatch_mode(*code, private, final_byte == b'h');
-            return;
-        }
-    }
-
     match final_byte {
+        // Direct relative motion, `CUU`/`CUD`/`CUF`/`CUB` plus the hpr/vpr spellings.
+        b'A' | b'k' | b'B' | b'e' | b'C' | b'a' | b'D' | b'j' if ints.is_empty() => {
+            let n = csi_param_1(params, 0);
+            let m = match final_byte {
+                b'A' | b'k' => Move::Up(n),
+                b'B' | b'e' => Move::Down(n),
+                b'C' | b'a' => Move::Right(n),
+                _ => Move::Left(n),
+            };
+            s.dispatch_move(m);
+        }
+        // Direct erase, `CSI Ps J` / `CSI Ps K` and their `?` selective forms.
+        b'J' | b'K' if ints.is_empty() || ints == b"?" => {
+            s.dispatch_erase(
+                first.unwrap_or(0).clamp(0, 255) as u8,
+                final_byte == b'K',
+                ints == b"?",
+            );
+        }
+        // Direct single mode, `CSI Ps h` / `CSI Ps l`, including `?2026h`.
+        b'h' | b'l'
+            if (ints.is_empty() || ints == b"?")
+                && let [code] = params
+                && !(ints == b"?" && *code == 1048) =>
+        {
+            s.dispatch_mode(*code, ints == b"?", final_byte == b'h');
+        }
         // Direct `SGR`, plain `m` dominates full-screen TUIs.
         b'm' if !(matches!(ints.first(), Some(b'>' | b'?')) && first.unwrap_or(0) == 4) => {
             s.apply_sgr(params, sep);
-            return;
         }
         // Direct `CUP`, `CSI r ; c H` or `f`.
         b'H' | b'f' => {
@@ -187,14 +167,14 @@ pub fn dispatch_csi<S: Apply + ?Sized>(
                     .min(CursorPos::new(ctx.margin.y, ctx.scroll.y));
             }
             s.move_to(pos);
-            return;
         }
-        _ => {}
+        _ => {
+            let Some(cmd) = Csi::parse(params, sep, ints, final_byte, ctx) else {
+                return;
+            };
+            s.apply(cmd);
+        }
     }
-    let Some(cmd) = Csi::parse(params, sep, ints, final_byte, ctx) else {
-        return;
-    };
-    s.apply(cmd);
 }
 
 /// Classifies a `DCS`/APC hook as a query.

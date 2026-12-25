@@ -2,16 +2,16 @@
 
 <!-- cargo-rdme start -->
 
-VT command model and its apply contract.
+`VT` command model and its apply contract.
 
-Byte parser decodes into a [`Command`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.Command.html), and a screen applies it through
+Byte parser decodes into a [`Command`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.Command.html), and a screen applies it through
 [`Apply::apply`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/trait.Apply.html#tymethod.apply). The crate owns the parsers, the codec and the [`Commands`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/struct.Commands.html)
 buffer.
 
-Every module is private; the crate exposes one flat surface.
+Every module is private. The crate exposes one flat surface.
 
-- [`Command`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.Command.html) models a decoded sequence, with [`Move`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.Move.html), [`Query`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.Query.html),
-  [`OscCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.OscCommand.html), [`WindowCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.WindowCommand.html), [`ColorCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.ColorCommand.html) and [`DefaultColor`](https://docs.rs/jetfish_command/latest/jetfish_command/command/enum.DefaultColor.html)
+- [`Command`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.Command.html) models a decoded sequence, with [`Move`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.Move.html), [`Query`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.Query.html),
+  [`OscCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.OscCommand.html), [`WindowCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.WindowCommand.html), [`ColorCommand`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.ColorCommand.html) and [`DefaultColor`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.DefaultColor.html)
   grouping the families, plus [`Sgr`](https://docs.rs/vtty_core/latest/vtty_core/style/struct.Sgr.html),
   [`Hyperlink`](https://docs.rs/jetfish_protocol/latest/jetfish_protocol/hyperlink/struct.Hyperlink.html) and [`ShellPrompt`](https://docs.rs/jetfish_command/latest/jetfish_command/command/shell_prompt/struct.ShellPrompt.html).
 - [`Csi`](https://docs.rs/jetfish_command/latest/jetfish_command/command/csi/struct.Csi.html), [`Dcs`](https://docs.rs/jetfish_command/latest/jetfish_command/command/dcs/struct.Dcs.html), [`Esc`](https://docs.rs/jetfish_command/latest/jetfish_command/command/esc/struct.Esc.html), [`Osc`](https://docs.rs/jetfish_command/latest/jetfish_command/command/osc/struct.Osc.html) and [`KittyColorOp`](https://docs.rs/jetfish_command/latest/jetfish_command/command/kitty_color/enum.KittyColorOp.html) parse the wire
@@ -75,9 +75,9 @@ The commands the docs refer to by name:
 
 # Features
 
-- `iterm2` (enabled by default): iTerm2 inline image commands.
-- `kitty` (enabled by default): kitty graphics protocol commands.
-- `std` (enabled by default): the host-bound surface (`OSC 7` paths and
+- `iterm2`, enabled by default, iTerm2 inline image commands.
+- `kitty`, enabled by default, kitty graphics protocol commands.
+- `std`, enabled by default, the host-bound surface (`OSC 7` paths and
   terminal-query OS name).
 
 <!-- cargo-rdme end -->

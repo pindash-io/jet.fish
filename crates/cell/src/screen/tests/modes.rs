@@ -10,8 +10,7 @@ use super::*;
 
 #[test]
 fn so_si_shifts_active_charset() {
-    // `ESC ) 0` designates G1 to DEC Special Graphics; so, `0x0e`
-    // shifts into G1 so `q` maps to `─`; si, `0x0f` shifts back to G0.
+    // `ESC ) 0` designates G1; `0x0e` shifts in, `0x0f` shifts back.
     let s = parse(b"\x1b)0\x0eqq\x0fq", 80);
     assert_eq!(s.line_text(0), "──q");
 }
@@ -51,16 +50,13 @@ fn dec_special_graphics_full_table() {
 #[test]
 fn ris_resets_everything() {
     let s = parse(b"\x1b[31mhello\x1b(0\x1bcX", 80);
-    // `ESC c` (`RIS`) clears the screen and resets pen/charset, so X is
-    // plain default-coloured ASCII, not red or line-drawing.
+    // `RIS` clears the screen and resets pen/charset; X is plain ASCII.
     assert_eq!(s.line_text(0), "X");
 }
 
 #[test]
 fn ris_on_main_resets_to_full_grid() {
-    // `RIS` on the MAIN screen must reset to `rows` empty lines, the set_rows
-    // postcondition, not one line + a single-row scroll region: the old code left
-    // the screen stuck at one line, so linefeed/scrolling broke.
+    // `RIS` resets to `rows` empty lines, not one line + a 1-row region.
     let mut screen = screen(80, 24);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"hello\r\nworld");
@@ -76,9 +72,7 @@ fn ris_on_main_resets_to_full_grid() {
 
 #[test]
 fn decstr_and_ris_reset_keyboard_flags() {
-    // A program that sets kitty disambiguate and crashes must not leave the
-    // `Ctrl+C` stuck as a `CSI`-u in the shell. `DECSTR`, `CSI` !p and `RIS`, `ESC` c
-    // both reset the flags + the stack.
+    // `DECSTR` and `RIS` both reset kitty disambiguate; Ctrl+C works.
     let mut screen = screen(10, 5);
     let mut parser = Parser::new();
     parser.advance(&mut screen, b"\x1b[>5u"); // push flags = 5
@@ -95,16 +89,14 @@ fn decstr_and_ris_reset_keyboard_flags() {
 #[test]
 fn decstr_soft_reset_keeps_content() {
     let s = parse(b"hello\x1b[31m\x1b[!pX", 80);
-    // `DECSTR` resets the pen, X is not red but keeps the screen content
-    // and the cursor position, X appends, not overwrites 'h'.
+    // `DECSTR` resets the pen but keeps content and cursor; X appends.
     assert_eq!(s.line_text(0), "helloX");
 }
 
 #[test]
 fn ansi_save_restore_cursor() {
     let s = parse(b"abc\x1b[s\x1b[1;1HZ\x1b[uY", 80);
-    // Save at col 3; move home, write Z, overwrites 'a'; restore col 3,
-    // write Y, appends at end: "ZbcY".
+    // Save col 3, write Z at home, restore col 3, write Y: "ZbcY".
     assert_eq!(s.line_text(0), "ZbcY");
 }
 
@@ -121,8 +113,7 @@ fn decom_origin_mode_positions_relative_to_scroll_region() {
     // Alt screen, scroll region rows 2-4, `DECOM` on, cup to (1,1).
     parser.advance(&mut screen, b"\x1b[?1049h\x1b[2;4r\x1b[?6h\x1b[1;1HX");
     screen.flush();
-    // `DECOM`: (1,1) is relative to the region top, row index 1, so X lands
-    // on line 1, not line 0.
+    // `DECOM`: (1,1) is relative to the region top, line 1.
     assert!(screen.origin_mode());
     assert_eq!(screen.line_text(1), "X");
 }
@@ -134,8 +125,7 @@ fn decrqm_reports_mode_state() {
     // Mode 25, cursor visible defaults to set.
     let s = parse(b"\x1b[?25$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?25;1$y"[..]));
-    // A recognized-but-reset mode reports 2, not 0: `SGR` mouse, 1006
-    // is off by default but is supported: tcell/`LF` query this.
+    // A recognized-but-reset mode reports 2, not 0.
     let s = parse(b"\x1b[?1006$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?1006;2$y"[..]));
     // Unknown mode reports not-recognized, 0.
@@ -189,9 +179,7 @@ fn mouse_and_reverse_video_modes() {
 
 #[test]
 fn combined_mouse_modes_sgr_and_tracking() {
-    // htop's ncurses `mousemask` emits one combined `CSI`: `?1006;1000h`,
-    // `SGR` protocol + button tracking. Both modes must apply, so a click
-    // reports in `SGR`, not X10.
+    // `?1006;1000h` applies both: clicks report in `SGR`, not X10.
     let s = parse(b"\x1b[?1006;1000h", 80);
     assert_eq!(s.mouse_mode(), 1000);
     assert!(s.mouse_sgr());
@@ -207,8 +195,7 @@ fn combined_mouse_modes_sgr_and_tracking() {
 
 #[test]
 fn decscnm_reverse_video_swaps_default_colors() {
-    // `DECSCNM`, `CSI ?5h` reverses the default fg/bg only, vte `DEC_REVERSE_IMAGE`,
-    // not indexed colors.
+    // `DECSCNM` reverses only the default fg/bg, not indexed colors.
     let s = parse(b"\x1b[?5h", 80);
     let attrs = s.pen;
     let fg = s.resolve_fg(&attrs, 0xff0000, 0x0000ff);
@@ -241,8 +228,7 @@ fn encode_mouse_sgr_and_x10() {
 
 #[test]
 fn x10_mouse_stops_at_the_223_cell_limit() {
-    // X10 encodes a coordinate as one byte, `32 + coord + 1`; past cell 222
-    // it would wrap into control bytes, so the report is dropped instead.
+    // X10 encodes a coord in one byte; past 222 it's dropped.
     let s = parse(b"\x1b[?1002h", 80);
     assert!(
         s.encode_mouse(MouseButton::Left, 222, 0, true).is_some(),
@@ -260,8 +246,7 @@ fn x10_mouse_stops_at_the_223_cell_limit() {
 
 #[test]
 fn cursor_blink_mode_12_and_decscusr_blink_codes() {
-    // `DEC 12`, cursor blink is recognized and on by default, xterm's blinking block
-    // cursor.
+    // `DEC 12` is recognized and on by default (xterm's blinking cursor).
     let s = parse(b"\x1b[?12$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?12;1$y"[..]));
     // `CSI ?12h` sets it; `CSI ?12l` resets it.
@@ -291,8 +276,7 @@ fn cursor_blink_mode_12_and_decscusr_blink_codes() {
 
 #[test]
 fn cursor_blink_and_sgr_blink_accessors() {
-    // `DEC 12` `CSI ?12h/l` drives the `cursor_blink()` accessor, the host uses it
-    // to run the cursor-blink tick; the trait layers `&& focused` on top.
+    // `DEC 12` drives the `cursor_blink()` accessor for the host tick.
     let (mut screen, mut parser) = fresh(80);
     parser.advance(&mut screen, b"\x1b[?12h");
     screen.flush();
@@ -335,9 +319,7 @@ fn xtsave_xtrestore_modes() {
 
 #[test]
 fn xtrestore_moves_only_the_modes_it_saved() {
-    // `XTSAVE` records the listed modes; `XTRESTORE` puts them back. A mode that
-    // was never saved keeps whatever value it has now: a restore list is
-    // not a request to reset everything on it.
+    // `XTRESTORE` puts back saved modes; unsaved keep their value.
     let mut s = parse(b"\x1b[?7h\x1b[?12h\x1b[?25h", 80);
     send(&mut s, b"\x1b[?12s"); // save blink only
     send(&mut s, b"\x1b[?12l\x1b[?25l"); // blink off, cursor hidden
@@ -366,8 +348,7 @@ fn xtsave_restores_several_modes_at_once() {
 
 #[test]
 fn dec1004_focus_reporting() {
-    // Focus reporting, `DEC 1004`: the host emits `CSI` I / `CSI` O on focus
-    // change, gated by the mode, bubbletea's FocusEvent/BlurEvent.
+    // Focus reporting: the host emits `CSI I`/`CSI O`, gated by the mode.
     let (mut s, mut p) = fresh(80);
     p.advance(&mut s, b"\x1b[?1004h");
     assert_eq!(s.report_focus(true).as_deref(), Some(b"\x1b[I".as_slice()));
@@ -379,9 +360,7 @@ fn dec1004_focus_reporting() {
 
 #[test]
 fn decrqm_unicode_core_mode_2027() {
-    // ultraviolet, bubbletea queries `CSI ?2027$p` to negotiate
-    // grapheme-cluster width. jetfish is grapheme-aware, so it reports the
-    // mode as reset-but-settable, 2: ultraviolet then enables it.
+    // jetfish reports `?2027` as reset-but-settable (2).
     let s = parse(b"\x1b[?2027$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?2027;2$y"[..]));
     // Setting the mode reports set, 1.
@@ -391,8 +370,7 @@ fn decrqm_unicode_core_mode_2027() {
 
 #[test]
 fn decrqm_in_band_resize_2048() {
-    // Textual queries `CSI ?2048$p` before enabling in-band resize + pixel
-    // mouse. Report recognized-but-reset, 2, then set, 1 after `h`.
+    // `CSI ?2048$p` reports 2 (reset), then 1 after `h`.
     let s = parse(b"\x1b[?2048$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?2048;2$y"[..]));
     let s = parse(b"\x1b[?2048h\x1b[?2048$p", 80);
@@ -401,8 +379,7 @@ fn decrqm_in_band_resize_2048() {
 
 #[test]
 fn mouse_1015_urxvt_tracked() {
-    // Textual enables urxvt mouse, 1015 alongside `SGR`, 1006; tracked for
-    // `DECRQM` fidelity, never emitted, 1006 takes precedence.
+    // urxvt mouse 1015 is tracked, never emitted; 1006 wins.
     let s = parse(b"\x1b[?1015$p", 80);
     assert_eq!(s.shared.pending_reply.as_deref(), Some(&b"\x1b[?1015;2$y"[..]));
     let s = parse(b"\x1b[?1015h\x1b[?1015$p", 80);
@@ -411,8 +388,7 @@ fn mouse_1015_urxvt_tracked() {
 
 #[test]
 fn dec1016_sgr_pixel_mouse() {
-    // `DEC 1016` reports 1-based pixel coordinates, xterm/herdr convention.
-    // Cell (3,4) at `9x18` px: pixel (28,73), 0-based cell × size, then +1.
+    // `DEC 1016` reports 1-based pixel coords.
     let mut s = CellScreen::new(Grid::new(80, 0));
     s.set_cell_size(9, 18);
     let mut p = Parser::new();
@@ -448,18 +424,14 @@ fn ss2_ss3_single_shift_uses_g2_g3() {
 
 #[test]
 fn ls2_ls3_locking_shift_invokes_g2_g3() {
-    // `ESC` * 0 designates G2 = DEC Special Graphics; `ESC` n (`LS2`) shifts gl to
-    // G2, so 'q' maps to `─`. `ESC` o (`LS3`) shifts to G3; `ESC` + A designates G3
-    // = British, so '#' maps to `£`.
+    // `LS2` shifts to G2 (`q`→`─`); `LS3` to G3 (`#`→`£`).
     let s = parse(b"\x1b*0\x1bnq\x1b(B", 10);
     assert_eq!(s.line_text(0), "─");
     let s = parse(b"\x1b+A\x1bo#\x1b(B", 10);
     assert_eq!(s.line_text(0), "£");
 }
 
-/// Ask `DECRQM` for one mode.
-///
-/// `1` set, `2` reset, `0` not recognized.
+/// Ask `DECRQM` for one mode: `1` set, `2` reset, `0` unrecognized.
 fn decrqm(s: &mut CellScreen, private: bool, code: u16) -> u8 {
     let seq = if private { format!("\x1b[?{code}$p") } else { format!("\x1b[{code}$p") };
     send(s, seq.as_bytes());
@@ -471,10 +443,7 @@ fn decrqm(s: &mut CellScreen, private: bool, code: u16) -> u8 {
 
 #[test]
 fn every_reportable_mode_round_trips_through_decrqm() {
-    // `DECRQM` is how a program asks what the terminal actually accepted, so a
-    // mode that sets but reads back as reset, or the other way round makes
-    // the application take the wrong branch. Walk the whole table instead of
-    // spot-checking: query, set, query, reset, query.
+    // Walk the whole mode table: query, set, query, reset, query.
     let mut checked = 0_usize;
     for private in [true, false] {
         let codes: Box<dyn Iterator<Item = u16>> =
@@ -507,16 +476,13 @@ fn every_reportable_mode_round_trips_through_decrqm() {
             );
         }
     }
-    // A floor, so a table that stops recognizing modes cannot make this test
-    // pass by checking nothing.
+    // A floor, so an empty mode table can't pass by checking nothing.
     assert!(checked >= 20, "only {checked} modes were reportable");
 }
 
 #[test]
 fn decrc_restores_the_saved_cell_and_origin_mode() {
-    // Saving under `DECOM` records a viewport cell, not "row 2 of whatever the
-    // region happens to be later". Leaving origin mode and moving the region
-    // in between must not send the restore somewhere else.
+    // Under `DECOM`, saves record viewport cells, not region rows.
     let mut s = screen(80, 6);
     send(&mut s, b"\x1b[2;4r\x1b[?6h\x1b[2;3H");
     send(&mut s, b"\x1b7"); // save: viewport (2,2), origin on
@@ -540,8 +506,7 @@ fn decrc_after_a_margin_change_restores_the_same_cell() {
     send(&mut s, b"\x1b7");
     send(&mut s, b"\x1b[3;7r\x1b[1;1H"); // different region, same mode
     send(&mut s, b"\x1b8\x1b[6n");
-    // The cursor is back on viewport row 3, 0-based, which `CPR` reports
-    // margin-relative as row 2 because `DECOM` was restored with it.
+    // `CPR` reports margin-relative row 2 after `DECOM` restore.
     assert_eq!(
         s.take_pending_reply().as_deref(),
         Some(b"\x1b[2;4R".as_slice()),
@@ -551,9 +516,7 @@ fn decrc_after_a_margin_change_restores_the_same_cell() {
 
 #[test]
 fn decrc_round_trips_the_state_decsc_stores() {
-    // Everything `DECSC` records `—` position, origin mode, the pen, the
-    // charset, `DECSCA` and the pending wrap `—` comes back together. Scrambling
-    // each of them between the save and the restore must not leave a residue.
+    // `DECSC` records and restores everything together, no residue.
     let mut s = screen(20, 6);
     send(&mut s, b"\x1b[2;4r\x1b[?6h\x1b[1;5H");
     send(&mut s, b"\x1b[1;38;5;196;4:3;58;5;21m");
@@ -574,16 +537,14 @@ fn decrc_round_trips_the_state_decsc_stores() {
     assert_eq!(s.decsdca, dca, "the protection attribute came back");
     assert!(s.origin_mode(), "origin mode came back");
 
-    // The restored charset maps this glyph, at the restored position:
-    // region row 1 under `DECOM` is viewport row 1, column 5.
+    // The restored charset maps the glyph at the restored position.
     send(&mut s, b"q");
     assert_eq!(s.line_text(1).trim_end(), "    ─");
 }
 
 #[test]
 fn dec_special_graphics_maps_the_control_pictures() {
-    // DEC Special Graphics maps `b`/`c`/`d`/`e`/`h`/`i` to the visible control
-    // pictures `HT`/`FF`/`CR`/`LF`/NL/`VT`, one cell each.
+    // DEC Special Graphics maps b/c/d/e/h/i to visible control pictures.
     let s = parse(b"\x1b(0bcdehi\x1b(B", 20);
     assert_eq!(s.line_text(0), "␉␌␍␊␤␋");
     assert_eq!(s.lines[0].len(), 6);
