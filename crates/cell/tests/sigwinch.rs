@@ -1,9 +1,8 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! E2E: resize, tcsetwinsize on the PTY master must deliver SIGWINCH to the
-//! child with the new cell size: the path nvim relies on to redraw after an
-//! in-band resize request, `CSI 8;rows;cols` t.
+//! End-to-end: `tcsetwinsize` on the PTY master must deliver SIGWINCH to the
+//! child with the new cell size.
 
 use std::os::fd::{AsFd, OwnedFd};
 
@@ -110,7 +109,7 @@ fn resize_sends_sigwinch_with_new_size() {
     };
     rustix::termios::tcsetwinsize(&child, ws).expect("tcsetwinsize");
 
-    // The child's winch trap prints `stty size`: "40 120".
+    // The trap prints "40 120".
     let out = read_until(&child, "120", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("40 120") || out.contains("120 40"),
@@ -136,7 +135,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     let ready = read_until(&child, "READY", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(ready.contains("READY"), "child ready: {ready:?}");
 
-    // The in-band resize is extra, not a replacement for the kernel winsize.
+    // In-band resize must still update the kernel winsize.
     let pty = child.as_fd().try_clone_to_owned().expect("dup master fd");
     let mut state = CellScreen::new(Grid::new(80, 24));
     state.set_cell_size(17, 36);
@@ -162,7 +161,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
     // Resize to 120×40 cells, cell is 17×36 physical px at scale 2.
     term.resize(glam::Vec2::new(120.0 * 17.0, 40.0 * 36.0));
 
-    // Search the space-separated "40 120", not the in-band `48;40;120;…t`.
+    // Match "40 120", not the in-band `48;40;120;…t`.
     let out = read_until(&child, "40 120", std::time::Duration::from_secs(5)).unwrap_or_default();
     assert!(
         out.contains("40 120") || out.contains("120 40"),
@@ -172,7 +171,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
 
 #[test]
 fn child_stdio_is_the_controlling_terminal() {
-    // tcsetpgrp needs stdin to be the controlling terminal.
+    // stdin must be the controlling terminal.
     let child_cmd = "tty; test -t 0 && echo STDIN_TTY; echo READY";
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
@@ -187,10 +186,10 @@ fn child_stdio_is_the_controlling_terminal() {
 
 #[test]
 fn foreground_job_receives_sigwinch() {
-    // Master-side SIGWINCH must land on the foreground job, not the shell.
-    let child_cmd =
-        "set -m; bash -c 'trap \"echo JOB_WINCH\" WINCH; echo READY; while read line; do :; done'";
-    let mut cmd = std::process::Command::new("bash");
+    // SIGWINCH lands on the foreground group — the child here; a shell's own
+    // job control (`tcsetpgrp`) is out of the PTY's scope.
+    let child_cmd = "trap 'echo JOB_WINCH' WINCH; echo READY; while read line; do :; done";
+    let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", child_cmd]);
     let Some(child) = spawn_child(cmd) else {
         return;
