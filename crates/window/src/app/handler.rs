@@ -82,7 +82,8 @@ impl winit::application::ApplicationHandler for App {
                 if let Some(w) = self.windows.get_mut(window) =>
             {
                 w.switch_to_tab(tab);
-                // Bring the owning window to the front.
+                // Unminimize, then bring the owning window to the front.
+                w.renderer.window.set_minimized(false);
                 w.renderer.window.focus_window();
                 self.focused_window = window;
             }
@@ -92,7 +93,8 @@ impl winit::application::ApplicationHandler for App {
                         && let Some(w) = self.windows.get_mut(i)
                     {
                         w.add_tab(surface);
-                        // Bring the window to front.
+                        // Unminimize, then bring the window to front.
+                        w.renderer.window.set_minimized(false);
                         w.renderer.window.focus_window();
                     }
                 } else {

@@ -30,7 +30,10 @@ define_class!(
 
     unsafe impl NSApplicationDelegate for AppDelegate {
         #[unsafe(method_id(applicationDockMenu:))]
-        #[allow(non_snake_case)]
+        #[allow(
+            non_snake_case,
+            reason = "the selector `applicationDockMenu:` must match its Objective-C name"
+        )]
         fn applicationDockMenu(&self, _sender: &NSApplication) -> Option<Retained<NSMenu>> {
             // SAFETY: `DOCK_MENU` holds a leaked +1; retain a fresh one
             // for AppKit.
