@@ -122,9 +122,9 @@ pub(super) struct PositionedGlyphs<'a, 'b> {
     /// Whether the current cluster is a ligature, fewer glyphs than chars:
     /// its 0-cell marks have their position baked into the glyph.
     pub(super) cluster_ligated: bool,
-    /// Whether the current cluster's base char is non-ASCII: its 0-cell
+    /// Whether the current cluster's base char is an Indic script: its 0-cell
     /// marks are script marks whose position is baked into the glyph.
-    pub(super) cluster_non_ascii: bool,
+    pub(super) cluster_indic: bool,
 }
 
 /// A glyph plus the width-model entry it consumed, for mask runs.
@@ -194,7 +194,7 @@ impl PositionedGlyphs<'_, '_> {
         let snapped = self.cursor.snap(cells, self.cjk_cell_w);
         // A shaper-positioned mark keeps its y offset, not the manual lift.
         // `Mark`.
-        let kind = match (kind, g.y != 0.0, self.cluster_non_ascii, mark_char) {
+        let kind = match (kind, g.y != 0.0, self.cluster_indic, mark_char) {
             // A reordrant vowel keeps its natural bearing, not centered.
             (GlyphClass::Mark, _, _, Some(c)) if is_reordrant_vowel(c) => GlyphClass::ClusterMark,
             (GlyphClass::Mark, true, _, _) => GlyphClass::ShapedMark,
@@ -269,8 +269,8 @@ impl PositionedGlyphs<'_, '_> {
             self.scratch_glyphs.clear();
             self.scratch_glyphs.extend(cluster.glyphs());
             self.cursor.cluster_base = self.cursor.x.round();
-            self.cluster_non_ascii =
-                self.text[cluster.text_range()].chars().next().is_some_and(|c| !c.is_ascii());
+            self.cluster_indic =
+                self.text[cluster.text_range()].chars().next().is_some_and(is_indic_script);
             // A reordrant vowel's visual offset is captured for emit_pending.
             let reordrant =
                 self.text[cluster.text_range()].chars().next().is_some_and(is_reordrant_vowel);

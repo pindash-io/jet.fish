@@ -340,7 +340,7 @@ impl<'a> GlyphRunBuilder<'a> {
             last_snapped_x: &mut self.last_snapped_x,
             render_pen: &mut self.render_pen,
             cluster_ligated: false,
-            cluster_non_ascii: false,
+            cluster_indic: false,
         }
         .collect()
     }
