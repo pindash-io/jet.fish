@@ -123,10 +123,10 @@ impl Config {
     }
 
     /// Resolves the theme from the named file + inline keys.
-    #[cfg(feature = "std")]
+    #[cfg(all(feature = "std", feature = "serde"))]
     #[must_use]
     pub fn resolve_theme(&self) -> jetfish_color::Theme {
-        self.theme.resolve(&theme_dirs())
+        self.theme.resolve_with(&theme_dirs())
     }
 }
 
@@ -153,7 +153,7 @@ mod tests {
             palette = ["#000000", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff", "#ffffff", "#808080", "#ff8080", "#80ff80", "#8080ff", "#ffff80", "#ff80ff", "#80ffff", "#cccccc"]
         "##)
             .unwrap();
-        let resolved = cfg.theme.resolve(&[]);
+        let resolved = cfg.theme.resolve();
         assert_eq!(resolved.defaults.fg, 0xffffffff);
         assert_eq!(resolved.defaults.bg, 0x000000ff);
         assert_eq!(resolved.palette.entries()[1], 0xff0000ff);

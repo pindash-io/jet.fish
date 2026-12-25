@@ -6,7 +6,7 @@
 //! [`ThemeConfig`] section and its resolved [`Theme`].
 
 use alloc::vec::Vec;
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", feature = "serde"))]
 use std::path::PathBuf;
 
 use compact_str::CompactString;
@@ -54,15 +54,21 @@ impl<T> Default for ThemeConfig<T> {
 }
 
 impl ThemeConfig<CompactString> {
-    /// Resolves the theme.
-    ///
-    /// Loads the named file, if `name`, and overlays the inline keys.
+    /// Resolves the inline keys to a [`Theme`], ignoring the named file.
     #[cfg(feature = "std")]
     #[must_use]
-    #[cfg_attr(not(feature = "serde"), allow(unused_variables))]
-    pub fn resolve(&self, themes_dirs: &[PathBuf]) -> Theme {
+    pub fn resolve(&self) -> Theme {
         let mut resolved = ThemeConfig::<u32>::default();
-        #[cfg(feature = "serde")]
+        self.merge_into(&mut resolved);
+        Self::themed(&resolved)
+    }
+
+    /// Resolves the theme, loading the named file first, then overlaying the
+    /// inline keys.
+    #[cfg(all(feature = "std", feature = "serde"))]
+    #[must_use]
+    pub fn resolve_with(&self, themes_dirs: &[PathBuf]) -> Theme {
+        let mut resolved = ThemeConfig::<u32>::default();
         if let Some(name) = &self.name {
             let file = format!("{name}.toml");
             for dir in themes_dirs {
@@ -76,7 +82,12 @@ impl ThemeConfig<CompactString> {
             }
         }
         self.merge_into(&mut resolved);
+        Self::themed(&resolved)
+    }
 
+    /// Builds the [`Theme`] from a resolved `u32` config.
+    #[cfg(feature = "std")]
+    fn themed(resolved: &ThemeConfig<u32>) -> Theme {
         let mut ansi = jetfish_color::base16_palette();
         for (slot, &v) in ansi.iter_mut().zip(&resolved.palette) {
             *slot = v;
@@ -162,7 +173,7 @@ mod tests {
     "##,
         )
         .unwrap();
-        let resolved = cfg.theme.resolve(std::slice::from_ref(&dir));
+        let resolved = cfg.theme.resolve_with(std::slice::from_ref(&dir));
         assert_eq!(resolved.palette.entries()[0], 0x111111ff);
         assert_eq!(resolved.palette.entries()[1], 0x222222ff);
         // Inline foreground wins over the named theme.
