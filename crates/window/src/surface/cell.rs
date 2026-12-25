@@ -48,17 +48,24 @@ impl TerminalSurface {
         U16Vec2::new(col, mono.y)
     }
 
-    /// Maps a window-space cursor to a 0-based cell in the visible viewport,
-    /// row 0 = top, for text selection.
-    pub(crate) fn cell_at_viewport(&self, cx: f32, cy: f32) -> U16Vec2 {
+    /// Maps a window-space cursor to the mono grid cell it hovers, before
+    /// packed-glyph reverse-mapping: `(grid_col, viewport_row)`.
+    pub(crate) fn grid_cell(&self, wx: f32, wy: f32) -> U16Vec2 {
         let cell = self.engine.cell_size();
-        let local = self.local_cursor(cx, cy);
+        let local = self.local_cursor(wx, wy);
         let vscale = self.effective_vscale();
-        let mono = viewport_cell_at(
+        viewport_cell_at(
             local,
             Vec2::new(cell.x, cell.y * vscale),
             self.content_shift(self.scroll.y),
-        );
+        )
+    }
+
+    /// Maps a window-space cursor to a 0-based cell in the visible viewport,
+    /// row 0 = top, for text selection.
+    pub(crate) fn cell_at_viewport(&self, cx: f32, cy: f32) -> U16Vec2 {
+        let mono = self.grid_cell(cx, cy);
+        let local = self.local_cursor(cx, cy);
         let col = self.packed_cell_col(local.x, mono.y).unwrap_or(mono.x);
         U16Vec2::new(col, mono.y)
     }
@@ -66,14 +73,8 @@ impl TerminalSurface {
     /// Maps to a cell like `cell_at_viewport`, but the active selection edge
     /// lands on the sub-cell under the pointer.
     pub(crate) fn active_cell_at_viewport(&self, cx: f32, cy: f32) -> U16Vec2 {
-        let cell = self.engine.cell_size();
+        let mono = self.grid_cell(cx, cy);
         let local = self.local_cursor(cx, cy);
-        let vscale = self.effective_vscale();
-        let mono = viewport_cell_at(
-            local,
-            Vec2::new(cell.x, cell.y * vscale),
-            self.content_shift(self.scroll.y),
-        );
         let col = self.packed_cell_col_sub(local.x, mono.y).unwrap_or(mono.x);
         U16Vec2::new(col, mono.y)
     }
