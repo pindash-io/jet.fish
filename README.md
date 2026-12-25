@@ -18,10 +18,12 @@
 
 ## Tech Stack
 
+- [Calloop](https://crates.io/crates/calloop) drives the PTY I/O, timers, and wake throttling.
 - [Fearless SIMD](https://crates.io/crates/fearless_simd) accelerates `vtty`'s parser, width tables.
 - [Glifo](https://crates.io/crates/glifo) owns the glyph atlas: pages, slot packing, and cache keys.
 - [ICU4X](https://crates.io/crates/icu_properties) provides the Unicode width and emoji tables for [vtty_width](https://crates.io/crates/vtty_width).
 - [Parley](https://crates.io/crates/parley) shapes and wraps each row.
+- [rustix](https://crates.io/crates/rustix) provides the safe POSIX syscalls for the PTY, termios, and process control.
 - [Skrifa](https://crates.io/crates/skrifa) reads font metrics, bitmap tables, and variation axes.
 - [Vello CPU](https://crates.io/crates/vello_cpu) rasterizes glyphs into Glifo atlas pages.
 - [vtty](https://crates.io/crates/vtty) parses the byte stream and encodes keys, mouse reports, and paste.
