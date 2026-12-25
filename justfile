@@ -48,4 +48,4 @@ bench *args:
 
 # Package (format: app, appimage, deb, pacman)
 pack format='app' *args:
-    cargo packager --release -f {{format}} {{args}}
+    cargo packager --release -f {{format}} -o target/release/bundle {{args}}
