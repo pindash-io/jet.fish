@@ -1496,7 +1496,7 @@ dependencies = [
  "jetfish_term",
  "jetfish_text",
  "jetfish_window",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "snafu",
  "vtty",
 ]
@@ -1537,7 +1537,7 @@ dependencies = [
  "rayon",
  "rustix",
  "skrifa",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "snafu",
  "vello_cpu",
  "vtty",
@@ -1551,7 +1551,7 @@ version = "0.1.0"
 dependencies = [
  "color",
  "hashbrown 0.17.2",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "vtty",
 ]
 
@@ -1567,7 +1567,7 @@ dependencies = [
  "jetfish_image",
  "jetfish_protocol",
  "jetfish_style",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "vtty",
 ]
 
@@ -1605,7 +1605,7 @@ dependencies = [
  "compact_str",
  "glam",
  "serde",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
 ]
 
 [[package]]
@@ -1692,7 +1692,7 @@ dependencies = [
  "jetfish_protocol",
  "jetfish_style",
  "log",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "vtty_width",
 ]
 
@@ -1726,7 +1726,7 @@ dependencies = [
  "jetfish_style",
  "memchr",
  "serde",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "snafu",
  "vtty",
  "vtty_width",
@@ -1800,7 +1800,7 @@ name = "jetfish_style"
 version = "0.1.0"
 dependencies = [
  "jetfish_color",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "vtty",
 ]
 
@@ -1892,7 +1892,7 @@ dependencies = [
  "open",
  "pollster",
  "raw-window-handle",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "snafu",
  "vello_cpu",
  "vtty",
@@ -3516,9 +3516,9 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smallvec"
-version = "2.0.0-rc.2"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a784416d9915883ea3a13b38e8a049baa8cfc666ff1f20e46e3878cabccc74c"
+checksum = "67e30a71d94fb456138fe66a47afec4a944113e0ae911e6f58237c089ed39915"
 
 [[package]]
 name = "smithay-client-toolkit"
@@ -4034,7 +4034,7 @@ source = "git+https://github.com/pindash-io/vtty.git#0743e138caa5b02e7d6454f4071
 dependencies = [
  "bitflags",
  "simdutf8",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
  "vtty_core",
  "vtty_simd",
  "vtty_status",
@@ -4048,7 +4048,7 @@ dependencies = [
  "bitflags",
  "compact_str",
  "const-hex",
- "smallvec 2.0.0-rc.2",
+ "smallvec 2.0.0",
 ]
 
 [[package]]
