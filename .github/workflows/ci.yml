@@ -75,9 +75,9 @@ jobs:
         with:
           tool: cargo-nextest,just
 
-      - name: install fish, fontconfig-dev, and test fonts
+      - name: install fontconfig-dev
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y fish libfontconfig-dev fonts-noto-cjk fonts-noto-color-emoji
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
 
       - name: install fish
         if: runner.os == 'macOS'
