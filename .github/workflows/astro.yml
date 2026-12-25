@@ -58,8 +58,12 @@ jobs:
       - name: Install wasm-pack
         run: |
           cargo install wasm-pack --version 0.15.1 --locked
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
       - name: Build
-        run: make ci ASTRO_SITE="${{ steps.pages.outputs.origin }}" ASTRO_BASE="/"
+        run: just ci "${{ steps.pages.outputs.origin }}" "/"
         working-directory: ${{ env.BUILD_PATH }}
 
       - name: Upload artifact
