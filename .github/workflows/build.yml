@@ -70,9 +70,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          BUILD_MATRIX=$(jq -c --arg target "$TARGET" '
-            if $target == "all" then . else map(select(.target == $target)) end
-          ' <<'EOF'
+          filter_matrix() {
+            jq -c --arg target "$TARGET" '
+              if $target == "all" then . else map(select(.target == $target)) end
+            '
+          }
+
+          BUILD_MATRIX=$(filter_matrix <<'EOF'
           [
             { "target": "macos-arm64-app", "os": "macos-latest", "arch": "arm64", "rust_target": "aarch64-apple-darwin", "recipe": "pack app" },
             { "target": "macos-x86_64-app", "os": "macos-latest", "arch": "x86_64", "rust_target": "x86_64-apple-darwin", "recipe": "pack app" },
@@ -84,9 +88,7 @@ jobs:
           EOF
           )
 
-          PACMAN_MATRIX=$(jq -c --arg target "$TARGET" '
-            if $target == "all" then . else map(select(.target == $target)) end
-          ' <<'EOF'
+          PACMAN_MATRIX=$(filter_matrix <<'EOF'
           [
             { "target": "linux-x86_64-pacman", "os": "ubuntu-latest", "image": "archlinux:latest" },
             { "target": "linux-aarch64-pacman", "os": "ubuntu-24.04-arm", "image": "menci/archlinuxarm:latest" }
@@ -94,9 +96,7 @@ jobs:
           EOF
           )
 
-          RPM_MATRIX=$(jq -c --arg target "$TARGET" '
-            if $target == "all" then . else map(select(.target == $target)) end
-          ' <<'EOF'
+          RPM_MATRIX=$(filter_matrix <<'EOF'
           [
             { "target": "linux-x86_64-rpm", "os": "ubuntu-latest", "rpm_arch": "x86_64" },
             { "target": "linux-aarch64-rpm", "os": "ubuntu-24.04-arm", "rpm_arch": "aarch64" }
@@ -104,32 +104,15 @@ jobs:
           EOF
           )
 
-          RUN_BUILD=true
-          if [ "$BUILD_MATRIX" = "[]" ]; then
-            RUN_BUILD=false
-            BUILD_MATRIX='[{"target":"skip","os":"ubuntu-latest"}]'
-          fi
+          RUN_BUILD=$([ "$BUILD_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_PACMAN=$([ "$PACMAN_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_RPM=$([ "$RPM_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_FREEBSD=$([[ "$TARGET" == "all" || "$TARGET" == "freebsd-x86_64" ]] && echo true || echo false)
+          RUN_NETBSD=$([[ "$TARGET" == "all" || "$TARGET" == "netbsd-x86_64" ]] && echo true || echo false)
 
-          RUN_PACMAN=true
-          if [ "$PACMAN_MATRIX" = "[]" ]; then
-            RUN_PACMAN=false
-            PACMAN_MATRIX='[{"target":"skip","os":"ubuntu-latest","image":"archlinux:latest"}]'
-          fi
-
-          RUN_RPM=true
-          if [ "$RPM_MATRIX" = "[]" ]; then
-            RUN_RPM=false
-            RPM_MATRIX='[{"target":"skip","os":"ubuntu-latest","rpm_arch":"x86_64"}]'
-          fi
-
-          RUN_FREEBSD=false
-          if [ "$TARGET" = "all" ] || [ "$TARGET" = "freebsd-x86_64" ]; then
-            RUN_FREEBSD=true
-          fi
-
-          RUN_NETBSD=false
-          if [ "$TARGET" = "all" ] || [ "$TARGET" = "netbsd-x86_64" ]; then
-            RUN_NETBSD=true
+          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_FREEBSD && ! $RUN_NETBSD; then
+            echo "::error::Unknown target: $TARGET"
+            exit 1
           fi
 
           {
