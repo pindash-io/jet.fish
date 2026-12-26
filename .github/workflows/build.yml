@@ -198,7 +198,7 @@ jobs:
 
           useradd -m builder
           chown -R builder:builder "${PKG_DIR}"
-          runuser -u builder -- bash -c "cd '${PKG_DIR}' && makepkg -fd --noconfirm"
+          runuser -u builder -- bash -c "cd '${PKG_DIR}' && PKGEXT='.pkg.tar.zst' makepkg -fd --noconfirm"
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
