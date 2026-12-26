@@ -26,6 +26,9 @@ mod netbsd;
 #[cfg(target_os = "netbsd")]
 use netbsd::ptsname;
 
+mod resume;
+pub use resume::PtyResume;
+
 /// The spawn configuration a child needs beyond the command itself.
 #[derive(Clone, Copy, Debug)]
 pub struct PtyConfig<'a> {

@@ -135,6 +135,7 @@ fn poll_path_breaks_the_inverse_dots_ligature() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -214,6 +215,7 @@ fn sync_end_bumps_layout_immediately() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -279,6 +281,7 @@ fn alt_resize_burst_frames_like_sync() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -406,6 +409,7 @@ fn main_screen_sync_end_bumps_immediately() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -466,6 +470,7 @@ fn main_screen_self_contained_sync_waits_for_settle() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -527,6 +532,7 @@ fn main_screen_sync_draw_bumps_immediately() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -589,6 +595,7 @@ fn alt_screen_self_contained_sync_bumps_immediately() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -655,6 +662,7 @@ fn alt_screen_split_sync_pair_coalesces_into_one_bump() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -729,6 +737,7 @@ fn osc_title_does_not_bump_layout() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -792,6 +801,7 @@ fn alt_screen_sync_gate_persists_across_idle_polls() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -868,6 +878,7 @@ fn post_tui_holds_until_line_growth() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -936,6 +947,7 @@ fn main_screen_sync_erase_does_not_bump_on_settle() {
         last_data: std::time::Instant::now() - std::time::Duration::from_millis(100),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
@@ -1033,6 +1045,7 @@ fn main_screen_interactive_burst_coalesces_on_the_settle() {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {

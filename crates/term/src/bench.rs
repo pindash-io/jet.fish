@@ -23,6 +23,7 @@ pub fn bench_term() -> (CellTerm, std::sync::mpsc::Sender<Vec<u8>>) {
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt::new(Font { size: 14.0, scale_factor: 2.0, ..Default::default() }),
     };
     (CellTerm(term), tx)

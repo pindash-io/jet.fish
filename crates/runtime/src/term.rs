@@ -21,7 +21,7 @@ use vtty::{
     encode_key,
 };
 
-use crate::{WakeSlot, write_fd_all};
+use crate::{PtyResume, WakeSlot, write_fd_all};
 
 /// The engine extension slot.
 pub trait TermExt {}
@@ -78,6 +78,8 @@ pub struct Term<SCREEN: TermInput, E: TermExt = ()> {
     pub wake: WakeSlot,
     /// The exited flag, set when the PTY reader sees EOF, the shell exited.
     pub exited: Arc<AtomicBool>,
+    /// The backpressure resume handle, re-arms the reader after `pty_rx` drains.
+    pub pty_resume: PtyResume,
     /// The screen-specific engine state.
     pub ext: E,
 }
@@ -103,7 +105,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         let (pty, child) = crate::pty::spawn_shell(config)?;
         let wake: WakeSlot = Arc::new(Mutex::new(None));
         let id = crate::utils::next_engine_id();
-        let (rx, exited) = crate::register(&pty, wake.clone(), Some(id))?;
+        let (rx, exited, resume) = crate::register(&pty, wake.clone(), Some(id))?;
         let now = Instant::now();
         Ok(Self {
             id,
@@ -116,6 +118,7 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
             last_data: now.checked_sub(Duration::from_secs(1)).unwrap_or(now),
             wake,
             exited,
+            pty_resume: resume,
             ext,
         })
     }

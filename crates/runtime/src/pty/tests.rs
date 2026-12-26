@@ -339,7 +339,7 @@ fn spawn_restores_default_sigpipe_in_child() {
         command: Some(&cmd),
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
-    let (rx, exited) = crate::register(&master, wake, None).expect("register");
+    let (rx, exited, _resume) = crate::register(&master, wake, None).expect("register");
 
     let mut output = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(2);
@@ -387,7 +387,7 @@ fn register_flushes_final_bytes_before_setting_exited() {
         command: Some(&cmd),
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
-    let (rx, exited) = crate::register(&master, wake, None).expect("register");
+    let (rx, exited, _resume) = crate::register(&master, wake, None).expect("register");
 
     let deadline = Instant::now() + Duration::from_secs(2);
     while !exited.load(Ordering::Acquire) && Instant::now() < deadline {

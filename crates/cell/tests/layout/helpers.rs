@@ -187,6 +187,7 @@ pub(super) fn test_term(
         last_data: std::time::Instant::now(),
         wake: Arc::new(Mutex::new(None)),
         exited: Arc::new(AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt {
             shaping: test_shaping(),
             scrollback: ScrollbackState {
