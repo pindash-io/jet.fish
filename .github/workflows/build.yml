@@ -350,13 +350,19 @@ jobs:
         uses: vmactions/netbsd-vm@v1
         with:
           prepare: |
+            set -eu
             REL="$(uname -r | cut -d_ -f1)"
             ARCH="$(uname -m)"
             BASE="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-${REL}/${ARCH}/binary/sets"
             for s in xbase xcomp xetc; do
-              ftp -o "/tmp/${s}.tgz" "${BASE}/${s}.tgz"
-              tar -xzpf "/tmp/${s}.tgz" -C /
-              rm -f "/tmp/${s}.tgz"
+              if ftp -o "/tmp/${s}.tar.xz" "${BASE}/${s}.tar.xz"; then
+                tar -xJpf "/tmp/${s}.tar.xz" -C /
+                rm -f "/tmp/${s}.tar.xz"
+              else
+                ftp -o "/tmp/${s}.tgz" "${BASE}/${s}.tgz"
+                tar -xzpf "/tmp/${s}.tgz" -C /
+                rm -f "/tmp/${s}.tgz"
+              fi
             done
             export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/${REL}/All"
             /usr/sbin/pkg_add curl fontconfig libxkbcommon pkgconf
