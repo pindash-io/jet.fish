@@ -13,11 +13,18 @@ use compact_str::CompactString;
 use rustix::fs::{Mode, OFlags, fcntl_getfl, fcntl_setfl, open};
 use rustix::io::{FdFlags, fcntl_setfd};
 use rustix::process::setsid;
-use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
+#[cfg(not(target_os = "netbsd"))]
+use rustix::pty::ptsname;
+use rustix::pty::{OpenptFlags, grantpt, openpt, unlockpt};
 use rustix::termios::{
     ControlModes, InputModes, LocalModes, OptionalActions, OutputModes, SpecialCodeIndex, Termios,
     Winsize, tcgetattr, tcsetattr, tcsetwinsize,
 };
+
+#[cfg(target_os = "netbsd")]
+mod netbsd;
+#[cfg(target_os = "netbsd")]
+use netbsd::ptsname;
 
 /// The spawn configuration a child needs beyond the command itself.
 #[derive(Clone, Copy, Debug)]
