@@ -54,8 +54,11 @@ jobs:
     if: ${{ !cancelled() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') }}
     runs-on: ubuntu-latest
     outputs:
+      run_build: ${{ steps.plan.outputs.run_build }}
       build_matrix: ${{ steps.plan.outputs.build_matrix }}
+      run_pacman: ${{ steps.plan.outputs.run_pacman }}
       pacman_matrix: ${{ steps.plan.outputs.pacman_matrix }}
+      run_rpm: ${{ steps.plan.outputs.run_rpm }}
       rpm_matrix: ${{ steps.plan.outputs.rpm_matrix }}
       run_freebsd: ${{ steps.plan.outputs.run_freebsd }}
       run_netbsd: ${{ steps.plan.outputs.run_netbsd }}
@@ -101,6 +104,24 @@ jobs:
           EOF
           )
 
+          RUN_BUILD=true
+          if [ "$BUILD_MATRIX" = "[]" ]; then
+            RUN_BUILD=false
+            BUILD_MATRIX='[{"target":"skip","os":"ubuntu-latest"}]'
+          fi
+
+          RUN_PACMAN=true
+          if [ "$PACMAN_MATRIX" = "[]" ]; then
+            RUN_PACMAN=false
+            PACMAN_MATRIX='[{"target":"skip","os":"ubuntu-latest","image":"archlinux:latest"}]'
+          fi
+
+          RUN_RPM=true
+          if [ "$RPM_MATRIX" = "[]" ]; then
+            RUN_RPM=false
+            RPM_MATRIX='[{"target":"skip","os":"ubuntu-latest","rpm_arch":"x86_64"}]'
+          fi
+
           RUN_FREEBSD=false
           if [ "$TARGET" = "all" ] || [ "$TARGET" = "freebsd-x86_64" ]; then
             RUN_FREEBSD=true
@@ -111,14 +132,12 @@ jobs:
             RUN_NETBSD=true
           fi
 
-          if [ "$BUILD_MATRIX" = "[]" ] && [ "$PACMAN_MATRIX" = "[]" ] && [ "$RPM_MATRIX" = "[]" ] && [ "$RUN_FREEBSD" = "false" ] && [ "$RUN_NETBSD" = "false" ]; then
-            echo "::error::Unknown target: $TARGET"
-            exit 1
-          fi
-
           {
+            echo "run_build=$RUN_BUILD"
             echo "build_matrix=$BUILD_MATRIX"
+            echo "run_pacman=$RUN_PACMAN"
             echo "pacman_matrix=$PACMAN_MATRIX"
+            echo "run_rpm=$RUN_RPM"
             echo "rpm_matrix=$RPM_MATRIX"
             echo "run_freebsd=$RUN_FREEBSD"
             echo "run_netbsd=$RUN_NETBSD"
@@ -127,7 +146,7 @@ jobs:
   build:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.build_matrix != '[]' }}
+    if: ${{ needs.prepare.outputs.run_build == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -192,7 +211,7 @@ jobs:
   build-pacman:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.pacman_matrix != '[]' }}
+    if: ${{ needs.prepare.outputs.run_pacman == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -246,7 +265,7 @@ jobs:
   rpm:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.rpm_matrix != '[]' }}
+    if: ${{ needs.prepare.outputs.run_rpm == 'true' }}
     strategy:
       fail-fast: false
       matrix:
