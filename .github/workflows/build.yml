@@ -164,7 +164,12 @@ jobs:
       - name: Install build tools
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
-          pacman -Syu --noconfirm --disable-sandbox base-devel rust git curl jq fontconfig tar gzip desktop-file-utils
+          pacman -Syu --noconfirm --disable-sandbox base-devel git curl jq fontconfig tar gzip desktop-file-utils
+
+      - uses: dtolnay/rust-toolchain@master
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
+        with:
+          toolchain: "1.101.0"
 
       - name: Install just and cargo-packager
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
@@ -193,7 +198,7 @@ jobs:
 
           useradd -m builder
           chown -R builder:builder "${PKG_DIR}"
-          runuser -u builder -- bash -c "cd '${PKG_DIR}' && makepkg -f --noconfirm"
+          runuser -u builder -- bash -c "cd '${PKG_DIR}' && makepkg -fd --noconfirm"
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
