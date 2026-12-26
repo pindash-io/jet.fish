@@ -52,7 +52,7 @@ await init();
 
   var help = () => {
     var row = (key, description) => "  " + amber + BOLD + key.padEnd(11) + RESET + muted + description + RESET;
-    feed(row("stack", "pipeline tree (Protocol I/O -> Layout & Grid -> Rasterization)") + "\n");
+    feed(row("stack", "pipeline tree (Event, PTY & Window -> Protocol I/O -> Layout & Grid -> Rasterization)") + "\n");
     feed(row("features", "what works today") + "\n");
     feed(row("theme", "preview CIELAB-derived xterm-256 cube") + "\n");
     feed(row("clear", "reset console") + "\n");
@@ -68,7 +68,7 @@ await init();
     feed(cyan + "jet.fish" + RESET + "\n");
     items.forEach((item, index) => {
       var last = index === items.length - 1;
-      feed(muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(19) + RESET + cyan + item[1] + RESET + "\n");
+      feed(muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(20) + RESET + cyan + item[1] + RESET + "\n");
       feed(muted + (last ? "   └─ " : "│  └─ ") + RESET + muted + item[2] + RESET + "\n");
     });
   };
