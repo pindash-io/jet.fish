@@ -18,12 +18,12 @@ resources = ["LICENSE-APACHE", "LICENSE-MIT"]
 
 [macos]
 minimumSystemVersion = "13.0"
-infoPlistPath = "assets/Info.plist"
+infoPlistPath = "packaging/Info.plist"
 
 [deb]
 depends = ["libc6", "libxkbcommon0", "libwayland-client0", "libvulkan1"]
 section = "utils"
-desktopTemplate = "assets/jetfish.desktop.hbs"
+desktopTemplate = "packaging/jetfish.desktop.hbs"
 
 [pacman]
 depends = ["libxkbcommon", "wayland", "vulkan-icd-loader"]

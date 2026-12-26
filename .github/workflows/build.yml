@@ -148,48 +148,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x86_64-pacman
-            os: ubuntu-latest
-            image: archlinux:latest
-          - target: linux-aarch64-pacman
-            os: ubuntu-24.04-arm
-            image: menci/archlinuxarm:latest
+        include: ${{ fromJSON(github.event.inputs.target == 'linux-x86_64-pacman' && '[{"target":"linux-x86_64-pacman","os":"ubuntu-latest","image":"archlinux:latest"}]' || github.event.inputs.target == 'linux-aarch64-pacman' && '[{"target":"linux-aarch64-pacman","os":"ubuntu-24.04-arm","image":"menci/archlinuxarm:latest"}]' || '[{"target":"linux-x86_64-pacman","os":"ubuntu-latest","image":"archlinux:latest"},{"target":"linux-aarch64-pacman","os":"ubuntu-24.04-arm","image":"menci/archlinuxarm:latest"}]') }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
 
       - name: Install build tools
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           pacman -Syu --noconfirm --disable-sandbox base-devel git curl jq fontconfig tar gzip desktop-file-utils
 
       - uses: dtolnay/rust-toolchain@master
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           toolchain: "1.101.0"
 
       - name: Install just and cargo-packager
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         uses: taiki-e/install-action@v2
         with:
           tool: just,cargo-packager
 
       - name: Package
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: just pack pacman
 
       - name: Validate generated .desktop entry
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           tar -xOf target/release/bundle/*.tar.gz --wildcards '*.desktop' > /tmp/jetfish.desktop
           desktop-file-validate /tmp/jetfish.desktop
 
       - name: Build package with makepkg
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           PKGBUILD_PATH="$(find target/release/bundle -maxdepth 2 -name PKGBUILD | head -n1)"
@@ -201,10 +188,11 @@ jobs:
           runuser -u builder -- bash -c "cd '${PKG_DIR}' && PKGEXT='.pkg.tar.zst' makepkg -fd --noconfirm"
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
-          path: target/release/bundle/**/*.pkg.tar.zst
+          path: |
+            target/release/bundle/*.pkg.tar.zst
+            target/release/bundle/**/*.pkg.tar.zst
           if-no-files-found: error
 
   freebsd:
@@ -305,31 +293,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x86_64-rpm
-            os: ubuntu-latest
-            rpm_arch: x86_64
-          - target: linux-aarch64-rpm
-            os: ubuntu-24.04-arm
-            rpm_arch: aarch64
+        include: ${{ fromJSON(github.event.inputs.target == 'linux-x86_64-rpm' && '[{"target":"linux-x86_64-rpm","os":"ubuntu-latest","rpm_arch":"x86_64"}]' || github.event.inputs.target == 'linux-aarch64-rpm' && '[{"target":"linux-aarch64-rpm","os":"ubuntu-24.04-arm","rpm_arch":"aarch64"}]' || '[{"target":"linux-x86_64-rpm","os":"ubuntu-latest","rpm_arch":"x86_64"},{"target":"linux-aarch64-rpm","os":"ubuntu-24.04-arm","rpm_arch":"aarch64"}]') }}
     runs-on: ${{ matrix.os }}
     container: fedora:latest
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
 
       - uses: dtolnay/rust-toolchain@master
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           toolchain: "1.101.0"
 
       - name: Install build tools
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           dnf install -y rpm-build gcc fontconfig-devel libxkbcommon-devel wayland-devel vulkan-loader-devel desktop-file-utils
 
       - name: Build binary and .rpm
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         env:
           RPM_ARCH: ${{ matrix.rpm_arch }}
         run: |
@@ -341,34 +319,14 @@ jobs:
           mkdir -p "${TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
           cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "${TOP}/SOURCES/"
 
-          cat > "${TOP}/SPECS/jetfish.spec" <<EOF
-          Name:           jetfish
-          Version:        ${VER}
-          Release:        1%{?dist}
-          Summary:        GPU-accelerated terminal emulator in Rust and wgpu
-          License:        Apache-2.0 OR MIT
-          URL:            https://jet.fish
-          Requires:       fontconfig libxkbcommon wayland-client vulkan-loader
-
-          %description
-          The terminal for the long way home.
-
-          %install
-          install -Dm755 %{_sourcedir}/jetfish %{buildroot}%{_bindir}/jetfish
-          install -Dm644 %{_sourcedir}/LICENSE-APACHE %{buildroot}%{_licensedir}/%{name}/LICENSE-APACHE
-          install -Dm644 %{_sourcedir}/LICENSE-MIT %{buildroot}%{_licensedir}/%{name}/LICENSE-MIT
-
-          %files
-          %license LICENSE-APACHE LICENSE-MIT
-          %{_bindir}/jetfish
-          EOF
-
-          rpmbuild --define "_topdir ${TOP}" -bb "${TOP}/SPECS/jetfish.spec"
+          rpmbuild \
+            --define "_topdir ${TOP}" \
+            --define "version ${VER}" \
+            -bb packaging/rpm/jetfish.spec
           mkdir -p dist
           cp "${TOP}/RPMS/${RPM_ARCH}"/*.rpm dist/
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
           path: dist/*.rpm
@@ -428,18 +386,26 @@ jobs:
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
-      - name: Sign SHA256SUMS.txt with minisign
+      - name: Sign release artifacts with minisign
         env:
           MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y minisign
           KEY_FILE="${RUNNER_TEMP}/minisign.key"
+          PASS_FILE="${RUNNER_TEMP}/minisign.password"
+          trap 'rm -f "${KEY_FILE}" "${PASS_FILE}"' EXIT
           printf '%s\n' "${MINISIGN_KEY}" > "${KEY_FILE}"
-          chmod 600 "${KEY_FILE}"
-          minisign -S -W -s "${KEY_FILE}" -m dist/SHA256SUMS.txt -t "jet.fish ${GITHUB_REF_NAME}"
-          rm -f "${KEY_FILE}"
+          printf '%s\n' "${MINISIGN_PASSWORD}" > "${PASS_FILE}"
+          chmod 600 "${KEY_FILE}" "${PASS_FILE}"
+          for f in dist/*; do
+            case "${f}" in
+              *.minisig|*/SHA256SUMS.txt) continue ;;
+            esac
+            minisign -S -s "${KEY_FILE}" -m "${f}" -t "jet.fish ${GITHUB_REF_NAME}" < "${PASS_FILE}"
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
