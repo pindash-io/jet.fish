@@ -27,6 +27,8 @@
 - [Skrifa](https://crates.io/crates/skrifa) reads font metrics, bitmap tables, and variation axes.
 - [Vello CPU](https://crates.io/crates/vello_cpu) rasterizes glyphs into Glifo atlas pages.
 - [vtty](https://crates.io/crates/vtty) parses the byte stream and encodes keys, mouse reports, and paste.
+- [wgpu](https://crates.io/crates/wgpu) composites cells and glyph atlas pages on the GPU.
+- [winit](https://crates.io/crates/winit) manages native windows, input, and events across macOS, Wayland, and X11.
 
 ## Features
 
