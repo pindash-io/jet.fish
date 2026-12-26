@@ -46,6 +46,8 @@ replay *args:
 bench *args:
     cargo bench -p jetfish_cell -p jetfish_protocol {{args}}
 
+version := `cargo pkgid -p jetfish | cut -d@ -f2`
+
 # Package (format: app, appimage, deb, pacman)
 pack format='app' *args:
-    cargo packager --release -f {{format}} {{args}}
+    cargo packager --release -f {{format}} -c '{"version":"{{version}}"}' {{args}}
