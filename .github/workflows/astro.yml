@@ -5,6 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "website/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/astro.yml"
   workflow_dispatch:
 
@@ -48,6 +50,14 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: just,wasm-pack@0.15.1
+
+      - name: restore cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: pages-wasm
+          workspaces: |
+            .
+            website/term
 
       - name: Build
         run: just ci "${{ steps.pages.outputs.origin }}" "/"

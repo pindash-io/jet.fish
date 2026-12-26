@@ -2,6 +2,7 @@
 
 productName = "Jetfish"
 name = "jetfish"
+version = "0.1.0"
 identifier = "fish.jet"
 description = "A GPU-accelerated terminal emulator."
 longDescription = "The terminal for the long way home."
