@@ -143,6 +143,17 @@ jobs:
             echo "run_netbsd=$RUN_NETBSD"
           } | tee -a "$GITHUB_OUTPUT"
 
+  debug-prepare:
+    needs: prepare
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump needs context
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON"
+
   build:
     name: ${{ matrix.target }}
     needs: prepare
