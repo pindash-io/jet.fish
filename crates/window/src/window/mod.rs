@@ -13,6 +13,7 @@ use jetfish_gpu::pipeline::{GpuContext, GpuSetup, SharedPipeline, create_msaa_te
 use jetfish_gpu::{GpuState, SharedAtlas, SharedGpu};
 use jetfish_protocol::Result;
 use muda::dpi::PhysicalSize;
+use raw_window_handle::HasDisplayHandle;
 use snafu::{OptionExt, ResultExt};
 use winit::window::{
     ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData,
@@ -92,7 +93,8 @@ impl Window {
         class: Option<&str>,
         activation_token: Option<CompactString>,
     ) -> Result<Self> {
-        let attrs = window_attrs(&surface, title, class, activation_token.as_deref());
+        let attrs =
+            window_attrs(el.rwh_06_handle(), &surface, title, class, activation_token.as_deref());
         let w = Arc::<dyn winit::window::Window>::from(
             el.create_window(attrs)
                 .whatever_context::<_, jetfish_protocol::Error>("failed to create window")?,
@@ -166,12 +168,14 @@ impl Window {
 /// Builds the winit attributes, applying the title, class, activation token,
 /// and the surface's padded preferred size.
 fn window_attrs(
+    display: &dyn HasDisplayHandle,
     surface: &TerminalSurface,
     title: Option<&str>,
     class: Option<&str>,
     activation_token: Option<&str>,
 ) -> winit::window::WindowAttributes {
     let mut attrs = crate::platform::window_attributes(
+        display,
         winit::window::WindowAttributes::default().with_title(title.unwrap_or("Jetfish")),
         class,
         activation_token,
