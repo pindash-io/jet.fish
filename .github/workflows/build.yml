@@ -1,4 +1,5 @@
 name: Build
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Build ({0})', github.event.inputs.target) || format('Release {0}', github.ref_name) }}
 
 on:
   push:
@@ -22,7 +23,6 @@ on:
           - linux-x86_64-rpm
           - linux-aarch64-rpm
           - freebsd-x86_64
-          - openbsd-x86_64
           - netbsd-x86_64
         default: all
 
@@ -49,67 +49,128 @@ jobs:
           echo "Tag: ${TAG_VER}, Cargo.toml: ${CARGO_VER}"
           test "${TAG_VER}" = "${CARGO_VER}"
 
-  build:
+  prepare:
     needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || (!endsWith(github.event.inputs.target, '-pacman') && !endsWith(github.event.inputs.target, '-rpm') && !contains(github.event.inputs.target, 'bsd')))
+    if: ${{ !cancelled() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    outputs:
+      run_build: ${{ steps.plan.outputs.run_build }}
+      build_matrix: ${{ steps.plan.outputs.build_matrix }}
+      run_pacman: ${{ steps.plan.outputs.run_pacman }}
+      pacman_matrix: ${{ steps.plan.outputs.pacman_matrix }}
+      run_rpm: ${{ steps.plan.outputs.run_rpm }}
+      rpm_matrix: ${{ steps.plan.outputs.rpm_matrix }}
+      run_freebsd: ${{ steps.plan.outputs.run_freebsd }}
+      run_netbsd: ${{ steps.plan.outputs.run_netbsd }}
+    steps:
+      - name: Resolve build targets
+        id: plan
+        env:
+          TARGET: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.target || 'all') || 'all' }}
+        run: |
+          set -euo pipefail
+
+          filter_matrix() {
+            jq -c --arg target "$TARGET" '
+              if $target == "all" then . else map(select(.target == $target)) end
+            '
+          }
+
+          BUILD_MATRIX=$(filter_matrix <<'EOF'
+          [
+            { "target": "macos-arm64-app", "os": "macos-latest", "arch": "arm64", "rust_target": "aarch64-apple-darwin", "recipe": "pack app" },
+            { "target": "macos-x86_64-app", "os": "macos-latest", "arch": "x86_64", "rust_target": "x86_64-apple-darwin", "recipe": "pack app" },
+            { "target": "linux-x86_64-appimage", "os": "ubuntu-latest", "arch": "x86_64", "recipe": "pack appimage" },
+            { "target": "linux-aarch64-appimage", "os": "ubuntu-24.04-arm", "arch": "aarch64", "recipe": "pack appimage" },
+            { "target": "linux-x86_64-deb", "os": "ubuntu-latest", "arch": "x86_64", "recipe": "pack deb" },
+            { "target": "linux-aarch64-deb", "os": "ubuntu-24.04-arm", "arch": "aarch64", "recipe": "pack deb" }
+          ]
+          EOF
+          )
+
+          PACMAN_MATRIX=$(filter_matrix <<'EOF'
+          [
+            { "target": "linux-x86_64-pacman", "os": "ubuntu-latest", "image": "archlinux:latest" },
+            { "target": "linux-aarch64-pacman", "os": "ubuntu-24.04-arm", "image": "menci/archlinuxarm:latest" }
+          ]
+          EOF
+          )
+
+          RPM_MATRIX=$(filter_matrix <<'EOF'
+          [
+            { "target": "linux-x86_64-rpm", "os": "ubuntu-latest", "rpm_arch": "x86_64" },
+            { "target": "linux-aarch64-rpm", "os": "ubuntu-24.04-arm", "rpm_arch": "aarch64" }
+          ]
+          EOF
+          )
+
+          RUN_BUILD=$([ "$BUILD_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_PACMAN=$([ "$PACMAN_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_RPM=$([ "$RPM_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_FREEBSD=$([[ "$TARGET" == "all" || "$TARGET" == "freebsd-x86_64" ]] && echo true || echo false)
+          RUN_NETBSD=$([[ "$TARGET" == "all" || "$TARGET" == "netbsd-x86_64" ]] && echo true || echo false)
+
+          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_FREEBSD && ! $RUN_NETBSD; then
+            echo "::error::Unknown target: $TARGET"
+            exit 1
+          fi
+
+          {
+            echo "run_build=$RUN_BUILD"
+            echo "build_matrix=$BUILD_MATRIX"
+            echo "run_pacman=$RUN_PACMAN"
+            echo "pacman_matrix=$PACMAN_MATRIX"
+            echo "run_rpm=$RUN_RPM"
+            echo "rpm_matrix=$RPM_MATRIX"
+            echo "run_freebsd=$RUN_FREEBSD"
+            echo "run_netbsd=$RUN_NETBSD"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  debug-prepare:
+    needs: prepare
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump needs context
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS_JSON"
+
+  build:
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_build == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: macos-arm64-app
-            os: macos-latest
-            arch: arm64
-            rust_target: aarch64-apple-darwin
-            recipe: pack app
-          - target: macos-x86_64-app
-            os: macos-latest
-            arch: x86_64
-            rust_target: x86_64-apple-darwin
-            recipe: pack app
-          - target: linux-x86_64-appimage
-            os: ubuntu-latest
-            arch: x86_64
-            recipe: pack appimage
-          - target: linux-aarch64-appimage
-            os: ubuntu-24.04-arm
-            arch: aarch64
-            recipe: pack appimage
-          - target: linux-x86_64-deb
-            os: ubuntu-latest
-            arch: x86_64
-            recipe: pack deb
-          - target: linux-aarch64-deb
-            os: ubuntu-24.04-arm
-            arch: aarch64
-            recipe: pack deb
+        include: ${{ fromJSON(needs.prepare.outputs.build_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
 
-      - uses: dtolnay/rust-toolchain@stable
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.101.0"
 
       - uses: taiki-e/install-action@v2
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           tool: just,cargo-packager
 
       - name: Install fontconfig-dev
-        if: runner.os == 'Linux' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev
 
       - name: Build macOS target binary
-        if: runner.os == 'macOS' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'macOS'
         run: |
           set -euo pipefail
           rustup target add "${{ matrix.rust_target }}"
           cargo build --release --locked --target "${{ matrix.rust_target }}"
 
       - name: Package
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           if [ "${{ matrix.recipe }}" = "pack appimage" ]; then
@@ -122,7 +183,7 @@ jobs:
           fi
 
       - name: Replace binary, ad-hoc sign, and archive (macOS)
-        if: runner.os == 'macOS' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'macOS'
         run: |
           set -euo pipefail
           APP="target/release/bundle/Jetfish.app"
@@ -134,7 +195,6 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "${APP}" "target/release/bundle/Jetfish-${{ matrix.arch }}.app.zip"
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
           path: |
@@ -143,53 +203,41 @@ jobs:
           if-no-files-found: error
 
   build-pacman:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || endsWith(github.event.inputs.target, '-pacman'))
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_pacman == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x86_64-pacman
-            os: ubuntu-latest
-            image: archlinux:latest
-          - target: linux-aarch64-pacman
-            os: ubuntu-24.04-arm
-            image: menci/archlinuxarm:latest
+        include: ${{ fromJSON(needs.prepare.outputs.pacman_matrix) }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
 
       - name: Install build tools
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           pacman -Syu --noconfirm --disable-sandbox base-devel git curl jq fontconfig tar gzip desktop-file-utils
 
       - uses: dtolnay/rust-toolchain@master
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           toolchain: "1.101.0"
 
       - name: Install just and cargo-packager
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         uses: taiki-e/install-action@v2
         with:
           tool: just,cargo-packager
 
       - name: Package
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: just pack pacman
 
       - name: Validate generated .desktop entry
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           tar -xOf target/release/bundle/*.tar.gz --wildcards '*.desktop' > /tmp/jetfish.desktop
           desktop-file-validate /tmp/jetfish.desktop
 
       - name: Build package with makepkg
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           PKGBUILD_PATH="$(find target/release/bundle -maxdepth 2 -name PKGBUILD | head -n1)"
@@ -201,15 +249,63 @@ jobs:
           runuser -u builder -- bash -c "cd '${PKG_DIR}' && PKGEXT='.pkg.tar.zst' makepkg -fd --noconfirm"
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
-          path: target/release/bundle/**/*.pkg.tar.zst
+          path: |
+            target/release/bundle/*.pkg.tar.zst
+            target/release/bundle/**/*.pkg.tar.zst
+          if-no-files-found: error
+
+  rpm:
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_rpm == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.rpm_matrix) }}
+    runs-on: ${{ matrix.os }}
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.101.0"
+
+      - name: Install build tools
+        run: |
+          dnf install -y rpm-build gcc fontconfig-devel libxkbcommon-devel wayland-devel vulkan-loader-devel desktop-file-utils
+
+      - name: Build binary and .rpm
+        env:
+          RPM_ARCH: ${{ matrix.rpm_arch }}
+        run: |
+          set -euo pipefail
+          VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
+          cargo build --release --locked -p jetfish
+
+          TOP="${RUNNER_TEMP}/rpmbuild"
+          mkdir -p "${TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "${TOP}/SOURCES/"
+
+          rpmbuild \
+            --define "_topdir ${TOP}" \
+            --define "version ${VER}" \
+            -bb packaging/rpm/jetfish.spec
+          mkdir -p dist
+          cp "${TOP}/RPMS/${RPM_ARCH}"/*.rpm dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetfish-${{ matrix.target }}
+          path: dist/*.rpm
           if-no-files-found: error
 
   freebsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'freebsd-x86_64')
+    name: "freebsd-x86_64"
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_freebsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -243,52 +339,44 @@ jobs:
           path: dist/*.pkg
           if-no-files-found: error
 
-  openbsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'openbsd-x86_64')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build OpenBSD archive
-        uses: vmactions/openbsd-vm@v1
-        with:
-          prepare: pkg_add rustup-init fontconfig libxkbcommon vulkan-loader pkgconf
-          run: |
-            set -eu
-            rustup-init -y --default-toolchain 1.101.0 --profile minimal
-            . "$HOME/.cargo/env"
-            rustc --version
-            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-            cargo build --release --locked -p jetfish
-            rm -rf stage dist
-            PKG="jetfish-${VER}-openbsd-x86_64"
-            mkdir -p "stage/${PKG}" dist
-            cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
-            tar -czf "dist/${PKG}.tar.gz" -C stage "${PKG}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jetfish-openbsd-x86_64
-          path: dist/*.tar.gz
-          if-no-files-found: error
-
   netbsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'netbsd-x86_64')
+    name: "netbsd-x86_64"
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_netbsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build NetBSD archive
         uses: vmactions/netbsd-vm@v1
         with:
-          prepare: pkgin -y install rustup-init fontconfig libxkbcommon pkgconf
+          prepare: |
+            set -eu
+            REL="$(uname -r | cut -d_ -f1)"
+            ARCH="$(uname -m)"
+            BASE="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-${REL}/${ARCH}/binary/sets"
+            for s in xbase xcomp xetc; do
+              if ftp -o "/tmp/${s}.tar.xz" "${BASE}/${s}.tar.xz"; then
+                tar -xJpf "/tmp/${s}.tar.xz" -C /
+                rm -f "/tmp/${s}.tar.xz"
+              else
+                ftp -o "/tmp/${s}.tgz" "${BASE}/${s}.tgz"
+                tar -xzpf "/tmp/${s}.tgz" -C /
+                rm -f "/tmp/${s}.tgz"
+              fi
+            done
+            export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/${REL}/All"
+            /usr/sbin/pkg_add curl fontconfig libxkbcommon pkgconf
           run: |
             set -eu
-            rustup-init -y --default-toolchain 1.101.0 --profile minimal
-            . "$HOME/.cargo/env"
+            export PATH="/usr/pkg/bin:/usr/local/bin:${PATH}"
+            export PKG_CONFIG_PATH="/usr/X11R7/lib/pkgconfig:/usr/pkg/lib/pkgconfig"
+            curl -fsSL https://static.rust-lang.org/dist/rust-1.101.0-x86_64-unknown-netbsd.tar.xz -o rust.tar.xz
+            tar -xJf rust.tar.xz
+            ./rust-1.101.0-x86_64-unknown-netbsd/install.sh --prefix=/usr/local
             rustc --version
             VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
             cargo build --release --locked -p jetfish
-            rm -rf stage dist
+            rm -rf stage dist rust.tar.xz rust-1.101.0-x86_64-unknown-netbsd
             PKG="jetfish-${VER}-netbsd-x86_64"
             mkdir -p "stage/${PKG}" dist
             cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
@@ -299,83 +387,8 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
-  rpm:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || endsWith(github.event.inputs.target, '-rpm'))
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux-x86_64-rpm
-            os: ubuntu-latest
-            rpm_arch: x86_64
-          - target: linux-aarch64-rpm
-            os: ubuntu-24.04-arm
-            rpm_arch: aarch64
-    runs-on: ${{ matrix.os }}
-    container: fedora:latest
-    steps:
-      - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
-
-      - uses: dtolnay/rust-toolchain@master
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
-        with:
-          toolchain: "1.101.0"
-
-      - name: Install build tools
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
-        run: |
-          dnf install -y rpm-build gcc fontconfig-devel libxkbcommon-devel wayland-devel vulkan-loader-devel desktop-file-utils
-
-      - name: Build binary and .rpm
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
-        env:
-          RPM_ARCH: ${{ matrix.rpm_arch }}
-        run: |
-          set -euo pipefail
-          VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-          cargo build --release --locked -p jetfish
-
-          TOP="${RUNNER_TEMP}/rpmbuild"
-          mkdir -p "${TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-          cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "${TOP}/SOURCES/"
-
-          cat > "${TOP}/SPECS/jetfish.spec" <<EOF
-          Name:           jetfish
-          Version:        ${VER}
-          Release:        1%{?dist}
-          Summary:        GPU-accelerated terminal emulator in Rust and wgpu
-          License:        Apache-2.0 OR MIT
-          URL:            https://jet.fish
-          Requires:       fontconfig libxkbcommon wayland-client vulkan-loader
-
-          %description
-          The terminal for the long way home.
-
-          %install
-          install -Dm755 %{_sourcedir}/jetfish %{buildroot}%{_bindir}/jetfish
-          install -Dm644 %{_sourcedir}/LICENSE-APACHE %{buildroot}%{_licensedir}/%{name}/LICENSE-APACHE
-          install -Dm644 %{_sourcedir}/LICENSE-MIT %{buildroot}%{_licensedir}/%{name}/LICENSE-MIT
-
-          %files
-          %license LICENSE-APACHE LICENSE-MIT
-          %{_bindir}/jetfish
-          EOF
-
-          rpmbuild --define "_topdir ${TOP}" -bb "${TOP}/SPECS/jetfish.spec"
-          mkdir -p dist
-          cp "${TOP}/RPMS/${RPM_ARCH}"/*.rpm dist/
-
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
-        with:
-          name: jetfish-${{ matrix.target }}
-          path: dist/*.rpm
-          if-no-files-found: error
-
   publish:
-    needs: [build, build-pacman, rpm, freebsd, openbsd, netbsd]
+    needs: [build, build-pacman, rpm, freebsd, netbsd]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency:
@@ -428,18 +441,26 @@ jobs:
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
-      - name: Sign SHA256SUMS.txt with minisign
+      - name: Sign release artifacts with minisign
         env:
           MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y minisign
           KEY_FILE="${RUNNER_TEMP}/minisign.key"
+          PASS_FILE="${RUNNER_TEMP}/minisign.password"
+          trap 'rm -f "${KEY_FILE}" "${PASS_FILE}"' EXIT
           printf '%s\n' "${MINISIGN_KEY}" > "${KEY_FILE}"
-          chmod 600 "${KEY_FILE}"
-          minisign -S -W -s "${KEY_FILE}" -m dist/SHA256SUMS.txt -t "jet.fish ${GITHUB_REF_NAME}"
-          rm -f "${KEY_FILE}"
+          printf '%s\n' "${MINISIGN_PASSWORD}" > "${PASS_FILE}"
+          chmod 600 "${KEY_FILE}" "${PASS_FILE}"
+          for f in dist/*; do
+            case "${f}" in
+              *.minisig|*/SHA256SUMS.txt) continue ;;
+            esac
+            minisign -S -s "${KEY_FILE}" -m "${f}" -t "jet.fish ${GITHUB_REF_NAME}" < "${PASS_FILE}"
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3

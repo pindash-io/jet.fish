@@ -13,11 +13,18 @@ use compact_str::CompactString;
 use rustix::fs::{Mode, OFlags, fcntl_getfl, fcntl_setfl, open};
 use rustix::io::{FdFlags, fcntl_setfd};
 use rustix::process::setsid;
-use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
+#[cfg(not(target_os = "netbsd"))]
+use rustix::pty::ptsname;
+use rustix::pty::{OpenptFlags, grantpt, openpt, unlockpt};
 use rustix::termios::{
     ControlModes, InputModes, LocalModes, OptionalActions, OutputModes, SpecialCodeIndex, Termios,
     Winsize, tcgetattr, tcsetattr, tcsetwinsize,
 };
+
+#[cfg(target_os = "netbsd")]
+mod netbsd;
+#[cfg(target_os = "netbsd")]
+use netbsd::ptsname;
 
 /// The spawn configuration a child needs beyond the command itself.
 #[derive(Clone, Copy, Debug)]
@@ -69,11 +76,11 @@ fn apply_sane_termios(t: &mut Termios) {
 
 /// Returns the `IUTF8` input-mode bit, `0x4000`.
 const fn utf8_input_bit() -> Option<InputModes> {
-    Some(cfg_select! {
-        any(target_os = "linux", target_os = "macos") => InputModes::IUTF8,
-        target_os = "freebsd" => InputModes::from_bits_retain(0x0000_4000),
-        _ => return None,
-    })
+    cfg_select! {
+        any(target_os = "linux", target_os = "macos") => Some(InputModes::IUTF8),
+        target_os = "freebsd" => Some(InputModes::from_bits_retain(0x0000_4000)),
+        _ => None,
+    }
 }
 
 fn apply_utf8_input(t: &mut Termios) {
