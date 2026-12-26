@@ -7,6 +7,7 @@
 use std::time::Duration;
 
 use compact_str::CompactString;
+use raw_window_handle::HasDisplayHandle;
 use winit::keyboard::{KeyCode, ModifiersState};
 
 #[cfg(target_os = "macos")]
@@ -115,10 +116,15 @@ pub(crate) fn display_handle(
 }
 
 /// Returns the startup-notification token the launcher passed for the first
-/// window, Linux only.
+/// window, Linux and the BSDs.
 pub(crate) fn activation_token() -> Option<CompactString> {
     cfg_select! {
-        target_os = "linux" => std::env::var("XDG_ACTIVATION_TOKEN")
+        any(
+            target_os = "linux",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ) => std::env::var("XDG_ACTIVATION_TOKEN")
             .or_else(|_| std::env::var("DESKTOP_STARTUP_ID"))
             .ok()
             .map(CompactString::from),
@@ -127,6 +133,7 @@ pub(crate) fn activation_token() -> Option<CompactString> {
 }
 
 pub(crate) fn window_attributes(
+    display: &dyn HasDisplayHandle,
     mut attrs: winit::window::WindowAttributes,
     class: Option<&str>,
     activation_token: Option<&str>,
@@ -143,20 +150,40 @@ pub(crate) fn window_attributes(
                     .box_clone(),
             );
         }
-        target_os = "linux" => {
-            use winit::platform::wayland::WindowAttributesWayland;
+        any(
+            target_os = "linux",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ) => {
+            use raw_window_handle::RawDisplayHandle;
             use winit::window::ActivationToken;
-            let name = class.unwrap_or(env!("CARGO_PKG_NAME"));
-            let mut wayland = WindowAttributesWayland::default().with_name(name, name);
-            if let Some(token) = activation_token {
-                wayland =
-                    wayland.with_activation_token(ActivationToken::from_raw(token.to_owned()));
+            let name = class.unwrap_or("fish.jet.terminal");
+            match display.display_handle().map(|h| h.as_raw()) {
+                Ok(RawDisplayHandle::Wayland(_)) => {
+                    use winit::platform::wayland::WindowAttributesWayland;
+                    let mut wayland = WindowAttributesWayland::default().with_name(name, name);
+                    if let Some(token) = activation_token {
+                        wayland = wayland
+                            .with_activation_token(ActivationToken::from_raw(token.to_owned()));
+                    }
+                    attrs = attrs.with_platform_attributes(Box::new(wayland));
+                }
+                Ok(RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)) => {
+                    use winit::platform::x11::WindowAttributesX11;
+                    let mut x11 = WindowAttributesX11::default().with_name(name, name);
+                    if let Some(token) = activation_token {
+                        x11 =
+                            x11.with_activation_token(ActivationToken::from_raw(token.to_owned()));
+                    }
+                    attrs = attrs.with_platform_attributes(Box::new(x11));
+                }
+                _ => {}
             }
-            attrs = attrs.with_platform_attributes(Box::new(wayland));
         }
         _ => {}
     }
-    let _ = (class, activation_token);
+    let _ = (display, class, activation_token);
     attrs
 }
 

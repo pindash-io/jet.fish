@@ -164,7 +164,7 @@ jobs:
       - name: Install build tools
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
-          pacman -Syu --noconfirm --disable-sandbox base-devel rust git curl fontconfig tar gzip desktop-file-utils
+          pacman -Syu --noconfirm --disable-sandbox base-devel rust git curl jq fontconfig tar gzip desktop-file-utils
 
       - name: Install just and cargo-packager
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
@@ -180,7 +180,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
-          tar -xOf target/release/bundle/*.tar.gz --wildcards '*.desktop' | tee /dev/stderr | desktop-file-validate /dev/stdin
+          tar -xOf target/release/bundle/*.tar.gz --wildcards '*.desktop' > /tmp/jetfish.desktop
+          desktop-file-validate /tmp/jetfish.desktop
 
       - name: Build package with makepkg
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
@@ -223,8 +224,14 @@ jobs:
             cp target/release/jetfish stage/usr/local/bin/jetfish
             cp LICENSE-APACHE LICENSE-MIT stage/usr/local/share/licenses/jetfish/
             printf 'name: jetfish\nversion: "%s"\norigin: x11/jetfish\ncomment: GPU-accelerated terminal emulator in Rust and wgpu\ndesc: The terminal for the long way home.\nmaintainer: fundon@pindash.io\nwww: https://jet.fish\nprefix: /usr/local\n' "${VER}" > +MANIFEST
-            pkg create -M +MANIFEST -r stage -o dist
+            cat > pkg-plist <<EOF
+            bin/jetfish
+            share/licenses/jetfish/LICENSE-APACHE
+            share/licenses/jetfish/LICENSE-MIT
+            EOF
+            pkg create -M +MANIFEST -p pkg-plist -r stage -o dist
             mv dist/jetfish-*.pkg "dist/jetfish-${VER}-freebsd-x86_64.pkg"
+            pkg info -lF "dist/jetfish-${VER}-freebsd-x86_64.pkg" | grep -q '/usr/local/bin/jetfish'
       - uses: actions/upload-artifact@v4
         with:
           name: jetfish-freebsd-x86_64
