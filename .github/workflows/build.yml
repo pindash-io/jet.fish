@@ -1,4 +1,5 @@
 name: Build
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Build ({0})', github.event.inputs.target) || format('Release {0}', github.ref_name) }}
 
 on:
   push:
@@ -22,7 +23,6 @@ on:
           - linux-x86_64-rpm
           - linux-aarch64-rpm
           - freebsd-x86_64
-          - openbsd-x86_64
           - netbsd-x86_64
         default: all
 
@@ -49,67 +49,110 @@ jobs:
           echo "Tag: ${TAG_VER}, Cargo.toml: ${CARGO_VER}"
           test "${TAG_VER}" = "${CARGO_VER}"
 
-  build:
+  prepare:
     needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || (!endsWith(github.event.inputs.target, '-pacman') && !endsWith(github.event.inputs.target, '-rpm') && !contains(github.event.inputs.target, 'bsd')))
+    if: ${{ !cancelled() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    outputs:
+      build_matrix: ${{ steps.plan.outputs.build_matrix }}
+      pacman_matrix: ${{ steps.plan.outputs.pacman_matrix }}
+      rpm_matrix: ${{ steps.plan.outputs.rpm_matrix }}
+      run_freebsd: ${{ steps.plan.outputs.run_freebsd }}
+      run_netbsd: ${{ steps.plan.outputs.run_netbsd }}
+    steps:
+      - name: Resolve build targets
+        id: plan
+        env:
+          TARGET: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.target || 'all') || 'all' }}
+        run: |
+          set -euo pipefail
+
+          BUILD_MATRIX=$(jq -c --arg target "$TARGET" '
+            if $target == "all" then . else map(select(.target == $target)) end
+          ' <<'EOF'
+          [
+            { "target": "macos-arm64-app", "os": "macos-latest", "arch": "arm64", "rust_target": "aarch64-apple-darwin", "recipe": "pack app" },
+            { "target": "macos-x86_64-app", "os": "macos-latest", "arch": "x86_64", "rust_target": "x86_64-apple-darwin", "recipe": "pack app" },
+            { "target": "linux-x86_64-appimage", "os": "ubuntu-latest", "arch": "x86_64", "recipe": "pack appimage" },
+            { "target": "linux-aarch64-appimage", "os": "ubuntu-24.04-arm", "arch": "aarch64", "recipe": "pack appimage" },
+            { "target": "linux-x86_64-deb", "os": "ubuntu-latest", "arch": "x86_64", "recipe": "pack deb" },
+            { "target": "linux-aarch64-deb", "os": "ubuntu-24.04-arm", "arch": "aarch64", "recipe": "pack deb" }
+          ]
+          EOF
+          )
+
+          PACMAN_MATRIX=$(jq -c --arg target "$TARGET" '
+            if $target == "all" then . else map(select(.target == $target)) end
+          ' <<'EOF'
+          [
+            { "target": "linux-x86_64-pacman", "os": "ubuntu-latest", "image": "archlinux:latest" },
+            { "target": "linux-aarch64-pacman", "os": "ubuntu-24.04-arm", "image": "menci/archlinuxarm:latest" }
+          ]
+          EOF
+          )
+
+          RPM_MATRIX=$(jq -c --arg target "$TARGET" '
+            if $target == "all" then . else map(select(.target == $target)) end
+          ' <<'EOF'
+          [
+            { "target": "linux-x86_64-rpm", "os": "ubuntu-latest", "rpm_arch": "x86_64" },
+            { "target": "linux-aarch64-rpm", "os": "ubuntu-24.04-arm", "rpm_arch": "aarch64" }
+          ]
+          EOF
+          )
+
+          RUN_FREEBSD=false
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "freebsd-x86_64" ]; then
+            RUN_FREEBSD=true
+          fi
+
+          RUN_NETBSD=false
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "netbsd-x86_64" ]; then
+            RUN_NETBSD=true
+          fi
+
+          {
+            echo "build_matrix=$BUILD_MATRIX"
+            echo "pacman_matrix=$PACMAN_MATRIX"
+            echo "rpm_matrix=$RPM_MATRIX"
+            echo "run_freebsd=$RUN_FREEBSD"
+            echo "run_netbsd=$RUN_NETBSD"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.build_matrix != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: macos-arm64-app
-            os: macos-latest
-            arch: arm64
-            rust_target: aarch64-apple-darwin
-            recipe: pack app
-          - target: macos-x86_64-app
-            os: macos-latest
-            arch: x86_64
-            rust_target: x86_64-apple-darwin
-            recipe: pack app
-          - target: linux-x86_64-appimage
-            os: ubuntu-latest
-            arch: x86_64
-            recipe: pack appimage
-          - target: linux-aarch64-appimage
-            os: ubuntu-24.04-arm
-            arch: aarch64
-            recipe: pack appimage
-          - target: linux-x86_64-deb
-            os: ubuntu-latest
-            arch: x86_64
-            recipe: pack deb
-          - target: linux-aarch64-deb
-            os: ubuntu-24.04-arm
-            arch: aarch64
-            recipe: pack deb
+        include: ${{ fromJSON(needs.prepare.outputs.build_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
 
-      - uses: dtolnay/rust-toolchain@stable
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.101.0"
 
       - uses: taiki-e/install-action@v2
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           tool: just,cargo-packager
 
       - name: Install fontconfig-dev
-        if: runner.os == 'Linux' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev
 
       - name: Build macOS target binary
-        if: runner.os == 'macOS' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'macOS'
         run: |
           set -euo pipefail
           rustup target add "${{ matrix.rust_target }}"
           cargo build --release --locked --target "${{ matrix.rust_target }}"
 
       - name: Package
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         run: |
           set -euo pipefail
           if [ "${{ matrix.recipe }}" = "pack appimage" ]; then
@@ -122,7 +165,7 @@ jobs:
           fi
 
       - name: Replace binary, ad-hoc sign, and archive (macOS)
-        if: runner.os == 'macOS' && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target)
+        if: runner.os == 'macOS'
         run: |
           set -euo pipefail
           APP="target/release/bundle/Jetfish.app"
@@ -134,7 +177,6 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "${APP}" "target/release/bundle/Jetfish-${{ matrix.arch }}.app.zip"
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || matrix.target == github.event.inputs.target
         with:
           name: jetfish-${{ matrix.target }}
           path: |
@@ -143,12 +185,13 @@ jobs:
           if-no-files-found: error
 
   build-pacman:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || endsWith(github.event.inputs.target, '-pacman'))
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.pacman_matrix != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event.inputs.target == 'linux-x86_64-pacman' && '[{"target":"linux-x86_64-pacman","os":"ubuntu-latest","image":"archlinux:latest"}]' || github.event.inputs.target == 'linux-aarch64-pacman' && '[{"target":"linux-aarch64-pacman","os":"ubuntu-24.04-arm","image":"menci/archlinuxarm:latest"}]' || '[{"target":"linux-x86_64-pacman","os":"ubuntu-latest","image":"archlinux:latest"},{"target":"linux-aarch64-pacman","os":"ubuntu-24.04-arm","image":"menci/archlinuxarm:latest"}]') }}
+        include: ${{ fromJSON(needs.prepare.outputs.pacman_matrix) }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     steps:
@@ -195,109 +238,14 @@ jobs:
             target/release/bundle/**/*.pkg.tar.zst
           if-no-files-found: error
 
-  freebsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'freebsd-x86_64')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build FreeBSD package
-        uses: vmactions/freebsd-vm@v1
-        with:
-          prepare: pkg install -y rustup-init fontconfig libxkbcommon vulkan-loader pkgconf
-          run: |
-            set -eu
-            rustup-init -y --default-toolchain 1.101.0 --profile minimal
-            . "$HOME/.cargo/env"
-            rustc --version
-            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-            cargo build --release --locked -p jetfish
-            rm -rf stage dist
-            mkdir -p stage/usr/local/bin stage/usr/local/share/licenses/jetfish dist
-            cp target/release/jetfish stage/usr/local/bin/jetfish
-            cp LICENSE-APACHE LICENSE-MIT stage/usr/local/share/licenses/jetfish/
-            printf 'name: jetfish\nversion: "%s"\norigin: x11/jetfish\ncomment: GPU-accelerated terminal emulator in Rust and wgpu\ndesc: The terminal for the long way home.\nmaintainer: fundon@pindash.io\nwww: https://jet.fish\nprefix: /usr/local\n' "${VER}" > +MANIFEST
-            cat > pkg-plist <<EOF
-            bin/jetfish
-            share/licenses/jetfish/LICENSE-APACHE
-            share/licenses/jetfish/LICENSE-MIT
-            EOF
-            pkg create -M +MANIFEST -p pkg-plist -r stage -o dist
-            mv dist/jetfish-*.pkg "dist/jetfish-${VER}-freebsd-x86_64.pkg"
-            pkg info -lF "dist/jetfish-${VER}-freebsd-x86_64.pkg" | grep -q '/usr/local/bin/jetfish'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jetfish-freebsd-x86_64
-          path: dist/*.pkg
-          if-no-files-found: error
-
-  openbsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'openbsd-x86_64')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build OpenBSD archive
-        uses: vmactions/openbsd-vm@v1
-        with:
-          prepare: pkg_add rust libxkbcommon vulkan-loader
-          run: |
-            set -eu
-            export PKG_CONFIG_PATH="/usr/X11R6/lib/pkgconfig:/usr/local/lib/pkgconfig"
-            rustc --version
-            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-            cargo build --release --locked --ignore-rust-version -p jetfish
-            rm -rf stage dist
-            PKG="jetfish-${VER}-openbsd-x86_64"
-            mkdir -p "stage/${PKG}" dist
-            cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
-            tar -czf "dist/${PKG}.tar.gz" -C stage "${PKG}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jetfish-openbsd-x86_64
-          path: dist/*.tar.gz
-          if-no-files-found: error
-
-  netbsd:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'netbsd-x86_64')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build NetBSD archive
-        uses: vmactions/netbsd-vm@v1
-        with:
-          prepare: |
-            export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All"
-            /usr/sbin/pkg_add curl fontconfig libxkbcommon pkgconf
-          run: |
-            set -eu
-            export PATH="/usr/pkg/bin:/usr/local/bin:${PATH}"
-            export PKG_CONFIG_PATH="/usr/X11R7/lib/pkgconfig:/usr/pkg/lib/pkgconfig"
-            curl -fsSL https://static.rust-lang.org/dist/rust-1.101.0-x86_64-unknown-netbsd.tar.xz -o rust.tar.xz
-            tar -xJf rust.tar.xz
-            ./rust-1.101.0-x86_64-unknown-netbsd/install.sh --prefix=/usr/local
-            rustc --version
-            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-            cargo build --release --locked -p jetfish
-            rm -rf stage dist rust.tar.xz rust-1.101.0-x86_64-unknown-netbsd
-            PKG="jetfish-${VER}-netbsd-x86_64"
-            mkdir -p "stage/${PKG}" dist
-            cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
-            tar -czf "dist/${PKG}.tar.gz" -C stage "${PKG}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jetfish-netbsd-x86_64
-          path: dist/*.tar.gz
-          if-no-files-found: error
-
   rpm:
-    needs: verify-tag
-    if: always() && (needs.verify-tag.result == 'success' || needs.verify-tag.result == 'skipped') && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || endsWith(github.event.inputs.target, '-rpm'))
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.rpm_matrix != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event.inputs.target == 'linux-x86_64-rpm' && '[{"target":"linux-x86_64-rpm","os":"ubuntu-latest","rpm_arch":"x86_64"}]' || github.event.inputs.target == 'linux-aarch64-rpm' && '[{"target":"linux-aarch64-rpm","os":"ubuntu-24.04-arm","rpm_arch":"aarch64"}]' || '[{"target":"linux-x86_64-rpm","os":"ubuntu-latest","rpm_arch":"x86_64"},{"target":"linux-aarch64-rpm","os":"ubuntu-24.04-arm","rpm_arch":"aarch64"}]') }}
+        include: ${{ fromJSON(needs.prepare.outputs.rpm_matrix) }}
     runs-on: ${{ matrix.os }}
     container: fedora:latest
     steps:
@@ -336,8 +284,75 @@ jobs:
           path: dist/*.rpm
           if-no-files-found: error
 
+  freebsd:
+    name: freebsd-x86_64
+    needs: prepare
+    if: ${{ needs.prepare.outputs.run_freebsd == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build FreeBSD package
+        uses: vmactions/freebsd-vm@v1
+        with:
+          prepare: pkg install -y rustup-init fontconfig libxkbcommon vulkan-loader pkgconf
+          run: |
+            set -eu
+            rustup-init -y --default-toolchain 1.101.0 --profile minimal
+            . "$HOME/.cargo/env"
+            rustc --version
+            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
+            cargo build --release --locked -p jetfish
+            rm -rf stage dist
+            mkdir -p stage/usr/local/bin stage/usr/local/share/licenses/jetfish dist
+            cp target/release/jetfish stage/usr/local/bin/jetfish
+            cp LICENSE-APACHE LICENSE-MIT stage/usr/local/share/licenses/jetfish/
+            printf 'name: jetfish\nversion: "%s"\norigin: x11/jetfish\ncomment: GPU-accelerated terminal emulator in Rust and wgpu\ndesc: The terminal for the long way home.\nmaintainer: fundon@pindash.io\nwww: https://jet.fish\nprefix: /usr/local\n' "${VER}" > +MANIFEST
+            cat > pkg-plist <<EOF
+            bin/jetfish
+            share/licenses/jetfish/LICENSE-APACHE
+            share/licenses/jetfish/LICENSE-MIT
+            EOF
+            pkg create -M +MANIFEST -p pkg-plist -r stage -o dist
+            mv dist/jetfish-*.pkg "dist/jetfish-${VER}-freebsd-x86_64.pkg"
+            pkg info -lF "dist/jetfish-${VER}-freebsd-x86_64.pkg" | grep -q '/usr/local/bin/jetfish'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetfish-freebsd-x86_64
+          path: dist/*.pkg
+          if-no-files-found: error
+
+  netbsd:
+    name: netbsd-x86_64
+    needs: prepare
+    if: ${{ needs.prepare.outputs.run_netbsd == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build NetBSD package
+        uses: vmactions/netbsd-vm@v1
+        with:
+          prepare: pkgin -y install rust fontconfig libxkbcommon vulkan-loader pkgconf
+          run: |
+            set -eu
+            rustc --version
+            VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
+            cargo build --release --locked -p jetfish
+            rm -rf stage dist
+            mkdir -p stage/usr/pkg/bin stage/usr/pkg/share/licenses/jetfish dist
+            cp target/release/jetfish stage/usr/pkg/bin/jetfish
+            cp LICENSE-APACHE LICENSE-MIT stage/usr/pkg/share/licenses/jetfish/
+            printf 'jetfish - GPU-accelerated terminal emulator in Rust and wgpu\n' > +COMMENT
+            printf 'The terminal for the long way home (https://jet.fish).\n' > +DESC
+            printf 'bin/jetfish\nshare/licenses/jetfish/LICENSE-APACHE\nshare/licenses/jetfish/LICENSE-MIT\n' > +PLIST
+            pkg_create -B /dev/null -c +COMMENT -d +DESC -f +PLIST -I /usr/pkg -p stage "dist/jetfish-${VER}-netbsd-x86_64.tgz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetfish-netbsd-x86_64
+          path: dist/*.tgz
+          if-no-files-found: error
+
   publish:
-    needs: [build, build-pacman, rpm, freebsd, openbsd, netbsd]
+    needs: [build, build-pacman, rpm, freebsd, netbsd]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency:
@@ -384,7 +399,7 @@ jobs:
                 cp "${f}" "dist/${base}"
                 ;;
             esac
-          done < <(find artifacts -type f \( -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.pkg' -o -name '*.tar.gz' -o -name '*.rpm' \) -print0)
+          done < <(find artifacts -type f \( -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.pkg' -o -name '*.tgz' -o -name '*.rpm' \) -print0)
 
           test -n "$(ls -A dist)"
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
