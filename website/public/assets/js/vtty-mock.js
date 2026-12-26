@@ -60,7 +60,7 @@ await init();
 
   var stack = () => {
     var items = [
-      ["Event & PTY", "Calloop + rustix", "PTY I/O, timers, wake throttling, termios, process control"],
+      ["Event, PTY & Window", "Calloop + rustix + winit", "PTY I/O, timers, wake throttling, termios, process control, windows, input"],
       ["Protocol I/O", "vtty + fearless_simd", "#![forbid(unsafe_code)], no_std by default, zero-alloc hot path"],
       ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
       ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
@@ -75,13 +75,14 @@ await init();
 
   var features = () => {
     var feature = (key, description) => "  " + amber + BOLD + "- " + key + RESET + muted + description + RESET;
-    feed(feature("VT/xterm:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
-    feed(feature("Images:", " Sixel, kitty graphics, iTerm2") + "\n");
-    feed(feature("Ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
+    feed(feature("VT/xterm emulation:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
+    feed(feature("Inline images:", " Sixel, kitty graphics, iTerm2") + "\n");
+    feed(feature("Programming ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
     feed(feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)") + "\n");
     feed(feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube") + "\n");
-    feed(feature("Surfaces:", " windows, tabs, and splits on one wgpu context") + "\n");
-    feed(feature("Shell & OSC:", " OSC 133 markers, OSC 7 cwd, OSC 8/52, OSC 9/99/777") + "\n");
+    feed(feature("Windows, tabs, and splits:", " multiple surfaces on one wgpu context") + "\n");
+    feed(feature("Shell integration:", " OSC 133 prompt/command markers, OSC 7 working directory") + "\n");
+    feed(feature("OSC controls:", " hyperlinks (OSC 8), clipboard (OSC 52), notifications (OSC 9/99/777)") + "\n");
     feed(feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting") + "\n");
   };
 
