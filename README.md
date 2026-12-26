@@ -10,8 +10,9 @@
 
 ## What is jet.fish?
 
-**jet.fish** is a GPU-accelerated terminal emulator built with Rust and `wgpu`, organized into three decoupled stages:
+**jet.fish** is a GPU-accelerated terminal emulator built with Rust and `wgpu`, organized into four decoupled stages:
 
+- **Event, PTY & Window:** PTY I/O, timers, wake throttling, termios, process control, window management, input events.
 - **Protocol I/O:** A `#![forbid(unsafe_code)]`, `no_std`-by-default DEC VT500 parser and input encoder with a zero-allocation hot path and runtime SIMD dispatch across x86, AArch64 NEON, and WebAssembly.
 - **Layout and Grid alignment:** Row shaping and wrapping with Unicode width alignment across wide CJK, emoji, and grapheme clusters.
 - **Glyph rasterization:** SIMD rasterization directly into paged glyph atlas slots before handing off to `wgpu` for rendering.
@@ -52,6 +53,7 @@ just pack     # package the app
 ```
 
 Requires Rust and [`just`](https://just.systems).
+Linux and BSD builds also need `fontconfig` and `libxkbcommon` headers.
 
 ## License
 
