@@ -76,11 +76,11 @@ fn apply_sane_termios(t: &mut Termios) {
 
 /// Returns the `IUTF8` input-mode bit, `0x4000`.
 const fn utf8_input_bit() -> Option<InputModes> {
-    Some(cfg_select! {
-        any(target_os = "linux", target_os = "macos") => InputModes::IUTF8,
-        target_os = "freebsd" => InputModes::from_bits_retain(0x0000_4000),
-        _ => return None,
-    })
+    cfg_select! {
+        any(target_os = "linux", target_os = "macos") => Some(InputModes::IUTF8),
+        target_os = "freebsd" => Some(InputModes::from_bits_retain(0x0000_4000)),
+        _ => None,
+    }
 }
 
 fn apply_utf8_input(t: &mut Termios) {
