@@ -157,7 +157,7 @@ jobs:
   build:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.run_build == 'true' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_build == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -222,7 +222,7 @@ jobs:
   build-pacman:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.run_pacman == 'true' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_pacman == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -276,7 +276,7 @@ jobs:
   rpm:
     name: ${{ matrix.target }}
     needs: prepare
-    if: ${{ needs.prepare.outputs.run_rpm == 'true' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_rpm == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -322,7 +322,7 @@ jobs:
   freebsd:
     name: "freebsd-x86_64"
     needs: prepare
-    if: ${{ needs.prepare.outputs.run_freebsd == 'true' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_freebsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -359,7 +359,7 @@ jobs:
   netbsd:
     name: "netbsd-x86_64"
     needs: prepare
-    if: ${{ needs.prepare.outputs.run_netbsd == 'true' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_netbsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
