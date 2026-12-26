@@ -141,7 +141,7 @@ jobs:
             echo "rpm_matrix=$RPM_MATRIX"
             echo "run_freebsd=$RUN_FREEBSD"
             echo "run_netbsd=$RUN_NETBSD"
-          } >> "$GITHUB_OUTPUT"
+          } | tee -a "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.target }}
