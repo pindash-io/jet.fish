@@ -240,14 +240,13 @@ jobs:
       - name: Build OpenBSD archive
         uses: vmactions/openbsd-vm@v1
         with:
-          prepare: pkg_add rustup-init fontconfig libxkbcommon vulkan-loader pkgconf
+          prepare: pkg_add rust libxkbcommon vulkan-loader
           run: |
             set -eu
-            rustup-init -y --default-toolchain 1.101.0 --profile minimal
-            . "$HOME/.cargo/env"
+            export PKG_CONFIG_PATH="/usr/X11R6/lib/pkgconfig:/usr/local/lib/pkgconfig"
             rustc --version
             VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
-            cargo build --release --locked -p jetfish
+            cargo build --release --locked --ignore-rust-version -p jetfish
             rm -rf stage dist
             PKG="jetfish-${VER}-openbsd-x86_64"
             mkdir -p "stage/${PKG}" dist
@@ -268,15 +267,20 @@ jobs:
       - name: Build NetBSD archive
         uses: vmactions/netbsd-vm@v1
         with:
-          prepare: pkgin -y install rustup-init fontconfig libxkbcommon pkgconf
+          prepare: |
+            export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All"
+            /usr/sbin/pkg_add curl fontconfig libxkbcommon pkgconf
           run: |
             set -eu
-            rustup-init -y --default-toolchain 1.101.0 --profile minimal
-            . "$HOME/.cargo/env"
+            export PATH="/usr/pkg/bin:/usr/local/bin:${PATH}"
+            export PKG_CONFIG_PATH="/usr/X11R7/lib/pkgconfig:/usr/pkg/lib/pkgconfig"
+            curl -fsSL https://static.rust-lang.org/dist/rust-1.101.0-x86_64-unknown-netbsd.tar.xz -o rust.tar.xz
+            tar -xJf rust.tar.xz
+            ./rust-1.101.0-x86_64-unknown-netbsd/install.sh --prefix=/usr/local
             rustc --version
             VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
             cargo build --release --locked -p jetfish
-            rm -rf stage dist
+            rm -rf stage dist rust.tar.xz rust-1.101.0-x86_64-unknown-netbsd
             PKG="jetfish-${VER}-netbsd-x86_64"
             mkdir -p "stage/${PKG}" dist
             cp target/release/jetfish LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
