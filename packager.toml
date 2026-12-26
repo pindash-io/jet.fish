@@ -6,13 +6,20 @@ name = "jetfish"
 version = "0.1.0"
 identifier = "fish.jet"
 description = "A GPU-accelerated terminal emulator."
-longDescription = "The terminal for the long way home. A live session on the Bebop."
+longDescription = "The terminal for the long way home."
 category = "Utility"
+authors = ["Fangdun Tsai <fundon@pindash.io>"]
 
 beforePackagingCommand = "cargo build --release -p jetfish"
 
+# The directory where the generated packages are placed.
+outDir = "target/release/bundle"
+
 # The release binary built by beforePackagingCommand.
-binaries = [{ path = "target/release/jetfish", main = true }]
+# `binariesDir` defaults to `outDir`; point it at the cargo profile dir so the
+# binary resolves to `target/release/jetfish`.
+binariesDir = "target/release"
+binaries = [{ path = "jetfish", main = true }]
 
 # Icons: .icns (macOS), .png (Linux AppImage/deb/pacman), .ico (Windows).
 icons = ["assets/AppIcon.icns", "assets/appIcon.png", "assets/appIcon.ico"]
