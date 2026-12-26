@@ -10,20 +10,20 @@ category = "Utility"
 authors = ["Fangdun Tsai <fundon@pindash.io>"]
 
 beforePackagingCommand = "cargo build --release -p jetfish"
-outDir = "target/release/bundle"
-binariesDir = "target/release"
+outDir = "../target/release/bundle"
+binariesDir = "../target/release"
 binaries = [{ path = "jetfish", main = true }]
-icons = ["assets/AppIcon.icns", "assets/appIcon.png", "assets/appIcon.ico"]
-resources = ["LICENSE-APACHE", "LICENSE-MIT"]
+icons = ["../assets/AppIcon.icns", "../assets/appIcon.png", "../assets/appIcon.ico"]
+resources = ["../LICENSE-APACHE", "../LICENSE-MIT"]
 
 [macos]
 minimumSystemVersion = "13.0"
-infoPlistPath = "packaging/Info.plist"
+infoPlistPath = "Info.plist"
 
 [deb]
 depends = ["libc6", "libxkbcommon0", "libwayland-client0", "libvulkan1"]
 section = "utils"
-desktopTemplate = "packaging/jetfish.desktop.hbs"
+desktopTemplate = "jetfish.desktop.hbs"
 
 [pacman]
 depends = ["libxkbcommon", "wayland", "vulkan-icd-loader"]
