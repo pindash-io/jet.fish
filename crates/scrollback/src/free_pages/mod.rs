@@ -5,7 +5,7 @@
 
 use memmap2::MmapMut;
 
-/// Advises the resident pages of `[0, offset)` away.
+/// Advises cold pages in `[0, offset)` away.
 #[inline]
 pub(super) fn free_pages(map: &MmapMut, offset: usize) {
     cfg_select! {
@@ -14,14 +14,14 @@ pub(super) fn free_pages(map: &MmapMut, offset: usize) {
             target_os = "freebsd",
             target_os = "netbsd",
             target_os = "openbsd",
-            target_os = "dragonfly"
+            target_os = "dragonfly",
+            target_vendor = "apple"
         ) => {
             #[path = "madvise.rs"]
             mod madvise;
             madvise::free_pages(map, offset);
         }
-        // Apple: the advice exists but is only a hint, so skip the syscall.
-        // Everywhere else there is no equivalent call.
+        // No equivalent call.
         _ => {
             let _ = (map, offset);
         }
