@@ -13,6 +13,8 @@ use jetfish_color::Theme;
 use jetfish_geometry::Grid;
 use vtty::ProgramStatus;
 
+use super::PollSignals;
+
 mod clipboard;
 mod identity;
 #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
@@ -64,6 +66,9 @@ pub struct ScreenShared<T = ()> {
     ///
     /// The engine drops the archived overflow. Consumed by `poll`.
     pub scrollback_erased: bool,
+    /// Parser-raised poll/frame signals (`SAW_SYNC`/`SAW_TUI_EXIT`), consumed
+    /// once per drain.
+    pub poll_signals: PollSignals,
 }
 
 impl<T: Default> ScreenShared<T> {
@@ -87,6 +92,7 @@ impl<T: Default> ScreenShared<T> {
             info: TerminalInfo::default(),
             extend: T::default(),
             scrollback_erased: false,
+            poll_signals: PollSignals::empty(),
         }
     }
 

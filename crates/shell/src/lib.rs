@@ -37,6 +37,9 @@ pub use buffer::BufferState;
 mod screen;
 pub use screen::{Screen, State, TermInput};
 
+mod poll;
+pub use poll::PollSignals;
+
 mod shared;
 #[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
 pub use shared::ImageState;

@@ -9,6 +9,7 @@ use jetfish_command::{
     Apply, CsiHandler, EscHandler, Handler, Move, Osc52, OscHandler, csi_param_0, csi_param_1,
 };
 use jetfish_geometry::CursorPos;
+use jetfish_shell::PollSignals;
 use jetfish_style::Attrs;
 use vtty::{
     ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags, UnderlineStyle,
@@ -243,6 +244,15 @@ impl Perform for CellScreen {
     }
 
     fn csi_dispatch(&mut self, params: &[i32], sep: u16, ints: &[u8], final_byte: u8) {
+        // Decode the poll-relevant sequences here; the poll consumes them once
+        // per drain, skipping a second raw-byte scan.
+        if ints == b"?" {
+            self.shared.poll_signals |= match (params, final_byte) {
+                ([1000], b'l') => PollSignals::SAW_TUI_EXIT,
+                ([2026], b'h' | b'l') => PollSignals::SAW_SYNC,
+                _ => PollSignals::empty(),
+            };
+        }
         let grapheme_open = self.grapheme_open();
         // Close the grapheme before the `CSI` only when it was open.
         if grapheme_open {
