@@ -37,18 +37,31 @@ impl Lifecycle for CellTerm {
             drained += data.len();
             // `?1000l` inside the final self-contained sync is the TUI exit.
             signals |= PollSignals::HAD_DATA;
-            for w in data.array_windows::<8>() {
-                match w {
-                    b"\x1b[?1000l" => signals |= PollSignals::SAW_TUI_EXIT,
-                    w if w.starts_with(b"\x1b[?2026") => signals |= PollSignals::SAW_SYNC,
-                    _ => {}
+            let mut rest = data.as_slice();
+            while !rest.is_empty() {
+                // Scan for the sync and TUI-exit sequences.
+                let i = self.0.parser.scanner.first_non_printable_ascii(rest);
+                if i >= rest.len() {
+                    break;
                 }
+                if rest[i] == b'\x1b' {
+                    match rest.get(i + 1..i + 7) {
+                        Some(b"[?2026") => signals |= PollSignals::SAW_SYNC,
+                        Some(b"[?1000") if matches!(rest.get(i + 7), Some(b'l')) => {
+                            signals |= PollSignals::SAW_TUI_EXIT;
+                        }
+                        _ => {}
+                    }
+                }
+                rest = &rest[i + 1..];
             }
             self.0.parser.advance(&mut self.0.state, &data);
             if self.0.state.lines.len() > burst_trim_threshold {
                 self.trim_and_archive(false);
             }
         }
+        // Re-arm the reader after backpressure.
+        self.0.pty_resume.resume();
         // Flush query replies, `DECRQSS`/`XTGETTCAP`/`…` to the PTY.
         if let Some(reply) = self.0.state.take_pending_reply() {
             self.0.write_pty(&reply);

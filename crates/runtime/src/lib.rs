@@ -16,6 +16,7 @@ pub mod termio;
 mod utils;
 mod wake_throttle;
 
+pub use pty::PtyResume;
 pub use term::{Cadence, Term, TermExt};
 pub use termio::register;
 pub use utils::{paste_bytes, write_fd_all};

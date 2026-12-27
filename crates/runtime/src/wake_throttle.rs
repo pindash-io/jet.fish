@@ -5,13 +5,15 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use calloop::timer::{TimeoutAction, Timer};
 use calloop::{LoopHandle, RegistrationToken};
+use jetfish_protocol::WakeCallback;
 
 /// The shared slot holding the current reader-thread wake callback.
-pub type WakeSlot = std::sync::Arc<std::sync::Mutex<Option<jetfish_protocol::WakeCallback>>>;
+pub type WakeSlot = Arc<Mutex<Option<WakeCallback>>>;
 
 /// The minimum gap between PTY data wake notifications.
 const WAKE_INTERVAL: Duration = Duration::from_millis(16);

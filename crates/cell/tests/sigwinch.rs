@@ -151,6 +151,7 @@ fn resize_with_in_band_resize_still_updates_kernel_winsize() {
         last_data: std::time::Instant::now(),
         wake: std::sync::Arc::new(std::sync::Mutex::new(None)),
         exited: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        pty_resume: jetfish_runtime::PtyResume::default(),
         ext: CellTermExt::new(Font { size: 14.0, scale_factor: 2.0, ..Default::default() }),
     });
     let _ = tx; // keep the channel alive (no reader writes in this test)
