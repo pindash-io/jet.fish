@@ -35,27 +35,12 @@ impl Lifecycle for CellTerm {
             self.0.ext.scrollback.limit.saturating_mul(2).max(SCROLLBACK_BURST_TRIM_MIN);
         while let Ok(data) = self.0.pty_rx.try_recv() {
             drained += data.len();
-            // `?1000l` inside the final self-contained sync is the TUI exit.
             signals |= PollSignals::HAD_DATA;
-            let mut rest = data.as_slice();
-            while !rest.is_empty() {
-                // Scan for the sync and TUI-exit sequences.
-                let i = self.0.parser.scanner.first_non_printable_ascii(rest);
-                if i >= rest.len() {
-                    break;
-                }
-                if rest[i] == b'\x1b' {
-                    match rest.get(i + 1..i + 7) {
-                        Some(b"[?2026") => signals |= PollSignals::SAW_SYNC,
-                        Some(b"[?1000") if matches!(rest.get(i + 7), Some(b'l')) => {
-                            signals |= PollSignals::SAW_TUI_EXIT;
-                        }
-                        _ => {}
-                    }
-                }
-                rest = &rest[i + 1..];
-            }
+            // Reset the parser-raised flags, then fold them in after `advance`.
+            self.0.state.shared.poll_signals = PollSignals::empty();
             self.0.parser.advance(&mut self.0.state, &data);
+            let p = self.0.state.shared.poll_signals;
+            signals |= p & (PollSignals::SAW_SYNC | PollSignals::SAW_TUI_EXIT);
             if self.0.state.lines.len() > burst_trim_threshold {
                 self.trim_and_archive(false);
             }
