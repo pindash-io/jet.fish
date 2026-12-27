@@ -1,12 +1,12 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! Log format.
-//!
-//! A 64-byte header, then `[seq][len][content]` records, with an offset index
-//! that makes a fetch a binary search.
+//! Log format: a 64-byte header, then `[seq][len][content]` records, with an
+//! offset index for binary-search fetch.
 
 use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
 
 use jetfish_protocol::{Error, Result};
 use memmap2::MmapMut;
@@ -14,10 +14,9 @@ use snafu::ResultExt;
 
 const MAGIC: &[u8; 8] = b"JET00001";
 const HDR: usize = 64;
-/// The per-record fixed prefix, seq, 8 + len, 4.
+/// The per-record fixed prefix: 8-byte seq + 4-byte len.
 const PREFIX: usize = 12;
-/// The header byte offset of the record `count`, u64;
-/// `[8..16]` is reserved.
+/// The header byte offset of `count`; `[8..16]` is reserved.
 const COUNT_OFFSET: usize = 16;
 
 /// An append-only, mmap-backed scrollback log.
@@ -34,9 +33,20 @@ pub struct ScrollbackLog {
     index: Vec<u64>,
     /// The bytes written, logical length.
     used: u64,
-    /// The byte offset below which records are cold,
-    /// pages advisory-freed.
+    /// The byte offset below which records are cold; pages are advisory-freed.
     cold: u64,
+    /// The temp file to unlink on drop; Windows can't unlink an open file.
+    #[cfg(windows)]
+    temp_path: Option<PathBuf>,
+}
+
+#[cfg(windows)]
+impl Drop for ScrollbackLog {
+    fn drop(&mut self) {
+        if let Some(path) = &self.temp_path {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 impl ScrollbackLog {
@@ -65,16 +75,16 @@ impl ScrollbackLog {
         *map.get_mut(COUNT_OFFSET..)
             .and_then(|s| s.first_chunk_mut::<8>())
             .expect("8-byte count field") = 0_u64.to_le_bytes();
-        Ok(Self { file, map, count: 0, index: Vec::new(), used: HDR as u64, cold: 0 })
-    }
-
-    /// Opens an existing archive, or creates a fresh one if `path` is missing.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the archive cannot be opened or created.
-    pub fn open_or_create(path: &Path) -> Result<Self> {
-        if path.exists() { Self::open(path) } else { Self::create(path) }
+        Ok(Self {
+            file,
+            map,
+            count: 0,
+            index: Vec::new(),
+            used: HDR as u64,
+            cold: 0,
+            #[cfg(windows)]
+            temp_path: None,
+        })
     }
 
     /// Opens a fresh archive under `/tmp/jetfish-{uid}`, named by pid.
@@ -95,7 +105,20 @@ impl ScrollbackLog {
             DB_SEQ.fetch_add(1, Ordering::Relaxed)
         ));
         log::debug!("Scrollback db: {}", path.display());
-        Self::open_or_create(&path)
+        // Unix unlinks the open file so the OS reclaims it on drop; Windows
+        // can't, so it defers the unlink to `Drop`.
+        #[cfg_attr(
+            not(windows),
+            allow(unused_mut, reason = "the temp_path assignment is Windows-only")
+        )]
+        let mut log = Self::create(&path)?;
+        #[cfg(unix)]
+        let _ = std::fs::remove_file(&path);
+        #[cfg(windows)]
+        {
+            log.temp_path = Some(path);
+        }
+        Ok(log)
     }
 
     /// Opens an existing archive, created by [`Self::create`].
@@ -141,7 +164,16 @@ impl ScrollbackLog {
                 snafu::whatever!("truncated scrollback record");
             }
         }
-        Ok(Self { file, map, count, index, used: off, cold: 0 })
+        Ok(Self {
+            file,
+            map,
+            count,
+            index,
+            used: off,
+            cold: 0,
+            #[cfg(windows)]
+            temp_path: None,
+        })
     }
 
     /// Returns the number of archived lines.
@@ -195,8 +227,7 @@ impl ScrollbackLog {
         map.get(start..start + len).expect("record in bounds")
     }
 
-    /// Binary-searches for the first record whose `seq >=
-    /// target`, or `count`.
+    /// Binary-searches for the first record with `seq >= target`, or `count`.
     #[inline]
     fn lower_bound(&self, target: i64) -> usize {
         self.index.partition_point(|&off| Self::seq_at(&self.map, off) < target)
@@ -364,9 +395,8 @@ impl ScrollbackLog {
         self.grow_to(self.used + add as u64)
     }
 
-    /// Grows the mapping so byte offset `needed` fits.
-    ///
-    /// Double, or the minimum 64 KiB past the header.
+    /// Grows the mapping so byte offset `needed` fits: doubles, or at least
+    /// 64 KiB past the header.
     fn grow_to(&mut self, needed: u64) -> Result<()> {
         if needed <= self.map.len() as u64 {
             return Ok(());

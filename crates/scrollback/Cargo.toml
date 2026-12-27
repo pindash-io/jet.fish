@@ -21,9 +21,10 @@ snafu.workspace = true
 memmap2.workspace = true
 rustix = { workspace = true, features = ["process"] }
 
-# `rustix::mm` (madvise) is only used by the Linux/BSD free_pages backends.
-[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))'.dependencies]
-rustix = { workspace = true, features = ["mm"] }
+# `rustix::mm` (madvise) and `rustix::param` (page size) are only for the
+# free_pages backend.
+[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly", target_vendor = "apple"))'.dependencies]
+rustix = { workspace = true, features = ["mm", "param"] }
 
 [lints]
 workspace = true
