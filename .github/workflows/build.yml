@@ -471,25 +471,43 @@ jobs:
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
+      - name: Install minisign
+        run: |
+          set -euo pipefail
+          tmp="${RUNNER_TEMP}/minisign"
+          mkdir -p "${tmp}"
+          curl -fsSL -o "${tmp}/minisign.tgz" \
+            https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz
+          tar -xzf "${tmp}/minisign.tgz" -C "${tmp}"
+          sudo install -m 755 "${tmp}/minisign-linux/$(uname -m)/minisign" /usr/local/bin/minisign
+          minisign -v
+
       - name: Sign release artifacts with minisign
         env:
           MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
           MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y minisign
-          KEY_FILE="${RUNNER_TEMP}/minisign.key"
+          KEY_FILE="${RUNNER_TEMP}/minisign2.key"
           PASS_FILE="${RUNNER_TEMP}/minisign.password"
           trap 'rm -f "${KEY_FILE}" "${PASS_FILE}"' EXIT
+          umask 077
           printf '%s\n' "${MINISIGN_KEY}" > "${KEY_FILE}"
           printf '%s\n' "${MINISIGN_PASSWORD}" > "${PASS_FILE}"
-          chmod 600 "${KEY_FILE}" "${PASS_FILE}"
           for f in dist/*; do
+            [ -f "${f}" ] || continue
             case "${f}" in
-              *.minisig|*/SHA256SUMS.txt) continue ;;
+              *.minisig|*.minisig2|*/SHA256SUMS.txt) continue ;;
             esac
             minisign -S -s "${KEY_FILE}" -m "${f}" -t "jet.fish ${GITHUB_REF_NAME}" < "${PASS_FILE}"
+          done
+
+      - name: Verify release signatures with minisign
+        run: |
+          set -euo pipefail
+          for f in dist/*.minisig2; do
+            [ -f "${f}" ] || continue
+            minisign -V -P "U0ybHYy7CxGJL9yUzxzZSuCjT+mJ3gg9djujVEh3Dm4slmI3zlATg8GM" -m "${f%.minisig2}"
           done
 
       - name: Publish GitHub Release
