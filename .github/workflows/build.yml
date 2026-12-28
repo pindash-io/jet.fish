@@ -153,10 +153,8 @@ jobs:
       - name: Convert iTerm2 color schemes to Jetfish themes
         run: |
           set -euo pipefail
-          URL="$(curl -fsSL https://api.github.com/repos/mbadolato/iTerm2-Color-Schemes/releases/latest \
-            | jq -r '.assets[] | select(.name == "iterm2-themes.tgz") | .browser_download_url')"
-          test -n "${URL}"
-          curl -fsSL -o /tmp/themes.tgz "${URL}"
+          curl -fsSL -o /tmp/themes.tgz \
+            https://github.com/mbadolato/iTerm2-Color-Schemes/releases/latest/download/iterm2-themes.tgz
           mkdir -p /tmp/themes dist/themes
           tar -xzf /tmp/themes.tgz -C /tmp/themes --strip-components=1
           ./target/release/iterm2-themes /tmp/themes dist/themes
