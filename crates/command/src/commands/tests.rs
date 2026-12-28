@@ -3,6 +3,10 @@
 
 //! Command queue tests.
 
+use jetfish_color::Palette;
+use jetfish_style::Style;
+use vtty::ColorId;
+
 use super::*;
 use crate::OscCommand;
 

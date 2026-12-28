@@ -34,11 +34,11 @@ impl EncodeSeq for ShellPrompt {
         let mut params = SmallVec::new();
         params.push(b"133".to_vec());
         params.push(vec![self.action]);
-        if let Some(aid) = &self.aid {
-            params.push(format_seq!("aid=", aid.as_str()).into());
+        if let Some(aid) = self.aid {
+            params.push(format_seq!("aid=", aid).into());
         }
-        if let Some(cmdline) = &self.cmdline {
-            params.push(format_seq!("cmdline_url=", cmdline.as_str()).into());
+        if let Some(cmdline) = self.cmdline {
+            params.push(format_seq!("cmdline_url=", cmdline).into());
         }
         if let Some(code) = self.exit_code {
             params.push(format_num!(code).into());
