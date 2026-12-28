@@ -22,7 +22,7 @@
 //! use jetfish_config::Config;
 //!
 //! let config = Config::default();
-//! assert!(!config.bold_is_bright);
+//! assert!(!config.theme.bold_is_bright.unwrap_or(false));
 //! ```
 
 #![forbid(unsafe_code)]
@@ -74,10 +74,6 @@ pub struct Config {
     pub window: Window,
     /// The input/layout debounce knobs.
     pub debounce: Debounce,
-    /// `SGR 1`, bold, maps the 8 normal ANSI fg colors to their bright half.
-    ///
-    /// The legacy xterm "bold-is-bright" behavior. Disabled by default.
-    pub bold_is_bright: bool,
 }
 
 impl Config {
@@ -115,10 +111,6 @@ impl Config {
             font: section(&doc, "font"),
             window: section(&doc, "window"),
             debounce: section(&doc, "debounce"),
-            bold_is_bright: doc
-                .get("bold_is_bright")
-                .and_then(toml_edit::Item::as_bool)
-                .unwrap_or_default(),
         }
     }
 
@@ -126,7 +118,9 @@ impl Config {
     #[cfg(all(feature = "std", feature = "serde"))]
     #[must_use]
     pub fn resolve_theme(&self) -> jetfish_color::Theme {
-        self.theme.resolve_with(&theme_dirs())
+        let mut theme = self.theme.resolve_with(&theme_dirs());
+        theme.bold_is_bright = self.theme.bold_is_bright.unwrap_or(false);
+        theme
     }
 }
 
@@ -134,7 +128,7 @@ impl Config {
 #[cfg(feature = "serde")]
 fn section<T: serde::de::DeserializeOwned + Default>(doc: &toml_edit::DocumentMut, key: &str) -> T {
     doc.get(key)
-        .and_then(|item| item.to_owned().into_table().ok())
+        .and_then(|item| item.clone().into_table().ok())
         .map(toml_edit::DocumentMut::from)
         .and_then(|doc| toml_edit::de::from_document(doc).ok())
         .unwrap_or_default()
@@ -170,7 +164,6 @@ mod tests {
         let cfg = Config::from_toml(
             r##"
             bogus = "ignored"
-            bold_is_bright = true
 
             [font]
             family = "JetBrains Mono"
@@ -185,9 +178,10 @@ mod tests {
 
             [theme]
             foreground = "#abcdef"
+            bold_is_bright = true
             "##,
         );
-        assert!(cfg.bold_is_bright);
+        assert_eq!(cfg.theme.bold_is_bright, Some(true));
         assert_eq!(cfg.font.family.as_deref(), Some("JetBrains Mono"));
         assert_eq!(cfg.font.size, 18.0);
         assert_eq!(cfg.window.opacity, 1.0, "invalid window section falls back");

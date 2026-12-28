@@ -9,7 +9,6 @@
 use glam::USizeVec2;
 use jetfish_color::{ColorPair, Palette};
 use jetfish_command::DefaultColor;
-use jetfish_globals::Bold;
 use jetfish_image::Image;
 use jetfish_style::Attrs;
 use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags};
@@ -113,7 +112,7 @@ impl CellScreen {
             self.buf.flags.contains(TermFlags::REVERSE_COLORS),
             default_fg,
             default_bg,
-            Bold::is_bright(),
+            self.shared.theme.bold_is_bright,
         )
     }
 

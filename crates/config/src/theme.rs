@@ -36,6 +36,9 @@ pub struct ThemeConfig<T = CompactString> {
     pub selection_text: Option<T>,
     /// The 16 palette colors, indexed `0..15`.
     pub palette: Vec<T>,
+    /// `SGR 1`, bold, maps the 8 normal ANSI fg colors to their bright half.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub bold_is_bright: Option<bool>,
 }
 
 impl<T> Default for ThemeConfig<T> {
@@ -49,6 +52,7 @@ impl<T> Default for ThemeConfig<T> {
             selection: None,
             selection_text: None,
             palette: Vec::new(),
+            bold_is_bright: None,
         }
     }
 }

@@ -66,6 +66,7 @@ fn theme(dict: &Dictionary, name: &str) -> ThemeConfig<CompactString> {
         selection: color("Selection Color").or_else(|| foreground.clone()),
         selection_text: color("Selected Text Color").or_else(|| background.clone()),
         palette,
+        bold_is_bright: None,
     }
 }
 
