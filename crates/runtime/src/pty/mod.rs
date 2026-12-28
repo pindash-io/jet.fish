@@ -39,6 +39,10 @@ pub struct PtyConfig<'a> {
     pub cwd: Option<&'a Path>,
     /// The command, program + args to run instead of the shell.
     pub command: Option<&'a [CompactString]>,
+    /// The terminal identity reported as `TERM_PROGRAM`.
+    pub term_program: &'a str,
+    /// The terminal version reported as `TERM_PROGRAM_VERSION`.
+    pub term_program_version: &'a str,
 }
 
 /// Opens a PTY pair, master + slave, both `O_NOCTTY`.
@@ -119,8 +123,8 @@ pub fn spawn(config: &PtyConfig<'_>, mut cmd: Command) -> io::Result<(OwnedFd, u
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor")
         // For terminal detectors, fastfetch's `terminal` module, etc.
-        .env("TERM_PROGRAM", env!("CARGO_PKG_NAME"))
-        .env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
+        .env("TERM_PROGRAM", config.term_program)
+        .env("TERM_PROGRAM_VERSION", config.term_program_version);
     // Run the child in a UTF-8 locale: `pbcopy` with `LC_CTYPE=C` decodes
     // UTF-8 as MacRoman, so emoji arrive as mojibake.
     if let Some((key, value)) = utf8_locale_env(
