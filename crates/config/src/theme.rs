@@ -17,7 +17,7 @@ use vtty::hex_to_rgba_u32 as parse_hex;
 
 /// A named theme file and/or inline colors.
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct ThemeConfig<T = CompactString> {
     /// The bundled theme name.
