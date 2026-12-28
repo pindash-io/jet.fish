@@ -247,6 +247,7 @@ jobs:
       - name: Install build tools
         run: |
           pacman -Syu --noconfirm --disable-sandbox base-devel git curl jq fontconfig tar gzip desktop-file-utils
+          sed -i -E 's/(^OPTIONS=\([^)]*)\bdebug\b/\1!debug/' /etc/makepkg.conf
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -454,6 +455,7 @@ jobs:
             esac
           done < <(find artifacts -type f \( -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.pkg' -o -name '*.tar.gz' -o -name '*.rpm' \) -print0)
 
+          rm -f dist/*-debug-*.pkg.tar.zst
           test -n "$(ls -A dist)"
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
