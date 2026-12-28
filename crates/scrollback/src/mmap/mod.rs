@@ -104,7 +104,7 @@ impl ScrollbackLog {
             std::process::id(),
             DB_SEQ.fetch_add(1, Ordering::Relaxed)
         ));
-        log::debug!("Scrollback db: {}", path.display());
+        log::debug!("Scrollback db: {}", path.file_name().unwrap_or_default().to_string_lossy());
         // Unix unlinks the open file so the OS reclaims it on drop; Windows
         // can't, so it defers the unlink to `Drop`.
         #[cfg_attr(

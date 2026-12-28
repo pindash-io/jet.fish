@@ -12,7 +12,7 @@ impl Input for CellTerm {
         else {
             return;
         };
-        self.0.write_key(key, mods, b.as_bytes());
+        self.0.write_pty(b.as_bytes());
     }
 
     /// Returns `true` if kitty `report_all_keys`, flag 8 wants
@@ -23,12 +23,6 @@ impl Input for CellTerm {
 
     fn handle_paste(&mut self, text: &str) {
         let bytes = jetfish_runtime::paste_bytes(text, self.0.state.bracketed_paste());
-        log::info!(target: "pty.in",
-            "eng={} paste={} bytes: {}",
-            self.0.id,
-            text.len(),
-            escape_bytes(bytes.as_slice())
-        );
         self.0.write_pty(&bytes);
     }
 
@@ -36,15 +30,6 @@ impl Input for CellTerm {
         let Some(bytes) = self.0.encode_input_mouse(button, x, y, pressed) else {
             return;
         };
-        log::info!(target: "pty.in",
-            "eng={} mouse={:?} x={} y={} pressed={} bytes: {}",
-            self.0.id,
-            button,
-            x,
-            y,
-            pressed,
-            escape_bytes(&bytes)
-        );
         self.0.write_pty(&bytes);
     }
 

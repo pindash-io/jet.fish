@@ -112,13 +112,7 @@ impl Selection for CellTerm {
         // entry, so map the grid column through any wide glyphs first.
         let cell_idx = visible_cell_index(&cells.cells, col);
         let char_idx = line_start + cell_idx;
-        let detected = url_at(&text, char_idx);
-        log::debug!(target:
-            "hover",
-            "detect abs={abs_line} col={col} -> cell_idx={cell_idx} char_idx={char_idx} url={:?}",
-            detected.map(|(_, _, u)| u),
-        );
-        let (_, _, url) = detected?;
+        let (_, _, url) = url_at(&text, char_idx)?;
         Some((url.to_string(), None))
     }
 }

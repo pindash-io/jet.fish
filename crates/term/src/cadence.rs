@@ -31,7 +31,7 @@ impl CellTerm {
         self.0.ext.resize.pending_winsize = None;
         self.0.ext.resize.last_winsize = None;
         if let Err(e) = rustix::termios::tcsetwinsize(&self.0.pty, ws) {
-            log::info!(target: "resize", "eng={} tcsetwinsize failed: {e}", self.0.id);
+            log::warn!(target: "resize", "eng={} tcsetwinsize failed: {e}", self.0.id);
         }
         self.in_band_resize_report(ws);
     }

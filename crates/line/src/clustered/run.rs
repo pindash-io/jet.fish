@@ -9,7 +9,6 @@ use core::hash::{Hash, Hasher};
 
 use jetfish_protocol::Hyperlink;
 use jetfish_style::Attrs;
-use log::trace;
 use smallvec::SmallVec;
 
 use super::{NO_EXTRA, RunExtra};
@@ -136,7 +135,7 @@ impl Run {
             styles.push(self.style);
         }
         styles.push(mark_style);
-        trace!(target: "mark_style",
+        log::trace!(target: "mark_style",
             "self.style={} mark_style={mark_style} prefix_chars={prefix_chars} -> {:?}",
             self.style,
             styles

@@ -27,6 +27,14 @@ pub struct ScrollbackState {
     pub limit: usize,
 }
 
+impl ScrollbackState {
+    /// Creates the scrollback state from its in-memory and disk caps.
+    #[must_use]
+    pub const fn new(limit: usize, disk_limit: i64) -> Self {
+        Self { archive: ScrollbackArchive::new(disk_limit), limit }
+    }
+}
+
 /// The viewport state: the top line and the cursor-activation flag.
 #[derive(Debug)]
 pub struct ViewState {
@@ -98,10 +106,7 @@ impl CellTermExt {
                 raster.layout_context(),
                 font,
             ),
-            scrollback: ScrollbackState {
-                archive: ScrollbackArchive { db: None, line_count: 0, disk_limit: i64::MAX },
-                limit: 5_000,
-            },
+            scrollback: ScrollbackState::new(5_000, i64::MAX),
             view: ViewState { start: 0, activated: true },
             pointer: PointerState {
                 hyperlink: None,

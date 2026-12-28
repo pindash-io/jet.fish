@@ -26,7 +26,7 @@ impl TerminalSurface {
             };
         // Diagnostic: the glyph span versus the viewport size.
         let span = glyphs.iter().map(|g| g.pos() + g.size()).fold(Vec2::ZERO, Vec2::max);
-        log::info!(target:
+        log::debug!(target:
             "layout",
             "size={}x{} cell={}x{} glyphs={} span={}x{} scale={}",
             size.x,

@@ -203,7 +203,6 @@ impl TerminalSurface {
             }
             winit::event::WindowEvent::ModifiersChanged(mods) => {
                 self.input.modifiers = mods.state();
-                log::info!(target: "mods", "state={:?}", self.input.modifiers,);
                 self.update_hover_hyperlink();
             }
             winit::event::WindowEvent::Focused(focused) => {
@@ -389,7 +388,7 @@ impl TerminalSurface {
             // Clear any prior selection when not a local gesture.
             self.selection.reset();
         }
-        log::info!(target:
+        log::trace!(target:
             "altclick",
             "press local_gesture={} alt={} shift={} tracking={} cursor=({:.1},{:.1})",
             local_gesture,
@@ -494,7 +493,7 @@ impl TerminalSurface {
         let cursor = self.input.cursor;
         // A stationary `Option+press` opens the hovered hyperlink.
         let alt_click = self.selection.alt_drag_anchor.take().is_some() && !self.scroll.drag;
-        log::info!(target:
+        log::debug!(target:
             "altclick",
             "release alt_click={} alt={} scrollbar_drag={} cursor=({:.1},{:.1})",
             alt_click,
@@ -506,9 +505,9 @@ impl TerminalSurface {
         if alt_click {
             let local = self.local_cursor(cursor.x, cursor.y);
             if let Some((url, _)) = self.engine.hyperlink_at(local.x, local.y, self.scroll.y) {
-                log::info!(target: "altclick", "open url={url}");
+                log::debug!(target: "altclick", "open url (len={})", url.len());
                 if let Err(e) = open::that(&url) {
-                    log::error!(target: "altclick", "failed to open {url}: {e}");
+                    log::error!(target: "altclick", "failed to open url (len={}): {e}", url.len());
                 }
             }
         }

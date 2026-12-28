@@ -145,7 +145,7 @@ impl TerminalSurface {
         let px_h = px.y as u32;
         // Only resize a full-window surface; a split adapts via SIGWINCH.
         let is_full_window = self.is_full_window();
-        log::info!(target:
+        log::debug!(target:
             "resize",
             "resize-request cols={} rows={} px={px_w}x{px_h} full={is_full_window}",
             cells.x,

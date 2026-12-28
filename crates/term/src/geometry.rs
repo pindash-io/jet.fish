@@ -104,7 +104,7 @@ impl Geometry for CellTerm {
                 // Always update the kernel winsize; `DEC 2048` is an extra
                 // report, not a replacement.
                 if let Err(e) = rustix::termios::tcsetwinsize(&self.0.pty, ws) {
-                    log::info!(target: "resize", "eng={} tcsetwinsize failed: {e}", self.0.id);
+                    log::warn!(target: "resize", "eng={} tcsetwinsize failed: {e}", self.0.id);
                 }
                 self.in_band_resize_report(ws);
             } else {
@@ -120,7 +120,7 @@ impl Geometry for CellTerm {
         if self.0.state.is_alt() && self.0.ext.resize.signals.implicit_frame() {
             self.0.ext.resize.frame_armed_at = Some(now);
         }
-        log::info!(target: "resize",
+        log::debug!(target: "resize",
             "eng={} SIGWINCH cols={nc} rows={nr} width={} height={} fg={:?} changed={grid_changed} send={send_winsize}",
             self.0.id,
             size.x,

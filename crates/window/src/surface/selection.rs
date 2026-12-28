@@ -303,15 +303,15 @@ impl TerminalSurface {
             None
         };
         if alt {
-            log::debug!(target:
+            log::trace!(target:
                 "hover",
-                "mouse=({:.1},{:.1}) -> grid(col={},row={}) abs={} url={:?}",
+                "mouse=({:.1},{:.1}) -> grid(col={},row={}) abs={} hit={}",
                 cursor.x,
                 cursor.y,
                 grid.x,
                 grid.y,
                 abs_line,
-                hover,
+                hover.is_some(),
             );
         }
         if self.engine.set_hover_link(hover.as_deref(), abs_line, grid.x as usize) {

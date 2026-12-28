@@ -29,27 +29,18 @@ impl CellTerm {
     pub fn try_new(config: &CellConfig, spawn: &SpawnConfig<'_>) -> Result<Self> {
         // The cell height is the font's natural line height.
         let cell = jetfish_text::FontManager::cell_size(&config.font)?;
+        let scrollback_limit = scrollback_lines();
 
         let mut state = CellScreen::with_info(Grid::new(config.grid.x as usize, 0), config.info);
         state.set_rows(config.grid.y as usize);
-        // Reserve the scrollback ring once.
-        let scrollback_limit = scrollback_lines();
         // Reserve the burst peak: the ring grows to 2× before trim.
         state.reserve_lines(scrollback_limit.saturating_mul(2));
         state.set_cell_size(cell.x as usize, cell.y as usize);
-        // Honor the configured cursor style; DECSCUSR/OSC 50 overrides.
+        // DECSCUSR/OSC 50 override the configured cursor style.
         state.buf.cursor_shape = config.cursor_style;
 
         let extend = CellTermExt {
-            scrollback: ScrollbackState {
-                archive: ScrollbackArchive {
-                    // Lazily opened: no file is created until the ring overflows.
-                    db: None,
-                    line_count: 0,
-                    disk_limit: scrollback_disk_limit() as i64,
-                },
-                limit: scrollback_limit,
-            },
+            scrollback: ScrollbackState::new(scrollback_limit, scrollback_disk_limit() as i64),
             ..CellTermExt::new(config.font.clone())
         };
         let pty_config = jetfish_runtime::pty::PtyConfig {
@@ -64,8 +55,7 @@ impl CellTerm {
             term_program: config.info.name,
             term_program_version: config.info.version,
         };
-        let term = Self(jetfish_runtime::Term::spawn(&pty_config, state, extend)?);
-        Ok(term)
+        Ok(Self(jetfish_runtime::Term::spawn(&pty_config, state, extend)?))
     }
 
     /// Snapshots the shared atlas pixmaps.

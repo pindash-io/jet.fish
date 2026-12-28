@@ -14,7 +14,6 @@ use calloop::channel::{Channel, Event as ChannelEvent, Sender};
 use calloop::generic::Generic;
 use calloop::ping::{PingSource, make_ping};
 use calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction, RegistrationToken};
-use jetfish_log::escape_bytes;
 use rustix::io::{Errno, fcntl_dupfd_cloexec, read};
 
 use crate::pty::PtyResume;
@@ -141,7 +140,7 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
     // Ping source: flushes any parked chunk, re-enables the read source, or
     // removes both sources when `PtyResume` drops or the receiver disconnects.
     let weak_ping = handle.downgrade();
-    let Ok(reg_ping) = handle.insert_source(ping_src, move |(), (), ()| {
+    match handle.insert_source(ping_src, move |(), (), ()| {
         let Some(h) = weak_ping.upgrade() else {
             return;
         };
@@ -168,16 +167,20 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
         if let Some(tok) = pty_tok_ping.get() {
             let _ = h.enable(&tok);
         }
-    }) else {
-        log::error!(target: "termio", "failed to insert ping source eng={id:?}");
-        return;
-    };
-    ping_token.set(Some(reg_ping));
+    }) {
+        Ok(reg_ping) => {
+            ping_token.set(Some(reg_ping));
+        }
+        Err(e) => {
+            log::error!(target: "termio", "failed to insert ping source eng={id:?} error={e}");
+            return;
+        }
+    }
 
     // Read source: forwards chunks and disables itself in place on backpressure.
     let weak_pty = handle.downgrade();
     let source = Generic::new(fd, Interest::READ, Mode::Level);
-    let Ok(reg_pty) = handle.insert_source(source, move |_, fd, ()| {
+    match handle.insert_source(source, move |_, fd, ()| {
         let Some(h) = weak_pty.upgrade() else {
             return Ok(PostAction::Continue);
         };
@@ -202,14 +205,17 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
             }
         }
         Ok(action)
-    }) else {
-        log::error!(target: "termio", "failed to insert PTY source eng={id:?}");
-        if let Some(tok) = ping_token.take() {
-            handle.remove(tok);
+    }) {
+        Ok(reg_pty) => {
+            pty_token.set(Some(reg_pty));
         }
-        return;
-    };
-    pty_token.set(Some(reg_pty));
+        Err(e) => {
+            log::error!(target: "termio", "failed to insert PTY source eng={id:?} error={e}");
+            if let Some(tok) = ping_token.take() {
+                handle.remove(tok);
+            }
+        }
+    }
 }
 
 /// Drains one read round, returning the source's next action.
@@ -247,21 +253,14 @@ fn drain_master(
     for _ in 0..DRAIN_CHUNK_BUDGET {
         match read(fd, &mut buf) {
             Ok(0) => return mark_exit(id, exited, &throttle.wake, "EOF"),
-            Ok(n) => {
-                if let Some(id) = id
-                    && log::log_enabled!(target: "pty.out", log::Level::Info)
-                {
-                    log::info!(target: "pty.out", "eng={id} {n} bytes: {}", escape_bytes(&buf[..n]));
+            Ok(n) => match tx.try_send(buf[..n].to_vec()) {
+                Ok(()) => woke = true,
+                Err(mpsc::TrySendError::Full(chunk)) => {
+                    pause_source(handle, pty_token, pending, paused, throttle, chunk);
+                    return PostAction::Continue;
                 }
-                match tx.try_send(buf[..n].to_vec()) {
-                    Ok(()) => woke = true,
-                    Err(mpsc::TrySendError::Full(chunk)) => {
-                        pause_source(handle, pty_token, pending, paused, throttle, chunk);
-                        return PostAction::Continue;
-                    }
-                    Err(mpsc::TrySendError::Disconnected(_)) => return PostAction::Remove,
-                }
-            }
+                Err(mpsc::TrySendError::Disconnected(_)) => return PostAction::Remove,
+            },
             Err(Errno::AGAIN) => {
                 if woke {
                     throttle.wake(handle);

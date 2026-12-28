@@ -122,7 +122,7 @@ impl Rendering for CellTerm {
         ordered.extend(decorations);
 
         if ordered.len() > 100_000 {
-            log::info!(target: "mem",
+            log::debug!(target: "mem",
                 "eng={} layout_glyphs={} lines={} alt={}",
                 self.0.id,
                 ordered.len(),
@@ -161,7 +161,7 @@ impl Rendering for CellTerm {
                 grid.x as usize,
                 cell_size,
             ) {
-                log::info!(target: "image",
+                log::debug!(target: "image",
                     "hidden: col={} line={} row={viewport_row} viewport={}x{}",
                     img.anchor.x,
                     img.anchor.y,
@@ -187,7 +187,7 @@ impl Rendering for CellTerm {
                 z_index: img.z_index,
                 pixels: img.pixels.clone(),
             };
-            log::info!(target: "image",
+            log::debug!(target: "image",
                 "visible: id={} kind={:?} col={} row={viewport_row} {:?}x{:?} at=({:.0},{:.0}) z={}",
                 img.id,
                 img.kind,

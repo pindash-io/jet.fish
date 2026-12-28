@@ -61,13 +61,6 @@ impl Lifecycle for CellTerm {
         }
         self.0.ext.resize.signals = signals;
         if signals.had_data() {
-            log::info!(target: "poll",
-                "eng={} (cell) data arrived: lines={} cursor=({},{})",
-                self.0.id,
-                self.0.state.line_count(),
-                self.0.state.cursor_col(),
-                self.0.state.cursor_row(),
-            );
             self.trim_and_archive(true);
             // The alt screen never trims; reclaim the arena's dead bytes.
             if self.0.state.is_alt() {

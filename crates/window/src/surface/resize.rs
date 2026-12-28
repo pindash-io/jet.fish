@@ -57,7 +57,7 @@ impl TerminalSurface {
 
     pub(crate) fn handle_resize(&mut self, width: u32, height: u32) {
         let size = self.inner_size(Vec2::new(width as f32, height as f32));
-        log::info!(target:
+        log::debug!(target:
             "resize",
             "handle_resize {width}x{height} padding={:?} scale={} inner={}x{}",
             self.padding,

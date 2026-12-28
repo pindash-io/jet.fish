@@ -108,7 +108,7 @@ impl GpuContext {
         .whatever_context::<_, jetfish_protocol::Error>("no compatible GPU adapter")?;
         {
             let info = adapter.get_info();
-            log::info!(target:
+            log::debug!(target:
                 "gpu",
                 "adapter={} backend={:?} driver={}",
                 info.name,

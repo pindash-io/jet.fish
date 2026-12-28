@@ -283,7 +283,7 @@ impl SurfaceRender {
             self.vertex_scratch.glyph_vertices.len(),
             jetfish_globals::lock(&gpu.atlas).bg.is_some(),
         );
-        log::info!(target:
+        log::trace!(target:
             "render",
             "rect={}x{}+{}x{} tex={}x{} clear={} bg=({:.3},{:.3},{:.3},{:.3})",
             rect.x,

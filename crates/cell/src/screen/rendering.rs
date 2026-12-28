@@ -12,8 +12,6 @@ use jetfish_command::DefaultColor;
 use jetfish_globals::Bold;
 use jetfish_image::Image;
 use jetfish_style::Attrs;
-#[cfg(any(feature = "kitty", feature = "iterm2", feature = "sixel"))]
-use log::info;
 use vtty::{ColorId, CursorStyle, SgrFlags, TermFlags};
 
 use crate::CellScreen;
@@ -157,7 +155,7 @@ impl CellScreen {
         else {
             // The image is unknown; still consume the cell, the tofu must never
             // render.
-            info!(target: "image",
+            log::trace!(target: "image",
                 "placeholder: image_id={image_id} placement_id={placement_id} has no image; blanking",
             );
             return true;

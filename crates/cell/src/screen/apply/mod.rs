@@ -15,10 +15,8 @@ use jetfish_command::{
 };
 use jetfish_geometry::{CursorPos, Margins, TabStops};
 use jetfish_line::is_wide_trailer;
-use jetfish_log::escape_bytes;
 use jetfish_protocol::Hyperlink;
 use jetfish_style::{Attrs, Style};
-use log::info;
 use vtty::{
     ColorId, ColorSpec, CursorStyle, DEFAULT_BG_ID, DEFAULT_FG_ID, Effects, Perform as _,
     SgrEffect, TermFlags,
