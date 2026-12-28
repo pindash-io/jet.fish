@@ -61,6 +61,8 @@ impl CellTerm {
             },
             cwd: spawn.cwd,
             command: spawn.command,
+            term_program: config.info.name,
+            term_program_version: config.info.version,
         };
         let term = Self(jetfish_runtime::Term::spawn(&pty_config, state, extend)?);
         Ok(term)

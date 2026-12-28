@@ -366,6 +366,8 @@ mod tests {
                 winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
                 cwd: None,
                 command: None,
+                term_program: "jetfish",
+                term_program_version: "0.1.0",
             };
             let Ok((master, child)) = spawn(&config, cmd) else {
                 println!("no pseudo-terminal available; skipping");
@@ -429,6 +431,8 @@ mod tests {
             winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
             cwd: None,
             command: None,
+            term_program: "jetfish",
+            term_program_version: "0.1.0",
         };
         let (master_a, child_a) = spawn(&config, a).unwrap();
         let (rx_a, _, _resume_a) =
@@ -486,6 +490,8 @@ mod tests {
             winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
             cwd: None,
             command: None,
+            term_program: "jetfish",
+            term_program_version: "0.1.0",
         };
         let Ok((master, child)) = spawn(&config, cmd) else {
             println!("no pseudo-terminal available; skipping");

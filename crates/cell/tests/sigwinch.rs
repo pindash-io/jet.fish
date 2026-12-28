@@ -48,6 +48,8 @@ fn spawn_child(cmd: std::process::Command) -> Option<ChildGuard> {
         winsize: rustix::termios::Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: None,
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     match jetfish_runtime::pty::spawn(&config, cmd) {
         Ok((master, pid)) => Some(ChildGuard { master: Some(master), pid }),
@@ -258,6 +260,8 @@ fn child_exits_when_the_master_closes() {
         winsize: rustix::termios::Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: None,
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let Ok((master, child_pid)) = jetfish_runtime::pty::spawn(&config, cmd) else {
         println!("no pseudo-terminal available; skipping");

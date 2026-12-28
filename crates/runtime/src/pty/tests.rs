@@ -87,6 +87,8 @@ fn spawn_pwd(cwd: Option<&Path>) -> Option<String> {
         winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd,
         command: None,
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let (master, child) = spawn(&config, cmd).ok()?;
     let bytes = drain_master(std::fs::File::from(master));
@@ -253,6 +255,8 @@ fn foreground_pgrp_reports_live_session_group_on_spawned_pty() {
         winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: Some(&cmd),
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
 
@@ -290,6 +294,8 @@ fn terminate_shell_returns_without_blocking_when_child_ignores_sighup() {
         winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: Some(&cmd),
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
     // Give `/bin/sh` a moment to install `trap '' HUP`.
@@ -337,6 +343,8 @@ fn spawn_restores_default_sigpipe_in_child() {
         winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: Some(&cmd),
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
     let (rx, exited, _resume) = crate::register(&master, wake, None).expect("register");
@@ -385,6 +393,8 @@ fn register_flushes_final_bytes_before_setting_exited() {
         winsize: Winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 },
         cwd: None,
         command: Some(&cmd),
+        term_program: "jetfish",
+        term_program_version: "0.1.0",
     };
     let (master, pid) = spawn_shell(&cfg).expect("spawn_shell");
     let (rx, exited, _resume) = crate::register(&master, wake, None).expect("register");
