@@ -23,7 +23,7 @@ default.
 use jetfish_config::Config;
 
 let config = Config::default();
-assert!(!config.bold_is_bright);
+assert!(!config.theme.bold_is_bright.unwrap_or(false));
 ```
 
 <!-- cargo-rdme end -->

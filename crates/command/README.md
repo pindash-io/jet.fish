@@ -5,7 +5,7 @@
 `VT` command model and its apply contract.
 
 Byte parser decodes into a [`Command`](https://docs.rs/jetfish_command/latest/jetfish_command/command/types/enum.Command.html), and a screen applies it through
-[`Apply::apply`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/trait.Apply.html#tymethod.apply). The crate owns the parsers, the codec and the [`Commands`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/struct.Commands.html)
+[`Apply::apply`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/apply/trait.Apply.html#tymethod.apply). The crate owns the parsers, the codec and the [`Commands`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/struct.Commands.html)
 buffer.
 
 Every module is private. The crate exposes one flat surface.
@@ -16,7 +16,7 @@ Every module is private. The crate exposes one flat surface.
   [`Hyperlink`](https://docs.rs/jetfish_protocol/latest/jetfish_protocol/hyperlink/struct.Hyperlink.html) and [`ShellPrompt`](https://docs.rs/jetfish_command/latest/jetfish_command/command/shell_prompt/struct.ShellPrompt.html).
 - [`Csi`](https://docs.rs/jetfish_command/latest/jetfish_command/command/csi/struct.Csi.html), [`Dcs`](https://docs.rs/jetfish_command/latest/jetfish_command/command/dcs/struct.Dcs.html), [`Esc`](https://docs.rs/jetfish_command/latest/jetfish_command/command/esc/struct.Esc.html), [`Osc`](https://docs.rs/jetfish_command/latest/jetfish_command/command/osc/struct.Osc.html) and [`KittyColorOp`](https://docs.rs/jetfish_command/latest/jetfish_command/command/kitty_color/enum.KittyColorOp.html) parse the wire
   form, dispatching through their [`Handler`](https://docs.rs/jetfish_command/latest/jetfish_command/command/dispatch/trait.Handler.html)s.
-- [`Apply`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/trait.Apply.html) and the [`Commands`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/struct.Commands.html) buffer hand a decoded command to a screen.
+- [`Apply`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/apply/trait.Apply.html) and the [`Commands`](https://docs.rs/jetfish_command/latest/jetfish_command/commands/struct.Commands.html) buffer hand a decoded command to a screen.
 - [`EncodeSeq`](https://docs.rs/jetfish_command/latest/jetfish_command/command/codec/trait.EncodeSeq.html) and [`DecodeSeq`](https://docs.rs/jetfish_command/latest/jetfish_command/command/codec/trait.DecodeSeq.html) round-trip it back to bytes.
 - [`QueryContext`](https://docs.rs/jetfish_command/latest/jetfish_command/query/struct.QueryContext.html) and the report formatters answer a query, using the
   caller-supplied terminal name and version for the `XTVERSION` reply.
