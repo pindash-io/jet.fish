@@ -320,19 +320,7 @@ jobs:
             rustc --version
             VER="$(cargo pkgid -p jetfish | cut -d@ -f2)"
             cargo build --release --locked -p jetfish
-            rm -rf stage dist
-            mkdir -p stage/usr/local/bin stage/usr/local/share/licenses/jetfish dist
-            cp target/release/jetfish stage/usr/local/bin/jetfish
-            cp LICENSE-APACHE LICENSE-MIT stage/usr/local/share/licenses/jetfish/
-            printf 'name: jetfish\nversion: "%s"\norigin: x11/jetfish\ncomment: GPU-accelerated terminal emulator in Rust and wgpu\ndesc: The terminal for the long way home.\nmaintainer: fundon@pindash.io\nwww: https://jet.fish\nprefix: /usr/local\n' "${VER}" > +MANIFEST
-            cat > pkg-plist <<EOF
-            bin/jetfish
-            share/licenses/jetfish/LICENSE-APACHE
-            share/licenses/jetfish/LICENSE-MIT
-            EOF
-            pkg create -M +MANIFEST -p pkg-plist -r stage -o dist
-            mv dist/jetfish-*.pkg "dist/jetfish-${VER}-freebsd-x86_64.pkg"
-            pkg info -lF "dist/jetfish-${VER}-freebsd-x86_64.pkg" | grep -q '/usr/local/bin/jetfish'
+            sh packaging/freebsd/build.sh "${VER}"
       - uses: actions/upload-artifact@v4
         with:
           name: jetfish-freebsd-x86_64

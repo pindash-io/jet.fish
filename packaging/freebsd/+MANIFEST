@@ -1,0 +1,8 @@
+name: jetfish
+version: "@VERSION@"
+origin: x11/jetfish
+comment: GPU-accelerated terminal emulator in Rust and wgpu
+desc: The terminal for the long way home.
+maintainer: fundon@pindash.io
+www: https://jet.fish
+prefix: /usr/local
