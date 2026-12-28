@@ -130,17 +130,6 @@ jobs:
             echo "run_themes=$RUN_THEMES"
           } | tee -a "$GITHUB_OUTPUT"
 
-  debug-prepare:
-    needs: prepare
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Dump needs context
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          echo "$NEEDS_JSON"
-
   themes:
     name: themes
     needs: prepare
