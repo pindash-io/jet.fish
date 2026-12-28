@@ -20,22 +20,22 @@ pub fn url_at(text: &str, char_idx: usize) -> Option<(usize, usize, &str)> {
         return None;
     }
 
-    let (start, end) = token_range(&chars, ci)?;
-    let token = text.get(chars.get(start)?.0..chars.get(end).map_or(text.len(), |(b, _)| *b))?;
+    let (start, end) = token_range(&chars, ci);
+    let token = &text[chars[start].0..chars.get(end).map_or(text.len(), |&(b, _)| b)];
     let (off, url) = url_within(token)?;
     // The pointer must be at or past the URL's start; a hit on trailing
     // punctuation still reports the trimmed URL.
-    let url_start = start + token.get(..off)?.chars().count();
-    (ci >= url_start).then(|| (url_start, url_start + url.chars().count(), url))
+    let url_start = start + token[..off].chars().count();
+    (ci >= url_start).then_some((url_start, url_start + url.chars().count(), url))
 }
 
 /// Returns the token's char range `(start, end)` containing `ci`.
-fn token_range(chars: &[(usize, char)], ci: usize) -> Option<(usize, usize)> {
+fn token_range(chars: &[(usize, char)], ci: usize) -> (usize, usize) {
     // The token spans the last break before `ci` to the first break at/after it.
-    let start = chars.get(..ci)?.iter().rposition(|&(_, c)| is_url_break(c)).map_or(0, |i| i + 1);
+    let start = chars[..ci].iter().rposition(|&(_, c)| is_url_break(c)).map_or(0, |i| i + 1);
     let end =
-        chars.get(ci..)?.iter().position(|&(_, c)| is_url_break(c)).map_or(chars.len(), |i| ci + i);
-    Some((start, end))
+        chars[ci..].iter().position(|&(_, c)| is_url_break(c)).map_or(chars.len(), |i| ci + i);
+    (start, end)
 }
 
 /// Returns `true` if `c` terminates a URL token.
@@ -51,10 +51,11 @@ fn trim_trailing(token: &str) -> &str {
 /// Returns `true` if `url` is an absolute hierarchical URL, `scheme://...` or a
 /// `www....` host with an implicit `https://`.
 fn is_url(url: &str) -> bool {
-    let candidate: std::borrow::Cow<'_, str> = if url.starts_with("www.") {
-        std::borrow::Cow::Owned(format!("https://{url}"))
+    use std::borrow::Cow;
+    let candidate: Cow<'_, str> = if url.starts_with("www.") {
+        Cow::Owned(format!("https://{url}"))
     } else if url.contains("://") {
-        std::borrow::Cow::Borrowed(url)
+        Cow::Borrowed(url)
     } else {
         return false;
     };

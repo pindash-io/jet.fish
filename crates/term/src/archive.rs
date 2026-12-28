@@ -20,6 +20,12 @@ pub struct ScrollbackArchive {
 }
 
 impl ScrollbackArchive {
+    /// Creates an unopened archive with the given head-retention cap.
+    #[must_use]
+    pub const fn new(disk_limit: i64) -> Self {
+        Self { db: None, line_count: 0, disk_limit }
+    }
+
     /// Returns `true` if there is still disk headroom to write more overflow.
     pub(super) const fn has_headroom(&self) -> bool {
         self.line_count < self.disk_limit

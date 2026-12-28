@@ -131,33 +131,17 @@ impl<SCREEN: TermInput, E: TermExt> Term<SCREEN, E> {
         encode_key(key, mods, encoding, KeyEventKind::Press, self.key_modes(), None)
     }
 
-    /// Writes the encoded key bytes to the PTY, with the `pty.in` log line.
-    pub fn write_key(&self, key: &Key, mods: Modifiers, b: &[u8]) {
-        // No dedup: vim's `gg` repeats arrive under 5 ms apart and must not be
-        // swallowed; winit's `is_synthetic` covers platform duplication.
-        log::info!(target:
-            "pty.in",
-            "eng={} key={:?} mods={:?} bytes: {}",
-            self.id,
-            key,
-            mods,
-            jetfish_log::escape_bytes(b)
-        );
-        self.write_pty(b);
-    }
-
     /// Writes raw bytes to the PTY.
     pub fn write_pty(&self, bytes: &[u8]) {
         write_fd_all(self.pty.as_fd(), bytes);
     }
 
-    /// Encodes a press-only key and writes it to the PTY, with the `pty.in` log
-    /// line.
+    /// Encodes a press-only key and writes it to the PTY.
     pub fn write_encoded_key(&self, key: &Key, mods: Modifiers) {
         let Some(b) = self.encode_input_key(key, mods) else {
             return;
         };
-        self.write_key(key, mods, b.as_bytes());
+        self.write_pty(b.as_bytes());
     }
 
     /// Returns the grid size in cells, read from the screen.

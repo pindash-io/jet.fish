@@ -104,7 +104,7 @@ impl CellScreen {
                     self.query_context(self.cursor_report_position(), self.keyboard.flags.bits());
                 if let Some(b) = ctx.query_reply(&q, self.active_palette()) {
                     if matches!(q, Query::Version) {
-                        info!(target: "query", "xtversion reply: {}", escape_bytes(b.as_bytes()));
+                        log::debug!(target: "query", "xtversion reply len={}", b.len());
                     }
                     self.push_reply(b.as_bytes());
                 }

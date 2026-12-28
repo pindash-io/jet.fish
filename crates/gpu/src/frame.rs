@@ -92,15 +92,15 @@ pub fn upload_images(
     image_texture: &wgpu::Texture,
     images: &[ImageQuad],
 ) -> Vec<ImagePrimitive> {
-    if !images.is_empty() {
-        log::info!(target:
-            "image",
+    if let [first, ..] = images {
+        log::debug!(
+            target: "image",
             "upload {} image(s) rect=({:.0},{:.0} {:.0}x{:.0})",
             images.len(),
-            images[0].x,
-            images[0].y,
-            images[0].w,
-            images[0].h,
+            first.x,
+            first.y,
+            first.w,
+            first.h,
         );
     }
     let max_w = image_texture.size().width;

@@ -36,7 +36,7 @@ use jetfish_geometry::{Font, Grid, ScrollAnchor};
 use jetfish_globals::{SCROLLBACK_BURST_TRIM_MIN, scrollback_disk_limit, scrollback_lines};
 use jetfish_layout::{cells_for_extent, visible_range_for};
 use jetfish_line::Materialized;
-use jetfish_log::{TraceFrame, escape_bytes};
+use jetfish_log::TraceFrame;
 use jetfish_protocol::{Activity, Result, new_hasher};
 use jetfish_shell::TermInput;
 

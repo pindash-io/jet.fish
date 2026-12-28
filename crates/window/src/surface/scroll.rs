@@ -97,9 +97,6 @@ impl TerminalSurface {
     }
 
     pub(crate) fn handle_scroll(&mut self, ev: &winit::event::WindowEvent) {
-        if let winit::event::WindowEvent::MouseWheel { delta, .. } = ev {
-            log::info!(target: "wheel", "delta={delta:?}");
-        }
         // Wheel events also go to the engine, `SGR`/X10.
         self.forward_mouse(ev);
         // Resize and scroll-to-input suppress wheel deltas briefly.

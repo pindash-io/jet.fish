@@ -70,10 +70,6 @@ impl CellTerm {
         let cw = (cursor_cells as f32 * geom.cell_w).round();
         let cy = row as f32 * geom.cell_h;
         let ch = geom.cell_h.ceil();
-        log::info!(target:
-            "cursor",
-            "col={col} snapped={snapped_col} cells={cursor_cells} x={cx} w={cw} y={cy} row={row}"
-        );
         let fg = u32_to_rgba(self.0.state.shared.theme.defaults.cursor);
 
         // A blinking cursor is hidden during the blink-off phase; a steady,

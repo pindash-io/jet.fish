@@ -10,7 +10,6 @@ use jetfish_geometry::Font;
 use jetfish_protocol::Spans;
 use jetfish_style::Style;
 use jetfish_text::{ColorBrush, FontManager};
-use log::info;
 use parley::setting::Tag;
 use parley::{
     FontContext, FontFamily, FontFeature, FontFeatures, FontWeight, Layout, LayoutContext,
@@ -51,7 +50,7 @@ fn push_span_style(
         builder.push(StyleProperty::Brush(ColorBrush::new(bg)), range);
     }
     if style.flags.contains(SgrFlags::BOLD) {
-        info!(target: "font",
+        log::trace!(target: "font",
             "bold span weight={bold_weight} range={:?} flags={:?}",
             range,
             style.flags,
@@ -72,7 +71,7 @@ fn push_default_styles(
     ligatures: bool,
 ) {
     let families = FontManager::font_families(font);
-    info!(target: "font",
+    log::trace!(target: "font",
         "default weight={} bold_weight={} size={} family={:?}",
         font.weight,
         font.bold_weight,

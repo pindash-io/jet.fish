@@ -28,7 +28,6 @@ jetfish_geometry.workspace = true
 jetfish_globals.workspace = true
 jetfish_image.workspace = true
 jetfish_line.workspace = true
-jetfish_log.workspace = true
 jetfish_protocol.workspace = true
 jetfish_shell.workspace = true
 jetfish_style.workspace = true
@@ -51,6 +50,7 @@ hotpath = { workspace = true, optional = true }
 jetfish_engine.workspace = true
 jetfish_gpu.workspace = true
 jetfish_layout.workspace = true
+jetfish_log.workspace = true
 jetfish_primitive.workspace = true
 jetfish_runtime.workspace = true
 jetfish_scrollback.workspace = true

@@ -6,7 +6,6 @@
 use alloc::vec::Vec;
 
 use jetfish_protocol::Result;
-use log::info;
 use vello_cpu::color::palette::css::BLACK;
 use vello_cpu::kurbo::Affine;
 use vello_cpu::{Glyph, RenderContext, RenderMode, Resources};
@@ -23,13 +22,13 @@ pub(super) fn drain(num_threads: u16) -> Result<bool> {
     if queued.is_empty() {
         return Ok(false);
     }
-    info!(target: "raster", "drain {} runs", queued.len());
+    log::trace!(target: "raster", "drain {} runs", queued.len());
     let mut ctx = jetfish_globals::lock(shared_render_context(num_threads));
     let res = Raster::shared().resources();
     let mut res = jetfish_globals::lock(&res);
     let dirty = rasterize_batch(&mut ctx, &mut res, &queued);
     let pc = res.pixmaps().map_or(0, |p| p.len());
-    info!(target: "raster",
+    log::trace!(target: "raster",
         "drain done runs={} pixmaps={pc} dirty={dirty:?}",
         queued.len()
     );

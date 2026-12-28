@@ -6,11 +6,9 @@
 //! Linewrapped-aware re-wrap on resize.
 
 use alloc::collections::VecDeque;
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use jetfish_line::{Line, Materialized};
-use log::info;
 
 use super::{CellScreen, Flags, clamp_row, push_logical};
 
@@ -31,17 +29,7 @@ impl CellScreen {
     /// Re-wraps everything above `clip_from` and leaves `clip_from..`, the app's
     /// live rows, untouched.
     pub(crate) fn reflow_clip_from(&mut self, new_cols: usize, clip_from: usize) {
-        let dump = |i: usize| -> String {
-            self.lines.get(i).map(|l| l.text(&self.text, self.offset)).unwrap_or_default()
-        };
-        let trunc = |s: &str| -> String { s.chars().take(30).collect() };
-        info!(target: "resize",
-            "clip cursor={} clip_from={clip_from} top={:?} bottom={:?} last={:?}",
-            self.cursor.y,
-            trunc(&dump(clip_from)),
-            trunc(&dump(self.lines.len().saturating_sub(1))),
-            trunc(&dump(self.lines.len().saturating_sub(2))),
-        );
+        log::debug!(target: "resize", "clip cursor={} clip_from={clip_from}", self.cursor.y);
         self.reflow_impl(new_cols, Some(clip_from));
     }
 
@@ -110,14 +98,15 @@ impl CellScreen {
         out.extend(viewport);
         self.lines = out;
         let out_cells: usize = self.lines.iter().map(|l| l.len()).sum();
-        info!(target: "reflow",
+        log::debug!(
+            target: "reflow",
             "reflow cols={}->{} lines={}->{} cells={}->{}",
             self.shared.grid.x,
             new_cols,
             old_lines,
             self.lines.len(),
             total_cells,
-            out_cells
+            out_cells,
         );
 
         // Recompute the cursor: bottom-anchor with a prompt, else the

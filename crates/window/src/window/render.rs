@@ -9,7 +9,6 @@ impl Window {
     /// Commits the surface with its current content to unblock winit's frame
     /// callback.
     pub(crate) fn present_now(&mut self, clipboard: &mut Option<arboard::Clipboard>) {
-        log::info!(target: "recover", "present_now (render+commit)");
         // Reconcile the swapchain with the actual window size first: a workspace
         // move resizes the window off-screen while `RedrawRequested` is throttled.
         self.sync_surface_size();
@@ -50,7 +49,7 @@ impl Window {
         if self.redraw_queued.get()
             && self.redraw_queued_at.get().is_some_and(|t| t.elapsed() >= stall)
         {
-            log::info!(target: "recover", "stalled redraw recovered");
+            log::debug!(target: "recover", "stalled redraw recovered");
             self.present_now(clipboard);
             self.redraw_queued_at.set(Some(Instant::now()));
         }
@@ -106,7 +105,7 @@ impl Window {
         };
         {
             let config = &self.renderer.config;
-            log::info!(target:
+            log::debug!(target:
                 "swap",
                 "config={}x{} texture={}x{}",
                 config.width,
@@ -136,7 +135,7 @@ impl Window {
         match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) => Some(f),
             wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
-                log::trace!(target: "redraw", "get_current_texture=Suboptimal");
+                log::debug!(target: "redraw", "get_current_texture=Suboptimal");
                 drop(f);
                 // Use the window-sized config, not the surface's split rect.
                 surface.configure(&self.renderer.gpu.device, &self.renderer.config);
@@ -157,13 +156,17 @@ impl Window {
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
                 // The underlying surface changed; reconfigure and retry.
-                log::trace!(target: "redraw", "get_current_texture=Outdated");
+                log::debug!(target: "redraw", "get_current_texture=Outdated");
                 surface.configure(&self.renderer.gpu.device, &self.renderer.config);
                 self.renderer.window.request_redraw();
                 None
             }
-            wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Validation => {
-                log::trace!(target: "redraw", "get_current_texture=Lost/Validation");
+            wgpu::CurrentSurfaceTexture::Lost => {
+                log::debug!(target: "redraw", "get_current_texture=Lost");
+                None
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                log::warn!(target: "redraw", "get_current_texture=Validation");
                 None
             }
         }

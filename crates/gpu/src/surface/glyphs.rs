@@ -98,7 +98,7 @@ impl SurfaceRender {
             }),
         };
         self.last_y_shift = y_shift;
-        log::info!(target:
+        log::debug!(target:
             "yshift",
             "y_shift={y_shift} scroll_y={scroll_y} cell_h={cell_h} inner_y={} grid_h={} post_tui={post_tui} overflow={content_overflows} anchor={:?}",
             inner.y,
@@ -227,7 +227,7 @@ impl SurfaceRender {
                 u64::from(gpu.image_texture.width()) * u64::from(gpu.image_texture.height()) * 4;
             let glyph_buf: u64 = gpu.glyph_vertex_buf.iter().map(|b| b.size()).sum();
             let path_buf: u64 = gpu.path_vertex_buf.iter().map(|b| b.size()).sum();
-            log::info!(target:
+            log::debug!(target:
                 "mem",
                 "gpu visible={} atlas_mem={} image_atlas={} glyph_buf={} path_buf={}",
                 visible.len(),

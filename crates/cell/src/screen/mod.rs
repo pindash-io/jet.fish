@@ -17,7 +17,6 @@ use jetfish_line::{Cell, Line, Materialized, StyleSet, erase_full};
 use jetfish_shell::{Screen, State, TermInput, TerminalInfo};
 #[cfg(test)]
 use jetfish_style::Attrs;
-use log::info;
 use vtty::{DEFAULT_BG_ID, TermFlags};
 
 use crate::CellExt;
@@ -292,11 +291,11 @@ impl CellScreen {
                 Line::Cells(m) => m.dead_len = 0,
             }
         }
-        info!(target: "arena",
+        log::debug!(target: "arena",
             "compact text arena: {} -> {} bytes (dead {} reclaimed)",
             state.text.capacity(),
             rebuilt.len(),
-            dead
+            dead,
         );
         state.text = rebuilt;
         state.offset = 0;
