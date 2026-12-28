@@ -24,6 +24,7 @@ on:
           - linux-aarch64-rpm
           - freebsd-x86_64
           - netbsd-x86_64
+          - themes
         default: all
 
 permissions:
@@ -62,6 +63,7 @@ jobs:
       rpm_matrix: ${{ steps.plan.outputs.rpm_matrix }}
       run_freebsd: ${{ steps.plan.outputs.run_freebsd }}
       run_netbsd: ${{ steps.plan.outputs.run_netbsd }}
+      run_themes: ${{ steps.plan.outputs.run_themes }}
     steps:
       - name: Resolve build targets
         id: plan
@@ -109,8 +111,9 @@ jobs:
           RUN_RPM=$([ "$RPM_MATRIX" != "[]" ] && echo true || echo false)
           RUN_FREEBSD=$([[ "$TARGET" == "all" || "$TARGET" == "freebsd-x86_64" ]] && echo true || echo false)
           RUN_NETBSD=$([[ "$TARGET" == "all" || "$TARGET" == "netbsd-x86_64" ]] && echo true || echo false)
+          RUN_THEMES=$([[ "$TARGET" == "all" || "$TARGET" == "themes" ]] && echo true || echo false)
 
-          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_FREEBSD && ! $RUN_NETBSD; then
+          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_FREEBSD && ! $RUN_NETBSD && ! $RUN_THEMES; then
             echo "::error::Unknown target: $TARGET"
             exit 1
           fi
@@ -124,18 +127,46 @@ jobs:
             echo "rpm_matrix=$RPM_MATRIX"
             echo "run_freebsd=$RUN_FREEBSD"
             echo "run_netbsd=$RUN_NETBSD"
+            echo "run_themes=$RUN_THEMES"
           } | tee -a "$GITHUB_OUTPUT"
 
-  debug-prepare:
+  themes:
+    name: themes
     needs: prepare
-    if: always()
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_themes == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Dump needs context
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.101.0"
+
+      - name: restore cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: themes
+
+      - name: Build the converter
+        run: cargo build --release --locked -p jetfish_config --features tools --bin iterm2-themes
+
+      - name: Convert iTerm2 color schemes to Jetfish themes
         run: |
-          echo "$NEEDS_JSON"
+          set -euo pipefail
+          URL="$(curl -fsSL https://api.github.com/repos/mbadolato/iTerm2-Color-Schemes/releases/latest \
+            | jq -r '.assets[] | select(.name == "iterm2-themes.tgz") | .browser_download_url')"
+          test -n "${URL}"
+          curl -fsSL -o /tmp/themes.tgz "${URL}"
+          mkdir -p /tmp/themes dist/themes
+          tar -xzf /tmp/themes.tgz -C /tmp/themes --strip-components=1
+          ./target/release/iterm2-themes /tmp/themes dist/themes
+          tar -czf dist/jetfish-themes.tar.gz -C dist themes
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetfish-themes
+          path: dist/jetfish-themes.tar.gz
+          if-no-files-found: error
 
   build:
     name: ${{ matrix.target }}
@@ -376,7 +407,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build, build-pacman, rpm, freebsd, netbsd]
+    needs: [build, build-pacman, rpm, freebsd, netbsd, themes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency:
@@ -429,25 +460,43 @@ jobs:
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
+      - name: Install minisign
+        run: |
+          set -euo pipefail
+          tmp="${RUNNER_TEMP}/minisign"
+          mkdir -p "${tmp}"
+          curl -fsSL -o "${tmp}/minisign.tgz" \
+            https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz
+          tar -xzf "${tmp}/minisign.tgz" -C "${tmp}"
+          sudo install -m 755 "${tmp}/minisign-linux/$(uname -m)/minisign" /usr/local/bin/minisign
+          minisign -v
+
       - name: Sign release artifacts with minisign
         env:
           MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
           MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y minisign
-          KEY_FILE="${RUNNER_TEMP}/minisign.key"
+          KEY_FILE="${RUNNER_TEMP}/minisign2.key"
           PASS_FILE="${RUNNER_TEMP}/minisign.password"
           trap 'rm -f "${KEY_FILE}" "${PASS_FILE}"' EXIT
+          umask 077
           printf '%s\n' "${MINISIGN_KEY}" > "${KEY_FILE}"
           printf '%s\n' "${MINISIGN_PASSWORD}" > "${PASS_FILE}"
-          chmod 600 "${KEY_FILE}" "${PASS_FILE}"
           for f in dist/*; do
+            [ -f "${f}" ] || continue
             case "${f}" in
-              *.minisig|*/SHA256SUMS.txt) continue ;;
+              *.minisig|*.minisig2|*/SHA256SUMS.txt) continue ;;
             esac
             minisign -S -s "${KEY_FILE}" -m "${f}" -t "jet.fish ${GITHUB_REF_NAME}" < "${PASS_FILE}"
+          done
+
+      - name: Verify release signatures with minisign
+        run: |
+          set -euo pipefail
+          for f in dist/*.minisig2; do
+            [ -f "${f}" ] || continue
+            minisign -V -P "U0ybHYy7CxGJL9yUzxzZSuCjT+mJ3gg9djujVEh3Dm4slmI3zlATg8GM" -m "${f%.minisig2}"
           done
 
       - name: Publish GitHub Release

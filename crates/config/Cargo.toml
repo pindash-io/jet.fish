@@ -24,6 +24,9 @@ serde = [
     "jetfish_geometry/serde",
 ]
 
+# Build tools, e.g. `iterm2-themes`.
+tools = ["serde", "dep:plist"]
+
 [dependencies]
 jetfish_color.workspace = true
 jetfish_geometry.workspace = true
@@ -32,8 +35,14 @@ vtty.workspace = true
 
 compact_str.workspace = true
 
+plist = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 toml_edit = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "iterm2-themes"
+path = "src/bin/iterm2-themes.rs"
+required-features = ["tools"]
