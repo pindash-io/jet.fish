@@ -5,7 +5,6 @@
 
 use jetfish_color::base16::base16_palette;
 use jetfish_command::DefaultColor;
-use jetfish_globals::Bold;
 use vtty::{ColorId, CursorStyle, Parser, UnderlineStyle, blend_faint};
 
 use super::*;
@@ -192,13 +191,12 @@ fn resolve_pair_returns_fg_then_bg() {
 #[test]
 fn bold_maps_ansi_fg_to_bright() {
     // `SGR 1`+`31` resolves to bright red when bold_is_bright.
-    Bold::set_bright(true);
     let (mut s, mut parser) = fresh(10);
+    s.0.shared.theme.bold_is_bright = true;
     parser.advance(&mut s, b"\x1b[31m");
     assert_eq!(s.resolve_fg(&s.pen, 0, 0), resolve(&s, ColorId(1)));
     parser.advance(&mut s, b"\x1b[1m");
     assert_eq!(s.resolve_fg(&s.pen, 0, 0), resolve(&s, ColorId(9)), "bold maps red to bright red");
-    Bold::set_bright(false);
 }
 
 #[test]

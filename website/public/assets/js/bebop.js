@@ -10,6 +10,47 @@ await init();
   var input = document.getElementById("bbInput");
   if (!host || !form || !input) return;
 
+  // Connecting status line, shown above the terminal until it settles.
+  var reduce = false;
+  try {
+    reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (error) {}
+
+  var line = document.createElement("div");
+  line.className = "bs-linkline";
+  line.setAttribute("aria-hidden", "true");
+  var bars = document.createElement("span");
+  bars.className = "link-bars";
+  bars.textContent = "▁▁▁";
+  var state = document.createElement("span");
+  state.className = "link-state";
+  state.textContent = "connecting";
+  line.appendChild(bars);
+  line.appendChild(document.createTextNode("  "));
+  line.appendChild(state);
+
+  var connected = false;
+  var lineLive = true;
+  var connect = () => {
+    if (connected) return;
+    connected = true;
+    bars.textContent = "▂▄▆";
+    state.textContent = "connected";
+    line.classList.add("is-connected");
+  };
+  var frames = ["▂▁▁", "▂▄▁", "▂▄▆"];
+  var fi = 0;
+  var step = () => {
+    if (connected) return;
+    if (fi < frames.length) {
+      bars.textContent = frames[fi];
+      fi += 1;
+      setTimeout(step, 150);
+    } else {
+      connect();
+    }
+  };
+
   var term = new Terminal();
   var gridCols = 0;
   var gridRows = 0;
@@ -38,13 +79,17 @@ await init();
   var feed = (text) => term.feed(text);
   var render = () => {
     host.innerHTML = term.render();
+    var termEl = host.firstElementChild;
+    if (termEl && lineLive) host.insertBefore(line, termEl);
   };
 
   var prompt = () => cyan + "jet@bebop" + RESET + " " + muted + "~" + RESET + " " + amber + "❯" + RESET;
 
   var intro = () => {
     feed(amber + "SESSION" + RESET + " / 2071.04.03\n");
-    feed(cyan + "jet.fish" + RESET + " v0.1.0-alpha / demo session\n");
+    var meta = document.querySelector('meta[name="jetfish-version"]');
+    var ver = meta ? meta.content : "0.1.0";
+    feed(cyan + "jet.fish" + RESET + " v" + ver + " / demo session\n");
     feed("\n");
     var cmds = ["help", "stack", "features", "theme", "clear"];
     feed(muted + "try " + RESET + cmds.map((c) => amber + c + RESET).join(muted + ", " + RESET) + "\n");
@@ -54,7 +99,7 @@ await init();
     var row = (key, description) => "  " + amber + BOLD + key.padEnd(11) + RESET + muted + description + RESET;
     feed(row("stack", "pipeline tree (Event, PTY & Window -> Protocol I/O -> Layout & Grid -> Rasterization)") + "\n");
     feed(row("features", "what works today") + "\n");
-    feed(row("theme", "preview CIELAB-derived xterm-256 cube") + "\n");
+    feed(row("theme", "preview the base16 + CIELAB xterm-256 cube") + "\n");
     feed(row("clear", "reset console") + "\n");
   };
 
@@ -65,31 +110,31 @@ await init();
       ["Layout & Grid", "Parley + Skrifa + ICU4X + vtty_width", "row shaping, wrapping, wide CJK, emoji, grapheme clusters"],
       ["Rasterization", "Glifo + Vello CPU -> wgpu", "SIMD rasterization into paged atlas slots"]
     ];
-    feed(cyan + "jet.fish" + RESET + "\n");
     items.forEach((item, index) => {
       var last = index === items.length - 1;
-      feed(muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(20) + RESET + cyan + item[1] + RESET + "\n");
-      feed(muted + (last ? "   └─ " : "│  └─ ") + RESET + muted + item[2] + RESET + "\n");
+      feed("  " + muted + (last ? "└─ " : "├─ ") + RESET + BOLD + item[0].padEnd(20) + RESET + cyan + item[1] + RESET + "\n");
+      feed("  " + muted + (last ? "      " : "│     ") + RESET + muted + item[2] + RESET + "\n");
     });
   };
 
   var features = () => {
     var feature = (key, description) => "  " + amber + BOLD + "- " + key + RESET + muted + description + RESET;
-    feed(feature("VT/xterm emulation:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
-    feed(feature("Inline images:", " Sixel, kitty graphics, iTerm2") + "\n");
-    feed(feature("Programming ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
-    feed(feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)") + "\n");
-    feed(feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube") + "\n");
     feed(feature("Windows, tabs, and splits:", " multiple surfaces on one wgpu context") + "\n");
     feed(feature("Shell integration:", " OSC 133 prompt/command markers, OSC 7 working directory") + "\n");
-    feed(feature("OSC controls:", " hyperlinks (OSC 8), clipboard (OSC 52), notifications (OSC 9/99/777)") + "\n");
     feed(feature("Input:", " kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting") + "\n");
+    feed(feature("VT/xterm emulation:", " scroll regions, margins, alt screen, DEC 2026 synchronized output") + "\n");
+    feed(feature("Inline images:", " Sixel, kitty graphics, iTerm2") + "\n");
+    feed(feature("OSC controls:", " hyperlinks (OSC 8), clipboard (OSC 52), notifications (OSC 9/99/777)") + "\n");
+    feed(feature("Unicode:", " wide CJK, emoji, grapheme clusters (ICU4X + vtty_width)") + "\n");
+    feed(feature("Programming ligatures:", " liga/calt, split at selection and SGR boundaries") + "\n");
+    feed(feature("Themes:", " base16 and xterm-256 with a CIELAB-derived 6x6x6 cube") + "\n");
   };
 
   var theme = () => {
-    feed(muted + "base16 anchors" + RESET + " " + cyan + "->" + RESET + " " + muted + "CIELAB interpolation" + RESET + " " + cyan + "->" + RESET + " " + muted + "6x6x6 xterm-256 cube" + RESET + "\n");
+    feed("  " + muted + "base16 anchors" + RESET + " " + cyan + "->" + RESET + " " + muted + "CIELAB interpolation" + RESET + " " + cyan + "->" + RESET + " " + muted + "6x6x6 xterm-256 cube" + RESET + "\n");
     var out = "";
     for (var r = 0; r < 6; r += 1) {
+      out += "  ";
       for (var g = 0; g < 6; g += 1) {
         for (var b = 0; b < 6; b += 1) {
           out += sgr("38;5;" + (16 + r * 36 + g * 6 + b)) + "█";
@@ -107,7 +152,7 @@ await init();
       case "stack": stack(); break;
       case "features": features(); break;
       case "theme": theme(); break;
-      case "clear": term.clear(); intro(); break;
+      case "clear": term.clear(); intro(); lineLive = false; line.remove(); break;
       case "": break;
       default: feed(red + "command not found: " + RESET + command + "\n");
     }
@@ -208,4 +253,9 @@ await init();
   fit();
   intro();
   render();
+  if (reduce) {
+    connect();
+  } else {
+    setTimeout(step, 160);
+  }
 })();

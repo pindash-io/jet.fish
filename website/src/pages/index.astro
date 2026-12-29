@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import { version } from "../version";
 ---
 
 <Base>
@@ -92,7 +93,7 @@ import Base from "../layouts/Base.astro";
                             <span>Get started</span>
                         </div>
                         <span class="bs-version">
-                            v0.1.0-alpha <b>source available</b>
+                            v{version} <b>source available</b>
                         </span>
                     </div>
                     <!-- Downloads hidden until release.
@@ -188,12 +189,12 @@ import Base from "../layouts/Base.astro";
                     </a>
                     <a
                         class="bs-install-secondary"
-                        href="https://github.com/pindash-io/jet.fish#readme"
+                        href="https://github.com/pindash-io/jet.fish/releases"
                         target="_blank"
                         rel="noopener noreferrer"
                     >
                         <b>Install</b>
-                        <small>preview — build from source</small>
+                        <small>download the preview</small>
                     </a>
                 </div>
             </div>
@@ -220,13 +221,6 @@ import Base from "../layouts/Base.astro";
                                 <div class="bb-nebula"></div>
                             </div>
                             <div class="bb-scene-grid" aria-hidden="true"></div>
-                            <div class="bs-staff" aria-hidden="true">
-                                <i></i>
-                                <i></i>
-                                <i></i>
-                                <i></i>
-                                <span class="bs-staff-bar"></span>
-                            </div>
                         </div>
                     </div>
 

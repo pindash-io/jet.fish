@@ -44,5 +44,5 @@ workspace = true
 
 [[bin]]
 name = "iterm2-themes"
-path = "src/bin/iterm2-themes.rs"
+path = "bin/iterm2-themes.rs"
 required-features = ["tools"]

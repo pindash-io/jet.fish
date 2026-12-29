@@ -12,7 +12,7 @@ use jetfish_color::Theme;
 use jetfish_config::{Config, POINT_TO_PX};
 use jetfish_engine::Engine;
 use jetfish_geometry::{Font, ScrollAnchor};
-use jetfish_globals::{Bold, set_debounce, set_line_height};
+use jetfish_globals::{set_debounce, set_line_height};
 use jetfish_gpu::SharedGpu;
 use jetfish_gpu::pipeline::GpuContext;
 use jetfish_protocol::Result;
@@ -158,7 +158,6 @@ impl App {
             let font = config.font.clone();
             let debounce = config.debounce;
 
-            Bold::set_bright(config.bold_is_bright);
             set_line_height(font.line_height.clamp(1.0, 3.0));
             set_debounce(debounce);
 

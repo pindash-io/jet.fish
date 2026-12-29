@@ -153,10 +153,8 @@ jobs:
       - name: Convert iTerm2 color schemes to Jetfish themes
         run: |
           set -euo pipefail
-          URL="$(curl -fsSL https://api.github.com/repos/mbadolato/iTerm2-Color-Schemes/releases/latest \
-            | jq -r '.assets[] | select(.name == "iterm2-themes.tgz") | .browser_download_url')"
-          test -n "${URL}"
-          curl -fsSL -o /tmp/themes.tgz "${URL}"
+          curl -fsSL -o /tmp/themes.tgz \
+            https://github.com/mbadolato/iTerm2-Color-Schemes/releases/latest/download/iterm2-themes.tgz
           mkdir -p /tmp/themes dist/themes
           tar -xzf /tmp/themes.tgz -C /tmp/themes --strip-components=1
           ./target/release/iterm2-themes /tmp/themes dist/themes
@@ -249,6 +247,7 @@ jobs:
       - name: Install build tools
         run: |
           pacman -Syu --noconfirm --disable-sandbox base-devel git curl jq fontconfig tar gzip desktop-file-utils
+          sed -i -E 's/(^OPTIONS=\([^)]*)\bdebug\b/\1!debug/' /etc/makepkg.conf
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -456,6 +455,7 @@ jobs:
             esac
           done < <(find artifacts -type f \( -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.pkg.tar.zst' -o -name '*.pkg' -o -name '*.tar.gz' -o -name '*.rpm' \) -print0)
 
+          rm -f dist/*-debug-*.pkg.tar.zst
           test -n "$(ls -A dist)"
           (cd dist && sha256sum * | sort -k2 > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt

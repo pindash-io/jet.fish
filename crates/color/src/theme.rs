@@ -77,6 +77,8 @@ pub struct Theme {
     pub highlight: Colors<Option<u32>>,
     /// The host-reported color scheme, `Some(1)` dark, `Some(2)` light.
     pub detected_scheme: Option<u8>,
+    /// `SGR 1`, bold, maps the 8 normal ANSI fg colors to their bright half.
+    pub bold_is_bright: bool,
 }
 
 impl Default for Theme {
@@ -87,6 +89,7 @@ impl Default for Theme {
             defaults: Defaults::default(),
             highlight: Colors::default(),
             detected_scheme: None,
+            bold_is_bright: false,
         }
     }
 }

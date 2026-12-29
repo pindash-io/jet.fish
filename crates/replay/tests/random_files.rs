@@ -12,7 +12,10 @@ static FILE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 fn replay_file(seed: u64, len: usize) -> String {
     let bytes = generate::random_bytes(seed, len);
     let seq = FILE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("jetfish-fuzz-{seed}-{len}-{seq}.vt"));
+    // The pid makes the path unique across nextest processes too; `FILE_SEQ`
+    // alone restarts at zero in each process.
+    let path = std::env::temp_dir()
+        .join(format!("jetfish-fuzz-{}-{seed}-{len}-{seq}.vt", std::process::id()));
     std::fs::write(&path, &bytes).unwrap();
     let read = std::fs::read(&path).unwrap();
     assert_eq!(read, bytes, "file round-trip must be byte-exact");

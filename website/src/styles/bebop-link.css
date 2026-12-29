@@ -5,7 +5,7 @@
   margin: 0;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: inherit;
   line-height: var(--vtty-cell-h, 16.8px);
   letter-spacing: 0;
   white-space: pre;
