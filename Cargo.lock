@@ -2818,12 +2818,6 @@ dependencies = [
 [[package]]
 name = "parley_emoji"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5bbf00ee69c3c72a0ed82cd1a0f178db7953bbc9fb0e111a9f77e8cc9471f7a1"
-
-[[package]]
-name = "parley_emoji"
-version = "0.14.0"
 source = "git+https://github.com/fundon/parley.git?branch=keep_scan_on_linux#e7f81640de41ba53b1540273cfa342d10086f5dd"
 
 [[package]]
@@ -2840,7 +2834,7 @@ dependencies = [
  "linebender_resource_handle",
  "parlance",
  "parley_data",
- "parley_emoji 0.14.0 (git+https://github.com/fundon/parley.git?branch=keep_scan_on_linux)",
+ "parley_emoji",
 ]
 
 [[package]]
@@ -4168,7 +4162,7 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
  "packtab",
- "parley_emoji 0.14.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "parley_emoji",
  "vtty_simd",
 ]
 

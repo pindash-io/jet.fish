@@ -173,6 +173,7 @@ vt100 = "0.16"
 [patch.crates-io]
 glifo = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
 parley = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux" }
+parley_emoji = { git = "https://github.com/fundon/parley.git", branch = "keep_scan_on_linux" }
 vello_cpu = { git = "https://github.com/fundon/vello.git", branch = "expose_glyph_atlas" }
 vtty = { git = "https://github.com/pindash-io/vtty.git" }
 vtty_core = { git = "https://github.com/pindash-io/vtty.git" }
