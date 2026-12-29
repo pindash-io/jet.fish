@@ -43,6 +43,38 @@
 - **OSC controls:** hyperlinks (`OSC 8`), clipboard (`OSC 52`), notifications (`OSC 9`/`99`/`777`)
 - **Input:** kitty keyboard protocol, bracketed paste, mouse tracking, focus reporting
 
+## Configuration
+
+1. Create `~/.config/jetfish` folder
+
+2. Extract `jetfish-themes.tar.gz` into `~/.config/jetfish` (creates `~/.config/jetfish/themes/`)
+
+3. Configure `~/.config/jetfish/config.toml`
+
+```toml
+[theme]
+name = "Flexoki Light"
+bold_is_bright = false
+
+[font]
+family = "Lilex Nerd Font Mono"
+size = 14.0
+ligatures = true
+bold_weight = 700.0
+emoji_presentation = "emoji"
+```
+
+## Download
+
+Prebuilt packages for macOS, Linux (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`), FreeBSD, and NetBSD (along with `jetfish-themes.tar.gz`) are available on the [GitHub Releases](https://github.com/pindash-io/jet.fish/releases) page.
+
+Verify downloads with `SHA256SUMS.txt` and their matching `.minisig2` file via [Minisign 2](https://github.com/jedisct1/zig-minisign):
+
+```sh
+sha256sum -c SHA256SUMS.txt --ignore-missing
+minisign -V -P "U0ybHYy7CxGJL9yUzxzZSuCjT+mJ3gg9djujVEh3Dm4slmI3zlATg8GM" -m <file>
+```
+
 ## Build
 
 ```sh
@@ -53,7 +85,6 @@ just pack     # package the app
 ```
 
 Requires Rust and [`just`](https://just.systems).
-Linux and BSD builds also need `fontconfig` and `libxkbcommon` headers.
 
 ## License
 
