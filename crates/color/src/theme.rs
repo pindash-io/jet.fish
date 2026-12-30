@@ -106,11 +106,10 @@ impl Theme {
         selection_text: Option<u32>,
     ) -> Self {
         let mut theme = Self::default();
-        let mut palette = theme.palette.as_ref().clone();
+        let palette = Arc::make_mut(&mut theme.palette);
         palette.set_ansi(ansi);
         palette.set_default_fg(foreground);
         palette.set_default_bg(background);
-        theme.palette = Arc::new(palette);
         if let Some(v) = foreground {
             theme.defaults.fg = v;
         }
