@@ -32,6 +32,20 @@ pub struct CsiCtx {
     pub decom: bool,
 }
 
+impl CsiCtx {
+    /// Shifts a column into the origin-mode left/right margins.
+    #[inline]
+    pub(crate) fn origin_col(self, col: usize) -> usize {
+        if self.decom { (col + self.margin.x).min(self.margin.y) } else { col }
+    }
+
+    /// Shifts a row into the origin-mode scroll region.
+    #[inline]
+    pub(crate) fn origin_row(self, row: usize) -> usize {
+        if self.decom { (row + self.scroll.x).min(self.scroll.y) } else { row }
+    }
+}
+
 /// A raw `CSI` dispatch, `ESC [ ...`.
 #[derive(Debug)]
 pub struct Csi<'a> {
@@ -116,8 +130,7 @@ impl Csi<'_> {
         ctx: CsiCtx,
     ) -> Option<Command> {
         // The private marker, `?`, is always the first intermediate byte.
-        let int = ints.first().copied();
-        let private = int == Some(b'?');
+        let private = ints.first() == Some(&b'?');
         let p0 = params.first().copied().unwrap_or(0);
         let p = |i: usize, def: i32| params.get(i).copied().unwrap_or(def);
         let n = |i: usize| p(i, 1).max(1) as usize;
@@ -125,79 +138,64 @@ impl Csi<'_> {
         let cols = ctx.size.x.max(1) as i32;
         // `$` marks the DEC rectangle and query forms. Scanned on demand, the
         // common `CSI 5A`-shaped dispatch never asks.
-        let dollar = || int == Some(b'$') || ints.contains(&b'$');
+        let dollar = || ints.contains(&b'$');
 
-        let cmd = match (final_byte, int) {
+        let cmd = match (final_byte, ints) {
             // Cursor position, `CSI` r ; c H, 1-based.
             (b'H' | b'f', _) => {
-                // `CUP` position, 0-based `(col, row)`.
-                let mut pos =
-                    CursorPos::new(p(1, 1).max(1) as usize - 1, p(0, 1).max(1) as usize - 1);
-                if ctx.decom {
-                    pos = (pos + CursorPos::new(ctx.margin.x, ctx.scroll.x))
-                        .min(CursorPos::new(ctx.margin.y, ctx.scroll.y));
-                }
+                let pos = CursorPos::new(
+                    ctx.origin_col(p(1, 1).max(1) as usize - 1),
+                    ctx.origin_row(p(0, 1).max(1) as usize - 1),
+                );
                 Move::To(pos).into()
             }
-            (b'A', Some(b' ')) => Command::ScrollRight(n(0)), // `SR`
+            (b'A', [b' ']) => Command::ScrollRight(n(0)), // `SR`
             (b'A', _) => Move::Up(n(0)).into(),
             (b'B', _) => Move::Down(n(0)).into(),
             (b'C', _) => Move::Right(n(0)).into(),
             (b'D', _) => Move::Left(n(0)).into(),
             // `CHA` / `HPA`, the column is relative to the `DECSLRM` left
             // margin.
-            (b'G' | b'`', _) => {
-                let mut col = p(0, 1).max(1) as usize - 1;
-                if ctx.decom {
-                    col = (col + ctx.margin.x).min(ctx.margin.y);
-                }
-                Move::Col(col).into()
-            }
-            (b'd', _) => {
-                let mut row = p(0, 1).max(1) as usize - 1;
-                if ctx.decom {
-                    row = (row + ctx.scroll.x).min(ctx.scroll.y);
-                }
-                Move::Row(row).into()
-            }
+            (b'G' | b'`', _) => Move::Col(ctx.origin_col(p(0, 1).max(1) as usize - 1)).into(),
+            (b'd', _) => Move::Row(ctx.origin_row(p(0, 1).max(1) as usize - 1)).into(),
             (b'E', _) => Move::NextLine(n(0)).into(), // `CNL`
             (b'F', _) => Move::PrevLine(n(0)).into(), // `CPL`
             (b'a', _) => Move::Right(n(0)).into(),    // `HPR`
             (b'e', _) => Move::Down(n(0)).into(),     // `VPR` (same as `CUD`)
-            (b'j', None) => Move::Left(n(0)).into(),  // `HPB`
-            (b'k', None) => Move::Up(n(0)).into(),    // `VPB`
-            (b'J', Some(b'?')) => Command::SelectiveEraseDisplay(p0 as u8),
+            (b'j', []) => Move::Left(n(0)).into(),    // `HPB`
+            (b'k', []) => Move::Up(n(0)).into(),      // `VPB`
+            (b'J', [b'?']) => Command::SelectiveEraseDisplay(p0 as u8),
             (b'J', _) => Command::EraseDisplay(p0 as u8),
-            (b'K', Some(b'?')) => Command::SelectiveEraseLine(p0 as u8),
+            (b'K', [b'?']) => Command::SelectiveEraseLine(p0 as u8),
             (b'K', _) => Command::EraseLine(p0 as u8),
             // Plain `SGR`, no intermediate, is the common form.
-            (b'm', None) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
+            (b'm', []) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
             // `CSI > ... m` is kitty keyboard, not `SGR`. Only plain `CSI` m.
-            (b'm', Some(b'>')) if p0 == 4 => {
+            (b'm', [b'>']) if p0 == 4 => {
                 // xterm modifyOtherKeys: `CSI >4;1m`/`2m` formats, `0m` off.
                 Command::ModifyOtherKeys(p(1, 0) as u8)
             }
             // `CSI ? 4 m` is the modifyOtherKeys query, xterm, not `SGR`.
-            (b'm', Some(b'?')) if p0 == 4 => Query::ModifyOtherKeys.into(),
-            (b'm', Some(b'>')) => return None,
+            (b'm', [b'?']) if p0 == 4 => Query::ModifyOtherKeys.into(),
+            (b'm', [b'>']) => return None,
             (b'm', _) => Command::Sgr(Sgr::new(SmallVec::from(params), sep)),
             // `DECXCPR`, `CSI ?6n`, extended cursor position.
-            (b'n', Some(b'?')) if p0 == 6 => Query::ExtendedCursorPosition.into(),
-            (b'n', Some(b'?')) if matches!(p0, 996 | 997) => Query::ColorScheme.into(),
+            (b'n', [b'?']) if p0 == 6 => Query::ExtendedCursorPosition.into(),
+            (b'n', [b'?']) if matches!(p0, 996 | 997) => Query::ColorScheme.into(),
             (b'n', _) => Query::DeviceStatus(p0 as u8).into(),
             // `DA2` answers the no-parameter query only; tmux probes `CSI > 1 c`.
-            (b'c', Some(b'>')) if p0 == 0 => Query::DeviceAttrs(2).into(),
-            (b'c', Some(b'>')) => return None,
-            (b'c', Some(b'=')) => Query::DeviceAttrs(3).into(),
+            (b'c', [b'>']) if p0 == 0 => Query::DeviceAttrs(2).into(),
+            (b'c', [b'>']) => return None,
+            (b'c', [b'=']) => Query::DeviceAttrs(3).into(),
             // `DA1` for the plain form; a private marker makes it a different,
             // undefined function, so `CSI ? c` stays unanswered.
-            (b'c', Some(b'?')) => return None,
+            (b'c', [b'?']) => return None,
             (b'c', _) => Query::DeviceAttrs(1).into(),
-            (b'q', Some(b'>')) => Query::Version.into(),
-            (b'q', Some(b' ')) => Command::CursorShape(p0),
-            (b'q', Some(b'"')) => Command::Decsca(p0 as u8), // `DECSCA`
+            (b'q', [b'>']) => Query::Version.into(),
+            (b'q', [b' ']) => Command::CursorShape(p0),
+            (b'q', [b'"']) => Command::Decsca(p0 as u8), // `DECSCA`
             // `SCP`, `CSI Ps;Ps sp k`, sets the character path, `ECMA-48` bidi.
-            (b'k', Some(b' ')) => {
+            (b'k', [b' ']) => {
                 let path = p0;
                 let update = p(1, 0);
                 if path > 2 || update > 2 {
@@ -207,7 +205,7 @@ impl Csi<'_> {
             }
             // `XTRESTORE` is `CSI ? Pm r`. `CSI ? Pm u` is accepted too. It is
             // what this decoder shipped with, and nothing else claims it.
-            (b'r', Some(b'?')) => {
+            (b'r', [b'?']) => {
                 if params
                     .iter()
                     .copied()
@@ -220,7 +218,7 @@ impl Csi<'_> {
             }
             // `CSI ? Pm u` is `XTRESTORE` when a param maps to a real DEC
             // mode. The param-less `CSI ? u` is the kitty keyboard query.
-            (b'u', Some(b'?')) => {
+            (b'u', [b'?']) => {
                 if params
                     .iter()
                     .copied()
@@ -232,11 +230,9 @@ impl Csi<'_> {
                 }
             }
             // `CSI` = flags ; mode u, kitty progressive enhancement.
-            (b'u', Some(b'=')) => {
-                Command::KittyKeyboardSet { flags: p0 as u8, mode: p(1, 1) as u8 }
-            }
-            (b'u', Some(b'>')) => Command::KittyKeyboardPush(p0 as u8),
-            (b'u', Some(b'<')) => Command::KittyKeyboardPop(p(0, 1).max(1) as usize),
+            (b'u', [b'=']) => Command::KittyKeyboardSet { flags: p0 as u8, mode: p(1, 1) as u8 },
+            (b'u', [b'>']) => Command::KittyKeyboardPush(p0 as u8),
+            (b'u', [b'<']) => Command::KittyKeyboardPop(p(0, 1).max(1) as usize),
             // `DECRARA`, `CSI Pt;Pl;Pb;Pr;Ps... $ t`, reverses the bold/
             // underline/blink/reverse attributes in a rectangle.
             (b't', _) if dollar() => {
@@ -248,7 +244,7 @@ impl Csi<'_> {
             // `XTITLEMODES`, `CSI > Ps t`.
             //
             // 0 = hex, 1 = UTF-8, 2 = unconditional UTF-8.
-            (b't', Some(b'>')) if matches!(p0, 0..=2) => Command::SetTitleMode(p0 as u8),
+            (b't', [b'>']) if matches!(p0, 0..=2) => Command::SetTitleMode(p0 as u8),
             (b't', _) => Self::window_command(params, rows, cols)?,
             (b'h' | b'l', _) => Self::set_mode(params, private, p0, final_byte == b'h')?,
             // `DECCARA`, `CSI Pt;Pl;Pb;Pr;Ps... $ r`, sets the bold/underline/
@@ -267,29 +263,29 @@ impl Csi<'_> {
                 let bottom = if bottom <= 0 || bottom > rows { rows } else { bottom } as usize - 1;
                 Command::SetScrollRegion { top, bottom }
             }
-            (b'X', Some(b'?')) => Command::SelectiveEraseChars(n(0)), // `DECSECH`
-            (b'X', _) => Command::EraseChars(n(0)),                   // `ECH`
-            (b'P', Some(b'#')) => Command::PushColors,                // `XTPUSHCOLORS`
-            (b'Q', Some(b'#')) => Command::PopColors,                 // `XTPOPCOLORS`
-            (b'R', Some(b'#')) => Command::ReportColors,              // `XTREPORTCOLORS`
-            (b'S', _) => Command::ScrollUp(n(0)),                     // `SU`
-            (b'T', _) => Command::ScrollDown(n(0)),                   // `SD`
-            (b'@', Some(b' ')) => Command::ScrollLeft(n(0)),          // `SL`
-            (b'@', _) => Command::InsertChars(n(0)),                  // `ICH`
-            (b'}', Some(b'\'')) => Command::InsertColumns(n(0)),      // `DECIC`
-            (b'~', Some(b'\'')) => Command::DeleteColumns(n(0)),      // `DECDC`
-            (b'P', _) => Command::DeleteChars(n(0)),                  // `DCH`
-            (b'L', _) => Command::InsertLines(n(0)),                  // `IL`
-            (b'M', _) => Command::DeleteLines(n(0)),                  // `DL`
-            (b'b', _) => Command::Repeat(n(0).min(MAX_REPEAT)),       // `REP`
-            (b'I', _) => Command::ForwardTab(n(0)),                   // `CHT`
-            (b'Z', _) => Command::BackwardTab(n(0)),                  // `CBT`
-            (b'g', _) => Command::TabClear(p0 as u8),                 // `TBC`
-            (b'W', Some(b'?')) if p0 == 5 => {
+            (b'X', [b'?']) => Command::SelectiveEraseChars(n(0)), // `DECSECH`
+            (b'X', _) => Command::EraseChars(n(0)),               // `ECH`
+            (b'P', [b'#']) => Command::PushColors,                // `XTPUSHCOLORS`
+            (b'Q', [b'#']) => Command::PopColors,                 // `XTPOPCOLORS`
+            (b'R', [b'#']) => Command::ReportColors,              // `XTREPORTCOLORS`
+            (b'S', _) => Command::ScrollUp(n(0)),                 // `SU`
+            (b'T', _) => Command::ScrollDown(n(0)),               // `SD`
+            (b'@', [b' ']) => Command::ScrollLeft(n(0)),          // `SL`
+            (b'@', _) => Command::InsertChars(n(0)),              // `ICH`
+            (b'}', [b'\'']) => Command::InsertColumns(n(0)),      // `DECIC`
+            (b'~', [b'\'']) => Command::DeleteColumns(n(0)),      // `DECDC`
+            (b'P', _) => Command::DeleteChars(n(0)),              // `DCH`
+            (b'L', _) => Command::InsertLines(n(0)),              // `IL`
+            (b'M', _) => Command::DeleteLines(n(0)),              // `DL`
+            (b'b', _) => Command::Repeat(n(0).min(MAX_REPEAT)),   // `REP`
+            (b'I', _) => Command::ForwardTab(n(0)),               // `CHT`
+            (b'Z', _) => Command::BackwardTab(n(0)),              // `CBT`
+            (b'g', _) => Command::TabClear(p0 as u8),             // `TBC`
+            (b'W', [b'?']) if p0 == 5 => {
                 Command::TabEvery8 // `DECST8C` (`CSI ?5W`)
             }
             (b'W', _) => Command::TabControl(p0 as u8), // `CTC`
-            (b's', Some(b'?')) => Command::SaveModes(params.to_vec()), // `XTSAVE`
+            (b's', [b'?']) => Command::SaveModes(params.to_vec()), // `XTSAVE`
             // Param-less `CSI s`: `DECSLRM` reset vs save-cursor, resolved by the screens.
             (b's', _) => match params {
                 [] => Command::AnsiSaveCursor,
@@ -309,7 +305,7 @@ impl Csi<'_> {
                 },
             },
             (b'u', _) => Command::RestoreCursor, // ANSI restore cursor
-            (b'p', Some(b'!')) => Command::SoftReset, // `DECSTR`
+            (b'p', [b'!']) => Command::SoftReset, // `DECSTR`
             // `DECRQM`, `CSI ? Ps $ p`, private, or `CSI Ps $ p`, the ANSI form.
             (b'p', _) if dollar() => Query::Mode { param: p0, private }.into(),
             // `DECCRA`, `CSI Pt;Pl;Pb;Pr;Pp $ v`, copies rectangular area.
@@ -329,7 +325,7 @@ impl Csi<'_> {
                 }
             }
             // `DECRQCRA` checksums a rect; the page param is dropped.
-            (b'y', Some(b'*')) => {
+            (b'y', [b'*']) => {
                 let (top, left, bottom, right) = Self::rect(params, 2, rows, cols);
                 Query::ChecksumRect { id: p0, top, left, bottom, right }.into()
             }

@@ -18,8 +18,8 @@ use jetfish_line::is_wide_trailer;
 use jetfish_protocol::Hyperlink;
 use jetfish_style::{Attrs, Style};
 use vtty::{
-    ColorId, ColorSpec, CursorStyle, DEFAULT_BG_ID, DEFAULT_FG_ID, Effects, Perform as _,
-    SgrEffect, TermFlags,
+    ColorId, ColorSpec, CursorStyle, DEFAULT_BG_ID, DEFAULT_FG_ID, Perform as _, SgrEffect,
+    TermFlags,
 };
 
 use super::edit::Rect;
@@ -40,20 +40,6 @@ impl Apply for CellScreen {
 
     fn osc_policy(&self) -> Osc52 {
         self.shared.clipboard.policy
-    }
-
-    fn apply_sgr(&mut self, params: &[i32], sep: u16) {
-        // A reset is just `pen = default`.
-        if matches!(params, [] | [0]) {
-            self.pen = Attrs::DEFAULT;
-            return;
-        }
-        // The pen stays in a register for the whole sequence.
-        let mut pen = self.pen;
-        for e in Effects::new(params, sep) {
-            pen = pen_after(self, pen, e);
-        }
-        self.pen = pen;
     }
 
     fn apply_effect(&mut self, e: SgrEffect) {

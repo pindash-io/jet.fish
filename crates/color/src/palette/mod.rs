@@ -40,6 +40,8 @@ pub struct Palette {
     entries: SmallVec<u32, 258>,
     /// The RGB-to-id map, exact and collision-free.
     intern: HashMap<u32, u16>,
+    /// The last interned RGB and its id, a one-entry cache for repeated colors.
+    last: Option<(u32, u16)>,
     /// The themed default colors, set by `OSC 10/11`.
     default_colors: Colors<Option<u32>>,
     /// The `OSC 4` override mask, one bit per overridable entry.
@@ -64,6 +66,7 @@ impl Palette {
         Self {
             entries: SmallVec::from(DEFAULT_PALETTE),
             intern: HashMap::default(),
+            last: None,
             default_colors: Colors::default(),
             mask: [0; 4],
         }
@@ -107,11 +110,17 @@ impl Palette {
         if self.entries.len() > u16::MAX as usize {
             return DEFAULT_FG_ID;
         }
+        if let Some((last_rgb, id)) = self.last
+            && last_rgb == rgb
+        {
+            return ColorId(id);
+        }
         let id = self.intern.entry(rgb).or_insert_with(|| {
             let id = self.entries.len() as u16;
             self.entries.push(rgb);
             id
         });
+        self.last = Some((rgb, *id));
         ColorId(*id)
     }
 
@@ -233,6 +242,7 @@ impl Palette {
         self.entries.truncate(DEFAULT_PALETTE.len());
         self.entries.copy_from_slice(&DEFAULT_PALETTE);
         self.intern.clear();
+        self.last = None;
         self.mask = [0; 4];
     }
 

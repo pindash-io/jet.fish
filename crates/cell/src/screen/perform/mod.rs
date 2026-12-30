@@ -12,7 +12,8 @@ use jetfish_geometry::CursorPos;
 use jetfish_shell::PollSignals;
 use jetfish_style::Attrs;
 use vtty::{
-    ColorId, Perform, PerformProgramStatus, ProgramStatus, SgrFlags, TermFlags, UnderlineStyle,
+    ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, Perform, PerformProgramStatus, ProgramStatus, SgrFlags,
+    TermFlags, UnderlineStyle,
 };
 
 mod dcs;
@@ -58,8 +59,8 @@ impl CellScreen {
     }
 
     /// Applies a direct `SGR` from the raw params, no buffered text.
-    pub(crate) fn direct_sgr(&mut self, params: &[i32], grapheme_open: bool) -> bool {
-        match self.compute_sgr_pen(params) {
+    pub(crate) fn direct_sgr(&mut self, params: &[i32], sep: u16, grapheme_open: bool) -> bool {
+        match self.compute_sgr_pen(params, sep) {
             Some(pen) => {
                 self.pen = pen;
                 if grapheme_open {
@@ -73,7 +74,7 @@ impl CellScreen {
 
     /// Computes the pen a direct `SGR` shape applies, or `None` when the
     /// shape needs the general `Effects` iteration.
-    fn compute_sgr_pen(&mut self, params: &[i32]) -> Option<Attrs> {
+    fn compute_sgr_pen(&mut self, params: &[i32], sep: u16) -> Option<Attrs> {
         let pen = match *params {
             [] | [0] => Attrs::DEFAULT,
             // Single attribute flags, set and reset forms.
@@ -143,7 +144,53 @@ impl CellScreen {
                 let id = self.palette_mut().insert_rgb(vtty::rgb_to_u32(r, g, b));
                 self.pen.apply_flags(SgrFlags::BOLD, true).with_underline_color(Some(id))
             }
-            _ => return None,
+            // Any other run of single-code params: apply in order. Colon
+            // sub-parameters and extended colors (`38`/`48`/`58`) bail.
+            _ => {
+                if sep != 0 {
+                    return None;
+                }
+                let mut pen = self.pen;
+                for code in params {
+                    match code {
+                        // Reset, including the `;`-empty sentinel.
+                        0 | -2 => pen = Attrs::DEFAULT,
+                        // The `:`-empty sentinel is a no-op.
+                        -1 => {}
+                        1 => pen = pen.apply_flags(SgrFlags::BOLD, true),
+                        2 => pen = pen.apply_flags(SgrFlags::FAINT, true),
+                        3 => pen = pen.apply_flags(SgrFlags::ITALIC, true),
+                        4 => pen = pen.with_underline_style(UnderlineStyle::Single),
+                        5 => pen = pen.apply_flags(SgrFlags::BLINK, true),
+                        6 => pen = pen.apply_flags(SgrFlags::BLINK_RAPID, true),
+                        7 => pen = pen.apply_flags(SgrFlags::INVERSE, true),
+                        8 => pen = pen.apply_flags(SgrFlags::INVISIBLE, true),
+                        9 => pen = pen.apply_flags(SgrFlags::STRIKETHROUGH, true),
+                        21 => pen = pen.with_underline_style(UnderlineStyle::Double),
+                        22 => pen = pen.apply_flags(SgrFlags::BOLD.union(SgrFlags::FAINT), false),
+                        23 => pen = pen.apply_flags(SgrFlags::ITALIC, false),
+                        24 => pen = pen.apply_flags(SgrFlags::UNDERLINE, false),
+                        25 => {
+                            pen = pen
+                                .apply_flags(SgrFlags::BLINK.union(SgrFlags::BLINK_RAPID), false);
+                        }
+                        27 => pen = pen.apply_flags(SgrFlags::INVERSE, false),
+                        28 => pen = pen.apply_flags(SgrFlags::INVISIBLE, false),
+                        29 => pen = pen.apply_flags(SgrFlags::STRIKETHROUGH, false),
+                        39 => pen = pen.with_fg(DEFAULT_FG_ID),
+                        49 => pen = pen.with_bg(DEFAULT_BG_ID),
+                        53 => pen = pen.apply_flags(SgrFlags::OVERLINE, true),
+                        55 => pen = pen.apply_flags(SgrFlags::OVERLINE, false),
+                        59 => pen = pen.with_underline_color(None),
+                        c @ (30..=37) => pen = pen.with_fg(ColorId((c - 30) as u16)),
+                        c @ (40..=47) => pen = pen.with_bg(ColorId((c - 40) as u16)),
+                        c @ (90..=97) => pen = pen.with_fg(ColorId((c - 82) as u16)),
+                        c @ (100..=107) => pen = pen.with_bg(ColorId((c - 92) as u16)),
+                        _ => return None,
+                    }
+                }
+                pen
+            }
         };
         Some(pen)
     }
@@ -227,7 +274,7 @@ impl Perform for CellScreen {
     fn print_sgr(&mut self, params: &[i32], bytes: &[u8]) {
         // Only empty-pending takes the direct path; buffered text flushes first.
         if self.pending.is_empty()
-            && let Some(pen) = self.compute_sgr_pen(params)
+            && let Some(pen) = self.compute_sgr_pen(params, 0)
         {
             self.pen = pen;
         } else {
@@ -276,7 +323,7 @@ impl Perform for CellScreen {
                     return;
                 }
                 b'm' if ints.is_empty() => {
-                    if self.direct_sgr(params, grapheme_open) {
+                    if self.direct_sgr(params, sep, grapheme_open) {
                         return;
                     }
                     // A complex `SGR` shape falls through to the general path.

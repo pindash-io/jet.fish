@@ -91,7 +91,7 @@ fn direct_sgr_matches_general_sgr() {
     }
     for params in &shapes {
         let mut fast = screen(80, 24);
-        let handled = fast.direct_sgr(params, false);
+        let handled = fast.direct_sgr(params, 0, false);
         let mut general = screen(80, 24);
         general.sgr(params, 0);
         if handled {
@@ -111,7 +111,7 @@ fn direct_sgr_handles_the_colon_colorspace_form() {
         vec![1, 58, 2, -1, 197, 59, 83],
     ] {
         let mut fast = screen(80, 24);
-        assert!(fast.direct_sgr(&params, false), "colon shape must be direct: {params:?}");
+        assert!(fast.direct_sgr(&params, 0, false), "colon shape must be direct: {params:?}");
         // The semicolon form with the same channels must yield the same pen.
         let semi: Vec<i32> = params.iter().filter(|&&p| p != -1).copied().collect();
         let mut general = screen(80, 24);
