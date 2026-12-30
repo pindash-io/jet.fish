@@ -15,7 +15,7 @@ all-features = true
 [features]
 default = ["std"]
 # Dictionary line breaking for CJK/Thai/Khmer/… (+ ~3 MB).
-complex_scripts = ["parley/complex-scripts"]
+complex_scripts = ["parley/complex_scripts"]
 # The host-bound surface: font discovery and the shared glyph atlas.
 # Disable for a `no_std` + `alloc` build of the glyph/font data types.
 std = ["dep:jetfish_globals"]
