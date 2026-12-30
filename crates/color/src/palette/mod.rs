@@ -32,8 +32,8 @@ pub const DEFAULT_PALETTE: [u32; XTERM_ENTRIES + 2] = {
 
 /// A process-wide dynamic palette.
 ///
-/// Addressed as `0..=255` for xterm colors, `256`/`257` for the default fg/bg, and
-/// 258 and up for interned RGB truecolors.
+/// Addressed as `0..=255` for xterm colors, `256`/`257` for the default fg/bg,
+/// and `258..` for interned RGB truecolors.
 #[derive(Debug, Clone)]
 pub struct Palette {
     /// The packed `0xRRGGBBAA` entries.

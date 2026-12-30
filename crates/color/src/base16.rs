@@ -15,8 +15,6 @@ pub const DEFAULT_FG: u32 = 0x10_0f_0f_ff;
 pub const DEFAULT_BG: u32 = 0xff_fc_f0_ff;
 
 /// Returns the base16 theme colors, packed as `0xRRGGBBAA`.
-///
-/// The baked 16-color ANSI palette.
 #[must_use]
 pub const fn base16_palette() -> [u32; 16] {
     const DEFAULT: [[u8; 3]; 16] = [

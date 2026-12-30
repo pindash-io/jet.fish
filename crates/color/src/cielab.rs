@@ -1,9 +1,7 @@
 // Copyright © Fangdun Tsai <fundon@pindash.io>
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! CIELAB with a D65 reference white.
-//!
-//! The white point uses the standard 2-degree observer.
+//! CIELAB with a D65 reference white, using the standard 2-degree observer.
 
 use color::{Chromaticity, ColorSpace, ColorSpaceLayout, OpaqueColor, Srgb, XyzD65};
 use vtty::{rgba_to_u32, u32_to_array};

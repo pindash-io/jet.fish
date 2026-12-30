@@ -3,8 +3,8 @@
 
 //! ANSI / xterm color helpers.
 //!
-//! Palette-side math lives here. The wire formats, packing, `rgb:` parsing,
-//! and `OSC 10/11/4` replies, live in [`vtty`], and `SGR` resolution lives in
+//! Palette-side math. Wire formats, packing, `rgb:` parsing, and
+//! `OSC 10/11/4` replies live in [`vtty`]; `SGR` resolution lives in
 //! `jetfish_style`.
 
 use vtty::indexed_rgb;
