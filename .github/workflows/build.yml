@@ -22,6 +22,8 @@ on:
           - linux-aarch64-pacman
           - linux-x86_64-rpm
           - linux-aarch64-rpm
+          - linux-x86_64-nix
+          - linux-aarch64-nix
           - freebsd-x86_64
           - netbsd-x86_64
           - themes
@@ -38,7 +40,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -61,6 +63,8 @@ jobs:
       pacman_matrix: ${{ steps.plan.outputs.pacman_matrix }}
       run_rpm: ${{ steps.plan.outputs.run_rpm }}
       rpm_matrix: ${{ steps.plan.outputs.rpm_matrix }}
+      run_nix: ${{ steps.plan.outputs.run_nix }}
+      nix_matrix: ${{ steps.plan.outputs.nix_matrix }}
       run_freebsd: ${{ steps.plan.outputs.run_freebsd }}
       run_netbsd: ${{ steps.plan.outputs.run_netbsd }}
       run_themes: ${{ steps.plan.outputs.run_themes }}
@@ -106,14 +110,23 @@ jobs:
           EOF
           )
 
+          NIX_MATRIX=$(filter_matrix <<'EOF'
+          [
+            { "target": "linux-x86_64-nix", "os": "ubuntu-latest", "arch": "x86_64" },
+            { "target": "linux-aarch64-nix", "os": "ubuntu-24.04-arm", "arch": "aarch64" }
+          ]
+          EOF
+          )
+
           RUN_BUILD=$([ "$BUILD_MATRIX" != "[]" ] && echo true || echo false)
           RUN_PACMAN=$([ "$PACMAN_MATRIX" != "[]" ] && echo true || echo false)
           RUN_RPM=$([ "$RPM_MATRIX" != "[]" ] && echo true || echo false)
+          RUN_NIX=$([ "$NIX_MATRIX" != "[]" ] && echo true || echo false)
           RUN_FREEBSD=$([[ "$TARGET" == "all" || "$TARGET" == "freebsd-x86_64" ]] && echo true || echo false)
           RUN_NETBSD=$([[ "$TARGET" == "all" || "$TARGET" == "netbsd-x86_64" ]] && echo true || echo false)
           RUN_THEMES=$([[ "$TARGET" == "all" || "$TARGET" == "themes" ]] && echo true || echo false)
 
-          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_FREEBSD && ! $RUN_NETBSD && ! $RUN_THEMES; then
+          if ! $RUN_BUILD && ! $RUN_PACMAN && ! $RUN_RPM && ! $RUN_NIX && ! $RUN_FREEBSD && ! $RUN_NETBSD && ! $RUN_THEMES; then
             echo "::error::Unknown target: $TARGET"
             exit 1
           fi
@@ -125,6 +138,8 @@ jobs:
             echo "pacman_matrix=$PACMAN_MATRIX"
             echo "run_rpm=$RUN_RPM"
             echo "rpm_matrix=$RPM_MATRIX"
+            echo "run_nix=$RUN_NIX"
+            echo "nix_matrix=$NIX_MATRIX"
             echo "run_freebsd=$RUN_FREEBSD"
             echo "run_netbsd=$RUN_NETBSD"
             echo "run_themes=$RUN_THEMES"
@@ -136,7 +151,7 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_themes == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -176,7 +191,7 @@ jobs:
         include: ${{ fromJSON(needs.prepare.outputs.build_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -231,7 +246,7 @@ jobs:
             !target/release/bundle/Jetfish.app/**
           if-no-files-found: error
 
-  build-pacman:
+  arch:
     name: ${{ matrix.target }}
     needs: prepare
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_pacman == 'true' }}
@@ -242,7 +257,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install build tools
         run: |
@@ -286,7 +301,7 @@ jobs:
             target/release/bundle/**/*.pkg.tar.zst
           if-no-files-found: error
 
-  rpm:
+  fedora:
     name: ${{ matrix.target }}
     needs: prepare
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_rpm == 'true' }}
@@ -297,7 +312,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     container: fedora:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -332,13 +347,59 @@ jobs:
           path: dist/*.rpm
           if-no-files-found: error
 
+  nix:
+    name: ${{ matrix.target }}
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_nix == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.nix_matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Add channels
+        run: |
+          nix-channel --add https://nixos.org/channels/nixos-unstable nixpkgs
+          nix-channel --add https://github.com/oxalica/rust-overlay/archive/master.tar.gz rust-overlay
+          nix-channel --update
+
+      - name: Build with nix and collect the binary
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          nix-build packaging/nix -o result
+          VER="$(basename "$(readlink result)")"
+          VER="${VER#*-jetfish-}"
+
+          PKG="jetfish-${VER}-linux-${ARCH}-nix"
+          mkdir -p "stage/${PKG}" dist
+
+          # `wrapProgram` renames the ELF to `.jetfish-wrapped`.
+          BIN="result/bin/.jetfish-wrapped"
+          [ -f "${BIN}" ] || BIN="result/bin/jetfish"
+          cp "${BIN}" "stage/${PKG}/jetfish"
+          chmod +x "stage/${PKG}/jetfish"
+          cp LICENSE-APACHE LICENSE-MIT "stage/${PKG}/"
+          tar -czf "dist/${PKG}.tar.gz" -C stage "${PKG}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jetfish-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   freebsd:
     name: "freebsd-x86_64"
     needs: prepare
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_freebsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build FreeBSD package
         uses: vmactions/freebsd-vm@v1
         with:
@@ -363,7 +424,7 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run_netbsd == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build NetBSD archive
         uses: vmactions/netbsd-vm@v1
         with:
@@ -406,7 +467,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build, build-pacman, rpm, freebsd, netbsd, themes]
+    needs: [build, arch, fedora, nix, freebsd, netbsd, themes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency:
