@@ -8,10 +8,9 @@ use alloc::vec::Vec;
 use jetfish_color::Palette;
 use jetfish_geometry::CursorPos;
 use jetfish_style::Style;
-use smallvec::SmallVec;
 use vtty::{ColorId, DEFAULT_BG_ID, DEFAULT_FG_ID, SgrEffect, TermFlags};
 
-use crate::command::{Command, CsiCtx, Move, Osc52, Sgr, resolve_spec};
+use crate::command::{Command, CsiCtx, Move, Osc52, resolve_spec};
 
 /// The target that executes a semantic command.
 pub trait Apply {
@@ -26,11 +25,6 @@ pub trait Apply {
 
     /// Returns the `OSC 52` clipboard access policy used when decoding `OSC 52`.
     fn osc_policy(&self) -> Osc52;
-
-    /// Dispatches `SGR` directly for the `CSI ... m` hot path.
-    fn apply_sgr(&mut self, params: &[i32], sep: u16) {
-        self.apply(Command::Sgr(Sgr::new(SmallVec::from(params), sep)));
-    }
 
     /// Takes the 24-byte [`Move`] instead of the whole [`Command`].
     fn dispatch_move(&mut self, m: Move) {

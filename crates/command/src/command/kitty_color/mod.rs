@@ -4,7 +4,7 @@
 //! `OSC 21`, the Kitty Color Protocol.
 //!
 //! Queries, sets and resets colors by key, `foreground`, `background`,
-//! `cursor`, `selection_*`, or an ANSI index).
+//! `cursor`, `selection_*`, or an ANSI index.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -184,7 +184,7 @@ impl ReplyEntry {
     }
 }
 
-/// Parses a bare `0..=255` ANSI index, all DECIMAL digits, capped at 255.
+/// Parses a bare `0..=255` ANSI index from decimal digits.
 fn ansi_index(bytes: &[u8]) -> Option<usize> {
     let mut index = 0_usize;
     for &b in bytes {

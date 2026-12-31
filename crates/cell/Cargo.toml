@@ -101,5 +101,9 @@ harness = false
 name = "scp_bench"
 harness = false
 
+[[bench]]
+name = "csi_dispatch"
+harness = false
+
 [lints]
 workspace = true

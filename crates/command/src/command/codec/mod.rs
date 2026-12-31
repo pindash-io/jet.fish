@@ -246,9 +246,9 @@ impl EncodeSeq for Query {
             Self::WindowState => Csi::build(None, &[11], None, b't'),
             Self::DefaultColor(target) => {
                 let code = match target {
-                    DefaultColor::Foreground => b"10".as_slice(),
-                    DefaultColor::Background => b"11".as_slice(),
-                    DefaultColor::Cursor => b"12".as_slice(),
+                    DefaultColor::Foreground => b"10",
+                    DefaultColor::Background => b"11",
+                    DefaultColor::Cursor => b"12",
                 };
                 Osc::new(&[code, b"?"]).encode()
             }
