@@ -152,8 +152,9 @@ impl CellScreen {
         }
         let cells = line.coerce_cells(&state.text, state.offset);
         cells.wrapped = false;
-        // `CSI 0 K` with the default pen deletes; styled erases space-replace.
-        if !preserve && pen_attrs == Attrs::DEFAULT {
+        // Truncate when the erased tail is invisible under this pen; selective
+        // erase keeps protected cells and fills instead.
+        if !preserve && !selective && pen_attrs.blank_invisible() {
             let blank = Cell::null();
             clear_wide_cells(cells, start, blank);
             cells.truncate(start);

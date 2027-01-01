@@ -39,8 +39,10 @@ pub(crate) fn erase_cells(
     selective: bool,
     blank: Cell,
 ) {
+    // Only the two boundaries can leave a wide trailer dangling; interior
+    // wide pairs are filled together.
     let no_wide = (start == 0 || cells[start - 1].width() <= 1)
-        && cells[start..end].iter().all(|c| c.width() <= 1);
+        && (end <= start || cells[end - 1].width() <= 1);
     if !selective && no_wide {
         cells[start..end].fill(blank);
     } else {

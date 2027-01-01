@@ -353,10 +353,9 @@ impl Line {
         };
         clear_wide_cells(cells, x, Cell::null());
         cells.extend_nulls(x + 1);
-        // Default-pen, no-hyperlink overwrite: skip the style intern and
-        // the extras allocation, both resolve to NO_EXTRA / style 0.
-        if attrs == Attrs::DEFAULT && hyperlink.is_none() {
-            cells[x] = Cell::glyph_with_extra(ch as char, 0, 1, protected, NO_EXTRA);
+        if hyperlink.is_none() {
+            cells[x] =
+                Cell::glyph_with_extra(ch as char, styles.intern(attrs), 1, protected, NO_EXTRA);
         } else {
             cells.set_glyph(
                 styles,
@@ -371,6 +370,37 @@ impl Line {
                 },
             );
         }
+    }
+
+    /// Overwrites a run of ASCII cells with one style, clearing wide partners
+    /// only at the two run boundaries.
+    pub fn set_ascii_cells(
+        &mut self,
+        arena: &[u8],
+        offset: usize,
+        styles: &mut StyleSet,
+        x: usize,
+        bytes: &[u8],
+        attrs: Attrs,
+        hyperlink: Option<Arc<Hyperlink>>,
+        protected: bool,
+    ) -> usize {
+        let cells = self.coerce_cells(arena, offset);
+        let n = bytes.len();
+        let end = x + n;
+        // Clear the wide partner at each boundary; interior wide pairs are
+        // overwritten together.
+        clear_wide_cells(cells, x, Cell::null());
+        if cells.get(end - 1).is_some_and(|c| c.width() > 1) && end < cells.len() {
+            cells[end] = Cell::null();
+        }
+        cells.extend_nulls(end);
+        let sid = styles.intern(attrs);
+        let extra_idx = cells.alloc_extra(hyperlink, None);
+        for (cell, &b) in cells[x..end].iter_mut().zip(bytes) {
+            *cell = Cell::glyph_with_extra(b as char, sid, 1, protected, extra_idx);
+        }
+        n
     }
 }
 
