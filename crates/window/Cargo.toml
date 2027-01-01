@@ -13,6 +13,9 @@ repository.workspace = true
 all-features = true
 
 [features]
+default = []
+x11 = ["winit/x11"]
+
 hotpath = ["dep:hotpath"]
 
 [dependencies]
@@ -60,7 +63,7 @@ hotpath = { workspace = true, optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "emscripten"))))'.dependencies]
 arboard = { workspace = true, features = ["wayland-data-control"] }
-winit = { workspace = true, default-features = true }
+winit = { workspace = true, features = ["wayland", "wayland-dlopen"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

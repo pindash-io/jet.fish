@@ -169,6 +169,7 @@ pub(crate) fn window_attributes(
                     }
                     attrs = attrs.with_platform_attributes(Box::new(wayland));
                 }
+                #[cfg(feature = "x11")]
                 Ok(RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)) => {
                     use winit::platform::x11::WindowAttributesX11;
                     let mut x11 = WindowAttributesX11::default().with_name(name, name);
