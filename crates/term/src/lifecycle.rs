@@ -45,8 +45,10 @@ impl Lifecycle for CellTerm {
                 self.trim_and_archive(false);
             }
         }
-        // Re-arm the reader after backpressure.
-        self.0.pty_resume.resume();
+        // Release the drained bytes and re-arm the reader after backpressure.
+        if drained > 0 {
+            self.0.pty_resume.release_and_resume(drained);
+        }
         // Flush query replies, `DECRQSS`/`XTGETTCAP`/`…` to the PTY.
         if let Some(reply) = self.0.state.take_pending_reply() {
             self.0.write_pty(&reply);

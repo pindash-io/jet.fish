@@ -255,6 +255,23 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+[profile.release.package.vtty]
+opt-level = 3
+[profile.release.package.vtty_core]
+opt-level = 3
+[profile.release.package.vtty_width]
+opt-level = 3
+[profile.release.package.vtty_simd]
+opt-level = 3
+[profile.release.package.jetfish_cell]
+opt-level = 3
+[profile.release.package.jetfish_command]
+opt-level = 3
+[profile.release.package.jetfish_line]
+opt-level = 3
+[profile.release.package.jetfish_term]
+opt-level = 3
+
 [profile.profiling]
 inherits = "release"
 debug = true

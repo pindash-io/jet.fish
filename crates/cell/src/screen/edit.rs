@@ -140,11 +140,11 @@ impl CellScreen {
             line.reset_to_blank(style, cols);
             return;
         }
-        // `CSI 0 K`, to end, delete on the single-blank-cluster shape: shrink
-        // the blank to the cursor column instead of materializing the grid.
+        // `CSI 0 K` shrinks the blank cluster when the erased tail is
+        // invisible under this pen, avoiding the grid materialization.
         if !selective
             && !preserve
-            && pen_attrs == Attrs::DEFAULT
+            && pen_attrs.blank_invisible()
             && let Line::Clustered(cl) = line
             && (cl.truncate_to_end_blank(start) || cl.truncate_to_end(start))
         {
