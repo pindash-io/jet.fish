@@ -154,6 +154,18 @@ impl Attrs {
         self.contains(SgrFlags::OVERLINE)
     }
 
+    /// Returns `true` if this pen draws nothing on a blank cell (no
+    /// background, inverse, or line decoration).
+    #[must_use]
+    #[inline]
+    pub const fn blank_invisible(self) -> bool {
+        self.bg().index() == DEFAULT_BG_ID.index()
+            && !self.inverse()
+            && !self.underline()
+            && !self.strikethrough()
+            && !self.overline()
+    }
+
     /// Returns the `SGR 58` underline color.
     ///
     /// `None` when it follows the foreground.

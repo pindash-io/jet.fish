@@ -192,11 +192,7 @@ pub(crate) fn write_mid_line_ascii(
     if protected {
         line.coerce_to_cells(text, offset);
     }
-    let mut col = x;
-    for &b in bytes {
-        line.set_ascii_cell(text, offset, styles, col, b, attrs, hyperlink.clone(), protected);
-        col += 1;
-    }
+    let written = line.set_ascii_cells(text, offset, styles, x, bytes, attrs, hyperlink, protected);
     scratch.set(Flags::ZWJ_OPEN, false);
-    col - x
+    written
 }

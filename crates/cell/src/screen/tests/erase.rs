@@ -60,6 +60,22 @@ fn erase_line_and_dsr_reply() {
 }
 
 #[test]
+fn erase_line_with_foreground_only_pen_truncates() {
+    // A foreground-only pen can't tint the tail, so `EL`-0 truncates.
+    let s = parse(b"\x1b[1;31mhello\r\x1b[K", 80);
+    assert_eq!(s.line_text(0).trim_end(), "", "EL blanks the tail");
+    assert_eq!(s.lines[0].len(), 0, "foreground-only erase drops the tail");
+}
+
+#[test]
+fn erase_line_with_background_pen_fills() {
+    // A background tint must survive, so `EL`-0 fills instead.
+    let s = parse(b"\x1b[48;5;1mhello\r\x1b[K", 80);
+    assert_eq!(s.line_text(0).trim_end(), "", "EL blanks the tail");
+    assert!(s.lines[0].len() >= 5, "bg-tinted erase keeps the materialized tail");
+}
+
+#[test]
 fn insert_and_delete_chars() {
     let s = parse(b"abcd\x1b[2D\x1b[2@XX\x1b[2P", 80);
     // Trim the tail: `DCH` pads the line back to the grid width.
@@ -271,6 +287,22 @@ fn decsca_protects_cells_from_selective_erase() {
     p.advance(&mut screen, b"\x1b[2K");
     screen.flush();
     assert!(screen.line_text(0).trim().is_empty());
+}
+
+#[test]
+fn decsca_selective_erase_to_end_preserves_protected_cells() {
+    // `EL`-0 must skip protected cells, so the truncation fast path is bypassed.
+    let mut screen = screen(20, 2);
+    let mut p = Parser::new();
+    p.advance(&mut screen, b"\x1b[1\"qPROTECT"); // protected "PROTECT"
+    p.advance(&mut screen, b"\x1b[0\"qnormal"); // unprotected "normal"
+    p.advance(&mut screen, b"\r"); // cursor to column 0
+    screen.flush();
+    assert_eq!(screen.line_text(0), "PROTECTnormal");
+    // Selective erase-to-end removes the unprotected cells only.
+    p.advance(&mut screen, b"\x1b[?0K");
+    screen.flush();
+    assert_eq!(screen.line_text(0).trim_end(), "PROTECT");
 }
 
 #[test]

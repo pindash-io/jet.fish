@@ -247,6 +247,60 @@ fn erase_line_preserves_bg_on_wide_char_partner() {
 }
 
 #[test]
+fn erase_styled_line_blanks_mid_range_wide_glyph() {
+    // A styled `EL`-0 blanks a width-2 glyph whose trailer sits inside the
+    // erased range, not merely at the boundary, exercising the fill fast path.
+    let mut screen = screen(6, 1);
+    let mut p = Parser::new();
+    p.advance(&mut screen, b"\x1b[48;5;1m"); // bg=1
+    p.advance(&mut screen, b"a");
+    p.advance(&mut screen, "\u{1f310}".as_bytes()); // 🌐 width 2, col 1-2
+    p.advance(&mut screen, b"b");
+    p.advance(&mut screen, b"\x1b[1;1H"); // cursor to col 0
+    p.advance(&mut screen, b"\x1b[K"); // `EL`-0, styled → fill
+    screen.flush();
+    let Line::Cells(cells) = &screen.lines[0] else {
+        panic!("line not materialized");
+    };
+    for (i, c) in cells.iter().enumerate() {
+        assert_eq!(c.width(), 1, "cell {i} must not be a width-2 lead");
+        assert_eq!(c.attrs(&screen.styles).bg(), ColorId(1), "cell {i} keeps the bg");
+    }
+}
+
+#[test]
+fn mid_line_ascii_overwrite_clears_wide_partner() {
+    // Overwriting a width-2 glyph with ASCII must clear its orphaned partner.
+    let mut s = screen(6, 1);
+    let mut p = Parser::new();
+    p.advance(&mut s, "\u{1f310}".as_bytes()); // 🌐 width 2, col 0-1
+    p.advance(&mut s, b"\x1b[1;1H"); // cursor to col 0
+    p.advance(&mut s, b"ab"); // overwrite both columns
+    s.flush();
+    assert_eq!(s.line_text(0).trim_end(), "ab", "wide glyph overwritten");
+    let Line::Cells(cells) = &s.lines[0] else {
+        panic!("line not materialized");
+    };
+    for (i, c) in cells.iter().enumerate() {
+        assert_eq!(c.width(), 1, "cell {i} must not be a width-2 lead");
+    }
+
+    // One-char overwrite of the lead leaves the trailer at `end` orphaned.
+    let mut s2 = screen(6, 1);
+    let mut p2 = Parser::new();
+    p2.advance(&mut s2, "\u{1f310}".as_bytes()); // 🌐 width 2, col 0-1
+    p2.advance(&mut s2, b"\x1b[1;1H");
+    p2.advance(&mut s2, b"a"); // overwrite only the lead column
+    s2.flush();
+    assert_eq!(s2.line_text(0).trim_end(), "a", "trailer cleared after lead");
+    let Line::Cells(cells) = &s2.lines[0] else {
+        panic!("line not materialized");
+    };
+    assert_eq!(cells[0].width(), 1);
+    assert_eq!(cells[1].width(), 1, "orphaned trailer must be a width-1 blank");
+}
+
+#[test]
 fn decsca_protects_wide_char_continuation() {
     // A protected wide glyph's continuation inherits the protection bit.
     let mut screen = screen(10, 2);
