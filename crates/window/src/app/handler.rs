@@ -162,7 +162,10 @@ impl winit::application::ApplicationHandler for App {
             winit::event_loop::ControlFlow::Wait
         } else if any_frame {
             winit::event_loop::ControlFlow::WaitUntil(Instant::now() + FRAME_WAKE)
-        } else if Raster::shared().pending() || any_pending || any_timer {
+        } else if any_pending {
+            // PTY data is flowing: busy-poll so the parser keeps pace with the reader.
+            winit::event_loop::ControlFlow::Poll
+        } else if Raster::shared().pending() || any_timer {
             winit::event_loop::ControlFlow::WaitUntil(Instant::now() + IDLE_WAKE)
         } else if let Some(deadline) = self.next_blink_deadline() {
             winit::event_loop::ControlFlow::WaitUntil(deadline)

@@ -25,6 +25,9 @@ const PTY_READ_CHUNK: usize = 16 * 1024;
 /// Reads per callback before yielding back to the event loop.
 const DRAIN_CHUNK_BUDGET: usize = 32;
 
+/// `EAGAIN` retries bridging the 1 KiB refill gap (µs writer refill vs ms event-loop sleep).
+const SPIN_MAX: usize = 16;
+
 /// High watermark: pause PTY reads once queued bytes reach 4 MiB.
 const HIGH_WATERMARK: usize = 4 * 1024 * 1024;
 
@@ -244,11 +247,15 @@ fn drain_master(
 ) -> PostAction {
     let mut buf = [0_u8; PTY_READ_CHUNK];
     let mut woke = false;
+    let mut reads = 0_usize;
+    let mut spins = 0_usize;
 
-    for _ in 0..DRAIN_CHUNK_BUDGET {
+    while reads < DRAIN_CHUNK_BUDGET {
         match read(fd, &mut buf) {
             Ok(0) => return mark_exit(id, exited, &throttle.wake, "EOF"),
             Ok(n) => {
+                reads += 1;
+                spins = 0;
                 if let Some(act) = send_chunk(
                     buf[..n].to_vec(),
                     &mut woke,
@@ -261,6 +268,11 @@ fn drain_master(
                 ) {
                     return act;
                 }
+            }
+            Err(Errno::AGAIN) if woke && spins < SPIN_MAX => {
+                spins += 1;
+                std::hint::spin_loop();
+                continue;
             }
             Err(Errno::AGAIN) => {
                 if woke {
