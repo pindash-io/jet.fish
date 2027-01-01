@@ -76,6 +76,15 @@ fn erase_line_with_background_pen_fills() {
 }
 
 #[test]
+fn erase_line_with_inverse_or_decorated_pen_fills() {
+    // Inverse and decorated pens render on the erased blank, so `EL`-0 fills.
+    let inverse = parse(b"\x1b[7;31mhello\r\x1b[K", 80);
+    assert!(inverse.lines[0].len() >= 5, "inverse erase keeps the tail");
+    let underline = parse(b"\x1b[4mhello\r\x1b[K", 80);
+    assert!(underline.lines[0].len() >= 5, "underline erase keeps the tail");
+}
+
+#[test]
 fn insert_and_delete_chars() {
     let s = parse(b"abcd\x1b[2D\x1b[2@XX\x1b[2P", 80);
     // Trim the tail: `DCH` pads the line back to the grid width.

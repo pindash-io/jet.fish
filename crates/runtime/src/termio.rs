@@ -3,10 +3,10 @@
 
 //! Calloop reader thread that watches every PTY master.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock, mpsc};
 use std::{io, thread};
 
@@ -19,21 +19,17 @@ use rustix::io::{Errno, fcntl_dupfd_cloexec, read};
 use crate::pty::PtyResume;
 use crate::wake_throttle::{WakeSlot, WakeThrottle, notify};
 
-/// Read buffer: sized to the OS PTY read cap (macOS measured at 1 KiB).
-const PTY_READ_CHUNK: usize = cfg_select! {
-    target_os = "macos" => 1024,
-    _ => 16 * 1024,
-};
+/// Read buffer per syscall (kernel returns however many bytes are ready).
+const PTY_READ_CHUNK: usize = 16 * 1024;
 
-/// Reads per callback; macOS's 1 KiB reads need 4x the count to match the
-/// ~4 KiB reads elsewhere.
-const DRAIN_CHUNK_BUDGET: usize = cfg_select! {
-    target_os = "macos" => 64,
-    _ => 16,
-};
+/// Reads per callback before yielding back to the event loop.
+const DRAIN_CHUNK_BUDGET: usize = 32;
 
-/// Chunks buffered before backpressure.
-const CHANNEL_CAPACITY: usize = 256;
+/// High watermark: pause PTY reads once queued bytes reach 4 MiB.
+const HIGH_WATERMARK: usize = 4 * 1024 * 1024;
+
+/// Low watermark: resume PTY reads once queued bytes drain to 2 MiB or below.
+pub(crate) const LOW_WATERMARK: usize = HIGH_WATERMARK / 2;
 
 /// Lazily-initialized sender to the io thread.
 static SENDER: OnceLock<Sender<Register>> = OnceLock::new();
@@ -41,8 +37,9 @@ static SENDER: OnceLock<Sender<Register>> = OnceLock::new();
 /// A registration request from the main thread.
 struct Register {
     fd: OwnedFd,
-    tx: mpsc::SyncSender<Vec<u8>>,
+    tx: mpsc::Sender<Vec<u8>>,
     wake: WakeSlot,
+    in_flight: Arc<AtomicUsize>,
     exited: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
     closed: Arc<AtomicBool>,
@@ -99,46 +96,29 @@ fn teardown_window(
     }
 }
 
-/// Parks a chunk, arms the resume flag, disables the read source in place, and
-/// wakes the main thread.
-fn pause_source(
-    handle: &LoopHandle<'_, ()>,
-    pty_token: &Cell<Option<RegistrationToken>>,
-    pending: &RefCell<Option<Vec<u8>>>,
-    paused: &AtomicBool,
-    throttle: &Rc<WakeThrottle>,
-    chunk: Vec<u8>,
-) {
-    *pending.borrow_mut() = Some(chunk);
-    paused.store(true, Ordering::Release);
-    if let Some(tok) = pty_token.get() {
-        let _ = handle.disable(&tok);
-    }
-    throttle.wake(handle);
-}
-
 /// Inserts a PTY read source and its per-window ping source.
 fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
-    let Register { fd, tx, wake, exited, paused, closed, ping_src, id } = req;
+    let Register { fd, tx, wake, in_flight, exited, paused, closed, ping_src, id } = req;
     let throt = WakeThrottle::new(wake);
-    let pending: Rc<RefCell<Option<Vec<u8>>>> = Rc::new(RefCell::new(None));
     let pty_token: Rc<Cell<Option<RegistrationToken>>> = Rc::new(Cell::new(None));
     let ping_token: Rc<Cell<Option<RegistrationToken>>> = Rc::new(Cell::new(None));
 
     // Clones moved into the read-source callback.
     let tx_pty = tx.clone();
-    let pending_pty = Rc::clone(&pending);
+    let in_flight_pty = Arc::clone(&in_flight);
     let paused_pty = Arc::clone(&paused);
     let throt_pty = Rc::clone(&throt);
     let pty_tok_read = Rc::clone(&pty_token);
     let ping_tok_read = Rc::clone(&ping_token);
 
     // Clones moved into the ping-source callback.
+    let in_flight_ping = Arc::clone(&in_flight);
+    let paused_ping = Arc::clone(&paused);
     let pty_tok_ping = Rc::clone(&pty_token);
     let ping_tok_ping = Rc::clone(&ping_token);
 
-    // Ping source: flushes any parked chunk, re-enables the read source, or
-    // removes both sources when `PtyResume` drops or the receiver disconnects.
+    // Ping source: re-enables the read source after a watermark pause, or
+    // removes both sources when `PtyResume` drops.
     let weak_ping = handle.downgrade();
     match handle.insert_source(ping_src, move |(), (), ()| {
         let Some(h) = weak_ping.upgrade() else {
@@ -148,24 +128,11 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
             teardown_window(&h, &throt, &pty_tok_ping, &ping_tok_ping);
             return;
         }
-        if let Some(chunk) = pending.borrow_mut().take() {
-            match tx.try_send(chunk) {
-                Ok(()) => throt.wake(&h),
-                Err(mpsc::TrySendError::Full(chunk)) => {
-                    // Reader is already disabled; re-park and re-arm the resume gate.
-                    *pending.borrow_mut() = Some(chunk);
-                    paused.store(true, Ordering::Release);
-                    throt.wake(&h);
-                    return;
-                }
-                Err(mpsc::TrySendError::Disconnected(_)) => {
-                    teardown_window(&h, &throt, &pty_tok_ping, &ping_tok_ping);
-                    return;
-                }
+        if in_flight_ping.load(Ordering::Acquire) < HIGH_WATERMARK {
+            paused_ping.store(false, Ordering::Release);
+            if let Some(tok) = pty_tok_ping.get() {
+                let _ = h.enable(&tok);
             }
-        }
-        if let Some(tok) = pty_tok_ping.get() {
-            let _ = h.enable(&tok);
         }
     }) {
         Ok(reg_ping) => {
@@ -177,7 +144,7 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
         }
     }
 
-    // Read source: forwards chunks and disables itself in place on backpressure.
+    // Read source: forwards chunks and pauses itself in place at the watermark.
     let weak_pty = handle.downgrade();
     let source = Generic::new(fd, Interest::READ, Mode::Level);
     match handle.insert_source(source, move |_, fd, ()| {
@@ -189,7 +156,7 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
             id,
             &exited,
             &tx_pty,
-            &pending_pty,
+            &in_flight_pty,
             &paused_pty,
             &pty_tok_read,
             &throt_pty,
@@ -218,6 +185,47 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
     }
 }
 
+/// Forwards one chunk, pausing the read source at the high watermark.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "send needs chunk, byte counter, channel, token and throttle"
+)]
+fn send_chunk(
+    chunk: Vec<u8>,
+    woke: &mut bool,
+    in_flight: &AtomicUsize,
+    tx: &mpsc::Sender<Vec<u8>>,
+    paused: &AtomicBool,
+    pty_token: &Cell<Option<RegistrationToken>>,
+    throttle: &Rc<WakeThrottle>,
+    handle: &LoopHandle<'_, ()>,
+) -> Option<PostAction> {
+    let len = chunk.len();
+    let prev = in_flight.fetch_add(len, Ordering::AcqRel);
+    if tx.send(chunk).is_err() {
+        in_flight.fetch_sub(len, Ordering::AcqRel);
+        return Some(PostAction::Remove);
+    }
+    *woke = true;
+    if prev >= HIGH_WATERMARK.saturating_sub(len) {
+        paused.store(true, Ordering::Release);
+        if let Some(tok) = pty_token.get() {
+            let _ = handle.disable(&tok);
+        }
+        // The consumer may drain below `LOW_WATERMARK` mid-pause; resume
+        // immediately so the source is not stranded.
+        if in_flight.load(Ordering::Acquire) <= LOW_WATERMARK
+            && paused.compare_exchange(true, false, Ordering::AcqRel, Ordering::Acquire).is_ok()
+            && let Some(tok) = pty_token.get()
+        {
+            let _ = handle.enable(&tok);
+        }
+        throttle.wake(handle);
+        return Some(PostAction::Continue);
+    }
+    None
+}
+
 /// Drains one read round, returning the source's next action.
 #[allow(
     clippy::too_many_arguments,
@@ -227,40 +235,33 @@ fn drain_master(
     fd: BorrowedFd<'_>,
     id: Option<u64>,
     exited: &AtomicBool,
-    tx: &mpsc::SyncSender<Vec<u8>>,
-    pending: &RefCell<Option<Vec<u8>>>,
+    tx: &mpsc::Sender<Vec<u8>>,
+    in_flight: &AtomicUsize,
     paused: &AtomicBool,
     pty_token: &Cell<Option<RegistrationToken>>,
     throttle: &Rc<WakeThrottle>,
     handle: &LoopHandle<'_, ()>,
 ) -> PostAction {
-    // Defensive guard: `pause_source` disables the read source whenever a
-    // chunk is parked and the ping callback drains it before re-enabling, so
-    // this is normally `None` on entry.
-    if let Some(chunk) = pending.borrow_mut().take() {
-        match tx.try_send(chunk) {
-            Ok(()) => {}
-            Err(mpsc::TrySendError::Full(chunk)) => {
-                pause_source(handle, pty_token, pending, paused, throttle, chunk);
-                return PostAction::Continue;
-            }
-            Err(mpsc::TrySendError::Disconnected(_)) => return PostAction::Remove,
-        }
-    }
-
     let mut buf = [0_u8; PTY_READ_CHUNK];
     let mut woke = false;
+
     for _ in 0..DRAIN_CHUNK_BUDGET {
         match read(fd, &mut buf) {
             Ok(0) => return mark_exit(id, exited, &throttle.wake, "EOF"),
-            Ok(n) => match tx.try_send(buf[..n].to_vec()) {
-                Ok(()) => woke = true,
-                Err(mpsc::TrySendError::Full(chunk)) => {
-                    pause_source(handle, pty_token, pending, paused, throttle, chunk);
-                    return PostAction::Continue;
+            Ok(n) => {
+                if let Some(act) = send_chunk(
+                    buf[..n].to_vec(),
+                    &mut woke,
+                    in_flight,
+                    tx,
+                    paused,
+                    pty_token,
+                    throttle,
+                    handle,
+                ) {
+                    return act;
                 }
-                Err(mpsc::TrySendError::Disconnected(_)) => return PostAction::Remove,
-            },
+            }
             Err(Errno::AGAIN) => {
                 if woke {
                     throttle.wake(handle);
@@ -299,7 +300,8 @@ pub fn register(
 ) -> io::Result<(mpsc::Receiver<Vec<u8>>, Arc<AtomicBool>, PtyResume)> {
     let fd = fcntl_dupfd_cloexec(master, 3)?;
     let (ping, ping_src) = make_ping()?;
-    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(CHANNEL_CAPACITY);
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    let in_flight = Arc::new(AtomicUsize::new(0));
     let exited = Arc::new(AtomicBool::new(false));
     let paused = Arc::new(AtomicBool::new(false));
     let closed = Arc::new(AtomicBool::new(false));
@@ -308,14 +310,15 @@ pub fn register(
             fd,
             tx,
             wake,
-            exited: exited.clone(),
-            paused: paused.clone(),
-            closed: closed.clone(),
+            in_flight: Arc::clone(&in_flight),
+            exited: Arc::clone(&exited),
+            paused: Arc::clone(&paused),
+            closed: Arc::clone(&closed),
             ping_src,
             id,
         })
         .map_err(|e| io::Error::new(io::ErrorKind::BrokenPipe, e))?;
-    Ok((rx, exited, PtyResume { paused, closed, ping: Some(ping) }))
+    Ok((rx, exited, PtyResume { in_flight, paused, closed, ping: Some(ping) }))
 }
 
 #[cfg(test)]
@@ -324,6 +327,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
+    use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
     use rustix::termios::Winsize;
 
     use super::*;
@@ -350,6 +354,20 @@ mod tests {
             }
         }
         String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn pty_master_read_is_nonblocking_after_fcntl() {
+        use crate::pty::open_pty;
+        let (master, _slave) = open_pty().expect("open pty");
+        fcntl_setfl(&master, fcntl_getfl(&master).expect("getfl") | OFlags::NONBLOCK)
+            .expect("setfl");
+        let mut buf = [0_u8; 16];
+        match read(&master, &mut buf) {
+            Err(Errno::AGAIN) => {}
+            Ok(n) => panic!("read returned {n} bytes, expected EAGAIN (fd still blocking)"),
+            Err(e) => panic!("unexpected read error: {e:?}"),
+        }
     }
 
     /// Each window reads its own PTY and flips its own exited flag.
