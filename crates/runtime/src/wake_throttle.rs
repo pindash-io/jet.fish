@@ -21,60 +21,69 @@ const WAKE_INTERVAL: Duration = Duration::from_millis(16);
 /// Per-PTY wake throttling.
 pub(crate) struct WakeThrottle {
     pub(crate) wake: WakeSlot,
+    inner: Rc<ThrottleInner>,
+}
+
+/// The mutable throttling state shared with the trailing-wake timer.
+struct ThrottleInner {
     last_wake: Cell<Instant>,
     pending: Cell<bool>,
     timer: Cell<Option<RegistrationToken>>,
 }
 
 impl WakeThrottle {
-    pub(crate) fn new(wake: WakeSlot) -> Rc<Self> {
-        Rc::new(Self {
+    pub(crate) fn new(wake: WakeSlot) -> Self {
+        Self {
             wake,
-            last_wake: Cell::new(
-                Instant::now().checked_sub(WAKE_INTERVAL).unwrap_or_else(Instant::now),
-            ),
-            pending: Cell::new(false),
-            timer: Cell::new(None),
-        })
+            inner: Rc::new(ThrottleInner {
+                last_wake: Cell::new(
+                    Instant::now().checked_sub(WAKE_INTERVAL).unwrap_or_else(Instant::now),
+                ),
+                pending: Cell::new(false),
+                timer: Cell::new(None),
+            }),
+        }
     }
 
     /// Wakes now when past [`WAKE_INTERVAL`], otherwise arms one trailing wake.
-    pub(crate) fn wake(self: &Rc<Self>, handle: &LoopHandle<'_, ()>) {
-        let elapsed = self.last_wake.get().elapsed();
+    pub(crate) fn wake(&self, handle: &LoopHandle<'_, ()>) {
+        let now = Instant::now();
+        let elapsed = now.saturating_duration_since(self.inner.last_wake.get());
         if elapsed >= WAKE_INTERVAL {
             self.disarm(handle);
-            self.last_wake.set(Instant::now());
+            self.inner.last_wake.set(now);
             notify(&self.wake);
-        } else if !self.pending.replace(true) {
+        } else if !self.inner.pending.replace(true) {
             self.arm(handle, WAKE_INTERVAL - elapsed);
         }
     }
 
     /// Removes any armed trailing-wake timer and clears the pending flag.
     pub(crate) fn disarm(&self, handle: &LoopHandle<'_, ()>) {
-        self.pending.set(false);
-        if let Some(token) = self.timer.take() {
+        self.inner.pending.set(false);
+        if let Some(token) = self.inner.timer.take() {
             handle.remove(token);
         }
     }
 
     /// Arms a one-shot timer that flushes the trailing wake once the current
     /// throttle interval expires.
-    fn arm(self: &Rc<Self>, handle: &LoopHandle<'_, ()>, remaining: Duration) {
-        let this = Rc::clone(self);
+    fn arm(&self, handle: &LoopHandle<'_, ()>, remaining: Duration) {
+        let inner = Rc::clone(&self.inner);
+        let wake = Arc::clone(&self.wake);
         match handle.insert_source(Timer::from_duration(remaining), move |_, _, ()| {
-            this.timer.set(None);
-            if this.pending.replace(false) {
-                this.last_wake.set(Instant::now());
-                notify(&this.wake);
+            inner.timer.set(None);
+            if inner.pending.replace(false) {
+                inner.last_wake.set(Instant::now());
+                notify(&wake);
             }
             TimeoutAction::Drop
         }) {
-            Ok(token) => self.timer.set(Some(token)),
+            Ok(token) => self.inner.timer.set(Some(token)),
             Err(e) => {
                 log::error!(target: "termio", "failed to arm the trailing-wake timer: {e}");
-                self.pending.set(false);
-                self.last_wake.set(Instant::now());
+                self.inner.pending.set(false);
+                self.inner.last_wake.set(Instant::now());
                 notify(&self.wake);
             }
         }

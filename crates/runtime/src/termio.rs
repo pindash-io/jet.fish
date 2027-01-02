@@ -13,10 +13,10 @@ use std::{io, thread};
 use calloop::channel::{Channel, Event as ChannelEvent, Sender};
 use calloop::generic::Generic;
 use calloop::ping::{PingSource, make_ping};
-use calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction, RegistrationToken};
+use calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction};
 use rustix::io::{Errno, fcntl_dupfd_cloexec, read};
 
-use crate::pty::PtyResume;
+use crate::pty::{PtyCtx, PtyResume};
 use crate::wake_throttle::{WakeSlot, WakeThrottle, notify};
 
 /// Read buffer per syscall (kernel returns however many bytes are ready).
@@ -83,105 +83,73 @@ fn run(rx: Channel<Register>) -> calloop::Result<()> {
     event_loop.run(None, &mut data, |_| {})
 }
 
-/// Removes both window sources and disarms its wake throttle.
-fn teardown_window(
-    handle: &LoopHandle<'_, ()>,
-    throttle: &Rc<WakeThrottle>,
-    pty_token: &Cell<Option<RegistrationToken>>,
-    ping_token: &Cell<Option<RegistrationToken>>,
-) {
-    throttle.disarm(handle);
-    if let Some(tok) = pty_token.take() {
-        handle.remove(tok);
-    }
-    if let Some(tok) = ping_token.take() {
-        handle.remove(tok);
-    }
-}
-
-/// Inserts a PTY read source and its per-window ping source.
-fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
+/// Inserts a PTY read source and its per-PTY ping source.
+fn insert_pty(handle: &LoopHandle<'_, ()>, req: Register) {
     let Register { fd, tx, wake, in_flight, exited, paused, closed, ping_src, id } = req;
-    let throt = WakeThrottle::new(wake);
-    let pty_token: Rc<Cell<Option<RegistrationToken>>> = Rc::new(Cell::new(None));
-    let ping_token: Rc<Cell<Option<RegistrationToken>>> = Rc::new(Cell::new(None));
-
-    // Clones moved into the read-source callback.
-    let tx_pty = tx.clone();
-    let in_flight_pty = Arc::clone(&in_flight);
-    let paused_pty = Arc::clone(&paused);
-    let throt_pty = Rc::clone(&throt);
-    let pty_tok_read = Rc::clone(&pty_token);
-    let ping_tok_read = Rc::clone(&ping_token);
-
-    // Clones moved into the ping-source callback.
-    let in_flight_ping = Arc::clone(&in_flight);
-    let paused_ping = Arc::clone(&paused);
-    let pty_tok_ping = Rc::clone(&pty_token);
-    let ping_tok_ping = Rc::clone(&ping_token);
+    let ctx = Rc::new(PtyCtx {
+        tx,
+        throttle: WakeThrottle::new(wake),
+        in_flight,
+        exited,
+        paused,
+        closed,
+        pty_token: Cell::new(None),
+        ping_token: Cell::new(None),
+        id,
+    });
 
     // Ping source: re-enables the read source after a watermark pause, or
     // removes both sources when `PtyResume` drops.
+    let ctx_ping = Rc::clone(&ctx);
     let weak_ping = handle.downgrade();
-    match handle.insert_source(ping_src, move |(), (), ()| {
-        let Some(h) = weak_ping.upgrade() else {
-            return;
-        };
-        if closed.load(Ordering::Acquire) {
-            teardown_window(&h, &throt, &pty_tok_ping, &ping_tok_ping);
-            return;
-        }
-        if in_flight_ping.load(Ordering::Acquire) < HIGH_WATERMARK {
-            paused_ping.store(false, Ordering::Release);
-            if let Some(tok) = pty_tok_ping.get() {
-                let _ = h.enable(&tok);
+    let Ok(reg_ping) = handle
+        .insert_source(ping_src, move |(), (), ()| {
+            let Some(h) = weak_ping.upgrade() else {
+                return;
+            };
+            if ctx_ping.closed.load(Ordering::Acquire) {
+                ctx_ping.teardown(&h);
+                return;
             }
-        }
-    }) {
-        Ok(reg_ping) => {
-            ping_token.set(Some(reg_ping));
-        }
-        Err(e) => {
+            if ctx_ping.in_flight.load(Ordering::Acquire) < HIGH_WATERMARK {
+                ctx_ping.paused.store(false, Ordering::Release);
+                if let Some(tok) = ctx_ping.pty_token.get() {
+                    let _ = h.enable(&tok);
+                }
+            }
+        })
+        .inspect_err(|e| {
             log::error!(target: "termio", "failed to insert ping source eng={id:?} error={e}");
-            return;
-        }
-    }
+        })
+    else {
+        return;
+    };
+    ctx.ping_token.set(Some(reg_ping));
 
     // Read source: forwards chunks and pauses itself in place at the watermark.
+    let ctx_read = Rc::clone(&ctx);
     let weak_pty = handle.downgrade();
     let source = Generic::new(fd, Interest::READ, Mode::Level);
     match handle.insert_source(source, move |_, fd, ()| {
         let Some(h) = weak_pty.upgrade() else {
             return Ok(PostAction::Continue);
         };
-        let action = drain_master(
-            fd.as_fd(),
-            id,
-            &exited,
-            &tx_pty,
-            &in_flight_pty,
-            &paused_pty,
-            &pty_tok_read,
-            &throt_pty,
-            &h,
-        );
+        let action = drain_master(fd.as_fd(), &ctx_read, &h);
         if matches!(action, PostAction::Remove) {
-            throt_pty.disarm(&h);
+            ctx_read.throttle.disarm(&h);
             // Calloop removes this read source via `PostAction::Remove`; clear
             // its slot first so teardown only removes the paired ping source.
-            pty_tok_read.set(None);
-            if let Some(tok) = ping_tok_read.take() {
+            ctx_read.pty_token.set(None);
+            if let Some(tok) = ctx_read.ping_token.take() {
                 h.remove(tok);
             }
         }
         Ok(action)
     }) {
-        Ok(reg_pty) => {
-            pty_token.set(Some(reg_pty));
-        }
+        Ok(reg_pty) => ctx.pty_token.set(Some(reg_pty)),
         Err(e) => {
             log::error!(target: "termio", "failed to insert PTY source eng={id:?} error={e}");
-            if let Some(tok) = ping_token.take() {
+            if let Some(tok) = ctx.ping_token.take() {
                 handle.remove(tok);
             }
         }
@@ -189,62 +157,37 @@ fn insert_pty<'l>(handle: &LoopHandle<'l, ()>, req: Register) {
 }
 
 /// Forwards one chunk, pausing the read source at the high watermark.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "send needs chunk, byte counter, channel, token and throttle"
-)]
 fn send_chunk(
     chunk: Vec<u8>,
     woke: &mut bool,
-    in_flight: &AtomicUsize,
-    tx: &mpsc::Sender<Vec<u8>>,
-    paused: &AtomicBool,
-    pty_token: &Cell<Option<RegistrationToken>>,
-    throttle: &Rc<WakeThrottle>,
+    ctx: &PtyCtx,
     handle: &LoopHandle<'_, ()>,
 ) -> Option<PostAction> {
     let len = chunk.len();
-    let prev = in_flight.fetch_add(len, Ordering::AcqRel);
-    if tx.send(chunk).is_err() {
-        in_flight.fetch_sub(len, Ordering::AcqRel);
+    let prev = ctx.in_flight.fetch_add(len, Ordering::AcqRel);
+    if ctx.tx.send(chunk).is_err() {
+        ctx.in_flight.fetch_sub(len, Ordering::AcqRel);
         return Some(PostAction::Remove);
     }
     *woke = true;
-    if prev >= HIGH_WATERMARK.saturating_sub(len) {
-        paused.store(true, Ordering::Release);
-        if let Some(tok) = pty_token.get() {
-            let _ = handle.disable(&tok);
-        }
-        // The consumer may drain below `LOW_WATERMARK` mid-pause; resume
-        // immediately so the source is not stranded.
-        if in_flight.load(Ordering::Acquire) <= LOW_WATERMARK
-            && paused.compare_exchange(true, false, Ordering::AcqRel, Ordering::Acquire).is_ok()
-            && let Some(tok) = pty_token.get()
-        {
-            let _ = handle.enable(&tok);
-        }
-        throttle.wake(handle);
-        return Some(PostAction::Continue);
+    // Fast path: still below the high watermark, keep reading.
+    if prev < HIGH_WATERMARK.saturating_sub(len) {
+        return None;
     }
-    None
+    ctx.paused.store(true, Ordering::SeqCst);
+    if ctx.in_flight.load(Ordering::SeqCst) <= LOW_WATERMARK {
+        ctx.paused.store(false, Ordering::Release);
+        return None;
+    }
+    if let Some(tok) = ctx.pty_token.get() {
+        let _ = handle.disable(&tok);
+    }
+    ctx.throttle.wake(handle);
+    Some(PostAction::Continue)
 }
 
 /// Drains one read round, returning the source's next action.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "read loop needs fd, flags, channel, token and throttle"
-)]
-fn drain_master(
-    fd: BorrowedFd<'_>,
-    id: Option<u64>,
-    exited: &AtomicBool,
-    tx: &mpsc::Sender<Vec<u8>>,
-    in_flight: &AtomicUsize,
-    paused: &AtomicBool,
-    pty_token: &Cell<Option<RegistrationToken>>,
-    throttle: &Rc<WakeThrottle>,
-    handle: &LoopHandle<'_, ()>,
-) -> PostAction {
+fn drain_master(fd: BorrowedFd<'_>, ctx: &PtyCtx, handle: &LoopHandle<'_, ()>) -> PostAction {
     let mut buf = [0_u8; PTY_READ_CHUNK];
     let mut woke = false;
     let mut reads = 0_usize;
@@ -252,20 +195,11 @@ fn drain_master(
 
     while reads < DRAIN_CHUNK_BUDGET {
         match read(fd, &mut buf) {
-            Ok(0) => return mark_exit(id, exited, &throttle.wake, "EOF"),
+            Ok(0) => return mark_exit(ctx.id, &ctx.exited, &ctx.throttle.wake, "EOF"),
             Ok(n) => {
                 reads += 1;
                 spins = 0;
-                if let Some(act) = send_chunk(
-                    buf[..n].to_vec(),
-                    &mut woke,
-                    in_flight,
-                    tx,
-                    paused,
-                    pty_token,
-                    throttle,
-                    handle,
-                ) {
+                if let Some(act) = send_chunk(buf[..n].to_vec(), &mut woke, ctx, handle) {
                     return act;
                 }
             }
@@ -276,20 +210,20 @@ fn drain_master(
             }
             Err(Errno::AGAIN) => {
                 if woke {
-                    throttle.wake(handle);
+                    ctx.throttle.wake(handle);
                 }
                 return PostAction::Continue;
             }
-            Err(Errno::IO) => return mark_exit(id, exited, &throttle.wake, "EIO"),
+            Err(Errno::IO) => return mark_exit(ctx.id, &ctx.exited, &ctx.throttle.wake, "EIO"),
             Err(Errno::INTR) => continue,
             Err(e) => {
-                log::error!(target: "pty.err", "eng={id:?} read err={e:?}");
+                log::error!(target: "pty.err", "eng={:?} read err={e:?}", ctx.id);
                 return PostAction::Remove;
             }
         }
     }
     if woke {
-        throttle.wake(handle);
+        ctx.throttle.wake(handle);
     }
     PostAction::Continue
 }
