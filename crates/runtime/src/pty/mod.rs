@@ -26,6 +26,9 @@ mod netbsd;
 #[cfg(target_os = "netbsd")]
 use netbsd::ptsname;
 
+mod context;
+pub(crate) use context::PtyCtx;
+
 mod resume;
 pub use resume::PtyResume;
 

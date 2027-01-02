@@ -24,9 +24,9 @@ impl PtyResume {
     /// Releases `bytes` and re-arms the reader if now at or below the low watermark.
     #[inline]
     pub fn release_and_resume(&self, bytes: usize) {
-        let prev = self.in_flight.fetch_sub(bytes, Ordering::AcqRel);
+        let prev = self.in_flight.fetch_sub(bytes, Ordering::SeqCst);
         if prev.saturating_sub(bytes) <= LOW_WATERMARK
-            && self.paused.swap(false, Ordering::AcqRel)
+            && self.paused.swap(false, Ordering::SeqCst)
             && let Some(ping) = &self.ping
         {
             ping.ping();
